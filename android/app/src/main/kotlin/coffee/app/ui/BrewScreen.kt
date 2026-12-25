@@ -1,0 +1,213 @@
+package coffee.app.ui
+
+import android.graphics.Paint
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.unit.*
+import androidx.core.content.res.ResourcesCompat
+import coffee.app.R
+import coffee.app.ble.Link
+import coffee.app.brew.BrewHolder
+import coffee.core.*
+import kotlinx.coroutines.delay
+import kotlin.math.*
+
+/** What the brew screens can ask for. The holder does the work; pictures and tests use their own. */
+interface BrewActions {
+    fun next(); fun back(); fun tare(); fun strength(by: Int); fun target(by: Int); fun grind(n: Int); fun leave(); fun close(); fun empty(yes: Boolean)
+}
+fun BrewHolder.actions(leave: () -> Unit) = object : BrewActions {
+    override fun next() = this@actions.next(); override fun back() = this@actions.back(); override fun tare() = this@actions.tare()
+    override fun strength(by: Int) = this@actions.strength(by); override fun target(by: Int) = this@actions.target(by); override fun grind(n: Int) = this@actions.grind(n)
+    override fun leave() = leave(); override fun close() = leave(); override fun empty(yes: Boolean) = answerEmpty(yes)
+}
+
+/** Fixed sizes: these screens fill the phone exactly, and their numbers are huge already. */
+@Composable fun FixedText(content: @Composable () -> Unit) { val d = LocalDensity.current; CompositionLocalProvider(LocalDensity provides Density(d.density, 1f), content = content) }
+
+/** The time, moving on by itself while a pour runs. */
+@Composable private fun clockFor(b: Brew, now: () -> Long): Long {
+    val run = b.track?.phase == Phase.Running; var t by remember { mutableLongStateOf(now()) }
+    LaunchedEffect(run) { while (run) { t = now(); delay(100) } }
+    return if (run) max(t, b.track?.t0 ?: 0) else 0
+}
+
+/** Every step from the beans to the summary: a dial on top, one large number, and at most two buttons. */
+@Composable fun BrewScreen(b: Brew, link: Link, bags: List<Bag>, askEmpty: Bag?, now: () -> Long, on: BrewActions) = FixedText {
+    val at = clockFor(b, now); val f = b.face(at, link == Link.On, link == Link.Connecting); val low = b.step == Step.Done
+    BoxWithConstraints(Modifier.fillMaxSize(), Alignment.TopCenter) {
+        val w = min(maxWidth.value, 430f); val h = maxHeight.value; val q = dialScale(h); val top = if (low || h < 640) 72f else 88f; val small = h < 730
+        val paint = rememberDial(); val outer = f.rings.firstOrNull(); val soft by soften(outer?.value ?: 0.0, b.step to b.tared)
+        // the grind ring sticks to the finger and stops on whole settings
+        var held by remember { mutableStateOf<Double?>(null) }; val grind = remember { androidx.compose.animation.core.Animatable(b.grind.toFloat()) }
+        LaunchedEffect(b.grind, held) { held?.let { grind.snapTo(it.toFloat()) } ?: grind.animateTo(b.grind.toFloat(), androidx.compose.animation.core.spring(stiffness = 300f, dampingRatio = 1f)) }
+        val brew by rememberUpdatedState(b)
+        Box(Modifier.width(w.dp).fillMaxHeight().then(if (b.step != Step.Heat) Modifier else Modifier.pointerInput(w, h) {
+            awaitEachGesture {
+                val d = awaitFirstDown(); val cx = w / 2; val cy = top + w * RIM; fun angle(o: androidx.compose.ui.geometry.Offset) = atan2(o.x / density - cx, cy - o.y / density).toDouble()
+                val far = hypot(d.position.x / density - cx, d.position.y / density - cy); val r = innerRing(w, q); if (far > r + 8 || far < r - 125 * q) return@awaitEachGesture
+                val s = brew.grinder.scale.range; var v0 = 0.0; var a0 = 0.0
+                val go = awaitTouchSlopOrCancellation(d.id) { c, _ -> c.consume(); v0 = brew.grind.toDouble(); a0 = angle(c.position) } ?: return@awaitEachGesture
+                fun move(c: PointerInputChange) { val v = (v0 - (angle(c.position) - a0) / GRIND_STEP).coerceIn(s.first - .4, s.last + .4); held = v; on.grind(v.roundToInt().coerceIn(s)); c.consume() }
+                move(go); drag(go.id) { move(it) }; held = null
+            }
+        })) {
+            if (!(low && small)) Canvas(Modifier.fillMaxSize()) {
+                val rings = f.rings.mapIndexed { i, r -> if (i == 1 && r.grind != null) r.copy(value = grind.value.toDouble()) else r }
+                inDp { c -> paint.draw(c, w, top, q, rings, soft); paint.pointer(c, w, top) }
+            }
+            if (!low) StepRing(b.step, w, top, Modifier.fillMaxWidth().height(120.dp))
+            val pad = if (low && small) 52f else top + w * .06f + q * if (b.step == Step.Heat || b.step == Step.Pour) 182 else 98
+            val body = Modifier.fillMaxSize().then(if (low) Modifier.verticalScroll(rememberScrollState()).heightIn(min = h.dp) else Modifier).padding(18.dp, pad.dp, 18.dp, 16.dp)
+            Column(body) {
+                if (!low) Spacer(Modifier.weight(1f))
+                BigNumber(f, w, h, b.step)
+                Box(Modifier.fillMaxWidth().padding(top = if (small) 7.dp else 10.dp).heightIn(if (small) 26.dp else 30.dp), Alignment.TopCenter) { T(stars(f.sub), if (small) 20 else 23, MUTED, height = 1.3) }
+                if (!low) Spacer(Modifier.weight(1f))
+                f.second?.let { SecondLine(it, w, h, f.dimSecond); Spacer(Modifier.weight(1f)) }
+                if (f.fields.isNotEmpty()) Fields(f.fields, w - 48)
+                Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(if (small) 6.dp else 8.dp)) { Extra(b, bags, askEmpty, small, on) }
+                if (low) { Spacer(Modifier.height(14.dp)); Spacer(Modifier.weight(1f)) }
+                if (f.next != null || f.tare != Button.None) Row(Modifier.fillMaxWidth().padding(top = if (small) 10.dp else 14.dp), Arrangement.spacedBy(8.dp)) {
+                    val size = if (small) 50.dp else 58.dp
+                    if (f.tare != Button.None) Big("Tare", Modifier.weight(1f), f.tare == Button.Loud, height = size, onClick = on::tare)
+                    f.next?.let { Big(it, Modifier.weight(1f), f.nextButton == Button.Loud, f.nextOn, if (f.tare != Button.None && it != "Next") 16 else 19, size) { if (low) on.close() else on.next() } }
+                }
+            }
+        }
+        Box(Modifier.width(w.dp)) {
+            if (b.canBack) Corner(R.drawable.ic_back, "Back", Modifier.align(Alignment.TopStart), on::back)
+            if (!low) Corner(R.drawable.ic_leave, "Leave, the brew goes on", Modifier.align(Alignment.TopEnd), on::leave)
+        }
+    }
+}
+private val MUTED = Color(0xFFB4B2AF)
+
+@Composable fun Corner(icon: Int, label: String, modifier: Modifier, onClick: () -> Unit) =
+    Box(modifier.padding(2.dp).size(50.dp).tap(label, onClick = onClick), Alignment.Center) { Ic(icon, 23, Color(0xFFA3A19E)) }
+
+/** How large three, four and five digits can be, so that number and unit always fit. In dp. */
+private class Sizes(w: Float, h: Float, step: Step, mono: Paint, sans: Paint) {
+    private val digit = mono.measureText("0") - 5; private val room = w - 70
+    private val part = when { step == Step.Heat && h < 790 -> if (h < 640) .108f else if (h < 730) .117f else .127f; step in listOf(Step.Heat, Step.Done, Step.Concentrate, Step.Pour) -> if (h < 730) .125f else .15f; else -> .21f }
+    private val unit = { u: String -> sans.textSize = 34f; 10.2f + sans.measureText(u) }
+    private val k = { n: Int, u: String -> min(room / (n * digit + unit(u)), h * part / 86) }
+    val three = k(3, "g") * 100; private val four = k(4, "g") * 100; private val minutes = k(4, "min") * 100; private val five = k(5, "g") * 100
+    val height = three * .86f
+    fun of(f: Face) = when { f.unit == "min" -> minutes; f.digits == 5 -> five; f.digits == 4 -> four; else -> three }
+}
+@Composable private fun paints(): Pair<Paint, Paint> { val c = LocalContext.current; return remember { paint(c, R.font.mono_medium) to paint(c, R.font.geist_medium) } }
+private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = ResourcesCompat.getFont(c, id); textSize = 100f }
+
+@Composable private fun BigNumber(f: Face, w: Float, h: Float, step: Step) {
+    val (mono, sans) = paints(); val s = remember(w, h, step) { mono.textSize = 100f; Sizes(w, h, step, mono, sans) }
+    Canvas(Modifier.fillMaxWidth().height(s.height.dp).semantics { text = AnnotatedString("${f.number} ${f.unit}") }) {
+        inDp { c ->
+            val z = s.of(f); val gap = f.digits - f.number.length; val ghost = if (gap > 0) (if (f.number.first().isDigit()) "0" else " ").repeat(gap) else ""
+            mono.textSize = z; mono.letterSpacing = -.05f; sans.textSize = z * .34f
+            val a = mono.measureText(ghost); val b = mono.measureText(f.number); val u = sans.measureText(f.unit) + z * .102f; var x = (size.width / density - a - b - u) / 2
+            val y = s.height - .86f * z + (.86f * z - (mono.descent() - mono.ascent())) / 2 - mono.ascent()
+            mono.color = C.ghost.toArgb(); c.drawText(ghost, x, y, mono); x += a
+            mono.color = (if (f.dimNumber) C.dim else C.ink).toArgb(); c.drawText(f.number, x, y, mono); x += b
+            sans.color = MUTED.toArgb(); c.drawText(f.unit, x + z * .102f, y, sans)
+            mono.letterSpacing = 0f
+        }
+    }
+}
+@Composable private fun SecondLine(s: String, w: Float, h: Float, dim: Boolean) {
+    val (mono, sans) = paints(); val size = remember(w, h) { mono.textSize = 100f; Sizes(w, h, Step.Pour, mono, sans).three * .56f }
+    val (_, value, rest) = s.split('*')
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+        T(if (':' in value) value else value.padStart(3), size, if (dim) C.dim else C.ink, W5, Modifier.alignByBaseline(), Mono, height = 1.05)
+        T(rest, 18, MUTED, modifier = Modifier.alignByBaseline(), lines = 1)
+    }
+}
+@Composable private fun Fields(l: List<Field>, room: Float) {
+    val m = rememberTextMeasurer(); val d = LocalDensity.current
+    val size = remember(l.map { it.label to it.value.length }, room) {
+        (34 downTo 14 step 2).first { z -> z == 14 || l.sumOf { f -> (m.measure(f.value, TextStyle(fontFamily = Mono, fontWeight = W5, fontSize = z.sp)).size.width + m.measure(f.label, TextStyle(fontFamily = Geist, fontSize = 16.sp)).size.width) / d.density.toDouble() + 7 } + 16 * (l.size - 1) <= room }
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), if (l.size == 1 && l[0].unitAfter) Arrangement.End else Arrangement.SpaceBetween) {
+        l.forEach { f -> Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            val value = @Composable { T(f.value, size, if (f.dim) Color(0xFF77757A) else C.ink, W5, Modifier.alignByBaseline(), Mono, height = 1.1, spacing = 0.0, lines = 1) }
+            if (f.unitAfter) value(); T(f.label, 16, if (f.dim) Color(0xFF77757A) else MUTED, modifier = Modifier.alignByBaseline(), lines = 1); if (!f.unitAfter) value()
+        } }
+    }
+}
+
+@Composable private fun Stepper(label: String, sub: String, value: String, small: Boolean, by: (Int) -> Unit) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    Column(Modifier.weight(1f)) { T(label, 16, height = 1.2); if (sub.isNotEmpty()) T(sub, 14, MUTED, height = 1.2, lines = 1) }
+    if (value.isNotEmpty()) T(value, 27, C.ink, W5, font = Mono, spacing = 0.0, lines = 1)
+    val h = if (small) 42.dp else 46.dp
+    Small("−", Modifier.width(48.dp), size = 25, height = h, label = "$label down") { by(-1) }; Small("+", Modifier.width(48.dp), size = 25, height = h, label = "$label up") { by(1) }
+}
+
+@Composable private fun Extra(b: Brew, bags: List<Bag>, askEmpty: Bag?, small: Boolean, on: BrewActions) = when (b.step) {
+    Step.Beans -> {
+        val ids = (b.parts.filter { it.tenths > 0 }.map { it.bagId } + b.bagId).distinct()
+        if (ids.size > 1) Row(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally)) {
+            ids.forEach { id -> bags.find { it.id == id }?.let { bag ->
+                val left = bag.leftTenths - b.fromBag(id); val gone = id != b.bagId && left < SMALL_LEFTOVER
+                MiniBag(if (gone) 0 else wholeGrams(max(0, left)), wholeGrams(bag.startTenths), modifier = Modifier.graphicsLayer { alpha = if (gone) .38f else 1f })
+            } }
+        }
+        Unit
+    }
+    Step.Concentrate -> { Spacer(Modifier.height(6.dp)); Stepper("TWW", "", "${b.strength}%", small) { on.strength(it * Water.STEP) } }
+    Step.Heat -> {
+        Spacer(Modifier.height(if (small) 2.dp else 6.dp))
+        Stepper("Target", "", if (b.probe && b.kettle.now != null) "${b.target} °C" else "", small) { on.target(it) }
+        Stepper("Grind", if (b.best.isEmpty()) "" else "best " + b.best.sorted().joinToString { b.grinder.scale.text(it) }, b.grinder.scale.text(b.grind), small) { on.grind(b.grind + it) }
+    }
+    Step.Done -> Summary(b, askEmpty, small, on)
+    else -> Unit
+}
+
+/** A small bag with the grams in it. */
+@Composable fun MiniBag(left: Int, start: Int, frozen: Boolean = false, large: Boolean = false, modifier: Modifier = Modifier) {
+    val w = (if (large) 72 else 44) * (if (left > 99 && !large) 1.12f else 1f); val h = if (large) 85 else 52
+    Box(modifier.size(w.dp, h.dp), Alignment.Center) {
+        val fill = if (start > 0) left.toFloat() / start else 0f
+        if (frozen) Pouch(fill, Modifier.fillMaxSize(), C.iceBag, Color(0xFF1B2A3A), Color(0xFF3F5C7C), Color(0xFF6E8CAC)) else Pouch(fill, Modifier.fillMaxSize())
+        T("$left", if (large) 25 else 17, if (frozen) Color(0xFFE8F2FC) else C.ink, W5, Modifier.padding(top = if (large) 15.dp else 10.dp), Mono, lines = 1)
+    }
+}
+
+@Composable fun Cells(l: List<Triple<String, String, String>>, size: Number) = Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+    l.forEach { (v, u, label) -> Column { T(unit(v, u), size, C.ink, W5, font = Mono, height = 1.15, lines = 1); T(label, 14, MUTED, height = 1.3, lines = 1) } }
+}
+
+@Composable private fun Summary(b: Brew, askEmpty: Bag?, small: Boolean, on: BrewActions) {
+    Spacer(Modifier.height(if (small) 2.dp else 6.dp))
+    // what wasn't measured isn't shown as if it were
+    Cells(listOfNotNull(Triple(grams(b.dose ?: 0), "g", "beans"), Triple(b.grinder.scale.text(b.grind), "", "grind"), b.mixed?.let { Triple("${it.strength}", "%", "TWW") }, b.kettleAt?.let { Triple("$it", "°C", "kettle") }), 23)
+    val track = b.track ?: return; val lines = pourLines(b.profile, PourTracker(b.profile, b.pourDose, track).poured, track.ended?.seconds ?: 0.0)
+    if (lines.isNotEmpty()) PourTable(lines, if (small) 3.dp else 6.dp)
+    if (askEmpty != null) Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
+        MiniBag(askEmpty.shownLeft, wholeGrams(askEmpty.startTenths)); T("Is this bag empty?", 17, weight = W6, modifier = Modifier.weight(1f))
+        Small("Yes", Modifier.widthIn(58.dp), color = Color(0xFF2A2A2E)) { on.empty(true) }; Small("No", Modifier.widthIn(58.dp), color = Color(0xFF2A2A2E)) { on.empty(false) }
+    }
+}
+@Composable fun PourTable(lines: List<PourLine>, pad: Dp) = Column(Modifier.fillMaxWidth()) {
+    @Composable fun row(a: @Composable () -> Unit, b: @Composable () -> Unit, c: @Composable () -> Unit, p: Dp) = Row(Modifier.fillMaxWidth().padding(vertical = p)) {
+        Box(Modifier.weight(1f)) { a() }; Box(Modifier.weight(1.2f), Alignment.CenterEnd) { b() }; Box(Modifier.weight(1.3f), Alignment.CenterEnd) { c() }
+    }
+    row({ T("Time", 14, MUTED) }, { T("Poured", 14, MUTED) }, { T("Flow", 14, MUTED) }, 2.dp)
+    lines.forEach { l ->
+        Box(Modifier.fillMaxWidth().height(1.dp).background(C.ink.copy(alpha = .18f)))
+        row({ T(if (l.until) buildAnnotatedString { withStyle(SpanStyle(MUTED, 13.sp, fontFamily = Geist)) { append("to ") }; append(l.time) } else unit(l.time, "s"), 21, weight = W5, font = Mono) },
+            { T(unit("${l.grams}", "g"), 21, weight = W5, font = Mono) }, { T(unit(l.flow, "g/s"), 21, weight = W5, font = Mono) }, pad)
+    }
+}

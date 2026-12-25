@@ -1,0 +1,69 @@
+package coffee.app
+
+import androidx.compose.runtime.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import coffee.app.ble.Link
+import coffee.app.ui.*
+import coffee.core.*
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.*
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w412dp-h850dp-xhdpi")
+class BrewScreenTest {
+    @get:Rule val c = createComposeRule()
+    private val did = mutableListOf<String>()
+    private var brew by mutableStateOf(Brew(1, "Kenya", 10, Brewer.V60, Grinder.Ode2, Profile.defaults[0], 16, 60, 93, lastMix = 60, best = setOf(16, 17)))
+    private var link by mutableStateOf(Link.On); private var time = 0L
+    private val bags = listOf(Bag(10, 1, 2500, 2400), Bag(11, 1, 2500, 0))
+    private val on = object : BrewActions {
+        override fun next() { did += "next" }; override fun back() { did += "back" }; override fun tare() { did += "tare" }; override fun strength(by: Int) { did += "strength $by" }; override fun target(by: Int) { did += "target $by" }
+        override fun grind(n: Int) { did += "grind $n"; brew = brew.copy(grind = n) }; override fun leave() { did += "leave" }; override fun close() { did += "close" }; override fun empty(yes: Boolean) { did += "empty $yes" }
+    }
+    private fun Brew.on(t: Int, flow: Int = 0) = (1..6).fold(this) { b, _ -> b.scale(t, flow) }
+    private fun Brew.temps(vararg t: Int) = t.fold(this) { b, x -> b.thermometer(x) }
+    private fun states(): Map<String, Pair<Brew, Long>> {
+        val s = brew; val beans = s.next(); val dosed = beans.on(1824).tare().on(155).next().on(150).next(); val water = dosed.tare().on(194)
+        val heat = water.next().on(2450).next(); val ground = heat.temps(99, 98, 94, 92).next(); val pour = ground.tare().on(148).next()
+        val run = Track(phase = Phase.Running, t0 = 0, pouring = true, level = 30.0)
+        val p2 = run.copy(starts = listOf(0.0, 35.0), stops = listOf(9.0), totals = listOf(45.0), level = 70.0); val wait = run.copy(pouring = false, level = 45.0, stops = listOf(9.0), totals = listOf(45.0))
+        val all = p2.copy(starts = listOf(0.0, 35.0, 66.0), stops = listOf(9.0, 45.0, 98.0), totals = listOf(45.0, 90.0, 223.0), level = 223.0, pouring = false)
+        return linkedMapOf(
+            "01-cup" to (beans.on(1824) to 0), "02-beans" to (beans.tare().on(152) to 0), "03-two-bags" to (beans.tare().on(90).secondBag(11).on(152) to 0), "04-purge" to (beans.tare().on(155).next().on(150) to 0),
+            "05-jug" to (dosed.on(4126) to 0), "06-concentrate" to (dosed.tare().on(121) to 0), "07-too-much" to (dosed.tare().on(203) to 0), "08-distilled" to (water.next().on(1312) to 0), "09-short" to (dosed.tare().on(140).next().on(900) to 0),
+            "10-heating" to (heat.temps(22, 64) to 0), "11-cooling" to (heat.temps(99, 98, 96) to 0), "12-ready" to (heat.temps(99, 98, 93) to 0), "13-under" to (heat.temps(99, 98, 93, 90) to 0), "14-no-thermometer" to (heat to 0),
+            "15-dripper" to (ground.on(5200) to 0), "16-ground" to (ground.tare().on(148) to 0), "17-before-pour" to (pour.pouring(Track()).on(0) to 0), "18-pour" to (pour.pouring(p2).on(700, 46) to 41_000), "19-wait" to (pour.pouring(wait).on(450) to 20_000),
+            "20-due" to (pour.pouring(wait).on(450) to 33_000), "21-poured" to (pour.pouring(all).on(2230) to 118_000), "22-lost" to (pour.pouring(p2.copy(lost = true)).on(700) to 43_000),
+            "23-done" to (pour.pouring(run).copy(kettleAt = 92).done(all.copy(phase = Phase.Ended, t0 = 1, ended = Ended(125.0, 2230, false))) to 0),
+        )
+    }
+    private fun screen(empty: Bag? = null) = c.show { BrewScreen(brew, link, bags, empty, { time }, on) }
+    private fun set(b: Pair<Brew, Long>) { time = b.second; brew = b.first }
+    private fun all(suffix: String) { val l = states(); screen(Bag(10, 1, 2500, 2460)); l.forEach { (n, b) -> link = if (n == "22-lost") Link.Connecting else Link.On; set(b); c.picture("brew$suffix/$n") } }
+
+    @Test fun `all steps`() = all("")
+    @Test @Config(qualifiers = "w360dp-h616dp-xhdpi") fun `all steps on a small phone`() = all("-small")
+
+    @Test fun `buttons`() {
+        val s = states(); screen(); set(s["02-beans"]!!)
+        c.onNodeWithText("Tare").performClick(); c.onNodeWithText("Next").performClick(); c.onNodeWithContentDescription("Leave, the brew goes on").performClick(); c.onNodeWithContentDescription("Back").performClick()
+        set(s["06-concentrate"]!!); c.waitForIdle(); c.onNodeWithContentDescription("TWW up").performClick()
+        set(s["11-cooling"]!!); c.waitForIdle(); c.onNodeWithContentDescription("Target down").performClick(); c.onNodeWithContentDescription("Grind up").performClick()
+        assertEquals(listOf("tare", "next", "leave", "back", "strength 5", "target -1", "grind 17"), did); assertEquals(17, brew.grind)
+    }
+    @Test fun `nothing to press by mistake while pouring`() {
+        screen(); set(states()["18-pour"]!!); c.waitForIdle(); c.onNodeWithContentDescription("Back").assertDoesNotExist(); c.onNodeWithText("Next").assertDoesNotExist(); c.onNodeWithText("Tare").assertDoesNotExist(); c.onNodeWithText("70 g").assertExists()
+    }
+    @Test fun `the grind dial follows the finger and stops on whole settings`() {
+        screen(); set(states()["11-cooling"]!!); c.waitForIdle()
+        // the inner ring's band is about 112 dp further in than the outer one
+        c.onRoot().performTouchInput { val y = 260 * density; down(Offset(center.x, y)); repeat(12) { moveBy(Offset(-10 * density, 0f)) }; up() }
+        c.waitForIdle(); assertTrue("${brew.grind}", brew.grind in 20..24); assertTrue(did.all { it.startsWith("grind") }); c.picture("brew/24-grind-turned")
+    }
+}

@@ -1,0 +1,129 @@
+package coffee.app.ui
+
+import android.graphics.*
+import android.graphics.Paint.Align
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.*
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.*
+import androidx.core.content.res.ResourcesCompat
+import coffee.app.R
+import coffee.core.*
+import kotlin.math.*
+
+/** Sizes that depend on the screen's height. Everything is in dp. */
+fun dialScale(h: Float) = ((h - 300) / 420).coerceIn(.68f, 1f)
+const val RIM = 1.05f
+/** Radius of the second ring, and how far it turns per grind setting. */
+fun innerRing(w: Float, q: Float) = w * RIM + 7 - 112 * q
+const val GRIND_STEP = 3.6 * 1.18 * PI / 180
+fun GrindScale.degrees() = when (this) { GrindScale.C3Esp -> 13.0; GrindScale.KUltra -> 11.0; else -> 12.0 }
+
+private val Tone.argb get() = when (this) {
+    Tone.Cup -> 0xFF6B696D; Tone.Beans -> 0xFFB8794A; Tone.Grounds -> 0xFF7D4E30; Tone.Concentrate -> 0xFF2457C5; Tone.Water -> 0xFF79B8FF
+    Tone.Coffee -> 0xFFCF6A34; Tone.Time -> 0xFFF4F3F1; Tone.Over -> 0xFFE5484D
+}.toInt()
+
+/** Draws the rings in dp, as in the mockup's dial(). */
+class DialPainter(private val medium: Typeface, private val bold: Typeface) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG); private val oval = RectF()
+
+    /** [first]: what the outer ring shows right now, a little behind the number. [start]: the grind map, where the setting under the pointer lights up. */
+    fun draw(c: Canvas, w: Float, top: Float, q: Float, rings: List<Ring>, first: Double, start: Boolean = false) {
+        val r0 = w * RIM; val cx = w / 2; val cy = top + r0; val up = -PI / 2
+        fill(0xFF151516.toInt()); c.drawCircle(cx, cy, r0 + 12, p); line(0xFF38383B.toInt(), 1.5f); c.drawCircle(cx, cy, r0 + 12, p)
+        rings.forEachIndexed { ix, o ->
+            val v = if (ix == 0) first else o.value; val r = r0 + 7 - ix * 112 * q; val z = q * if (ix > 0) .84f else 1f
+            val lim = asin(min(.985f, (w / 2 + 45) / (r - 90 * z)).toDouble()); val k = o.per * PI / 180 * if (ix > 0) 1.18 else 1.0
+            fun an(x: Double) = (x - v) * k + up
+            if (ix > 0) { line(0xFF38383B.toInt(), 1.5f); c.drawCircle(cx, cy, r + 6, p) }
+            fun band(from: Double, to: Double, color: Int) {
+                val a = max(an(from), up - lim); val b = min(an(to), up + lim); if (b <= a) return
+                line(color, 28 * z); val e = r - 14 * z; oval.set(cx - e, cy - e, cx + e, cy + e)
+                c.drawArc(oval, Math.toDegrees(a).toFloat(), Math.toDegrees(b - a).toFloat(), false, p)
+            }
+            if (o.next > 0) band(v, o.next, 0xFF3D3D41.toInt())
+            var from = 0.0
+            for ((to, tone) in o.bands) { val e = min(to, v); if (e > from) band(from, e, tone.argb); from = max(from, to) }
+            fun tick(x: Double, len: Float, color: Int, width: Float) {
+                val a = an(x); val co = cos(a).toFloat(); val si = sin(a).toFloat(); val e = r - 36 * z
+                line(color, width); p.strokeCap = Paint.Cap.ROUND; c.drawLine(cx + co * e, cy + si * e, cx + co * (e - len * z), cy + si * (e - len * z), p); p.strokeCap = Paint.Cap.BUTT
+            }
+            fun text(x: Double, color: Int, size: Float, face: Typeface, s: String) {
+                val a = an(x); if (abs(a - up) > lim) return; val e = r - 81 * z
+                fill(color); p.typeface = face; p.textSize = size; p.textAlign = Align.CENTER
+                c.save(); c.translate(cx + cos(a).toFloat() * e, cy + sin(a).toFloat() * e); c.rotate(Math.toDegrees(a - up).toFloat()); c.drawText(s, 0f, -(p.ascent() + p.descent()) / 2, p); c.restore()
+            }
+            fun name(x: Double) = o.grind?.text(x.roundToInt()) ?: if (o.time) clock(x) else "${abs(x).roundToInt()}"
+            val named = o.names.keys
+            for (n in max(ceil(o.min / o.tick), ceil((v - lim / k) / o.tick)).toInt()..min(floor(o.max / o.tick), floor((v + lim / k) / o.tick)).toInt()) {
+                val x = n * o.tick; val major = abs(x / o.label - (x / o.label).roundToInt()) < 1e-6
+                if (o.marks.none { abs(x - it) < 1e-6 }) tick(x, if (major) 22f else 12f, if (major) 0xFFC9C7C4.toInt() else 0xFF6B696D.toInt(), if (major) 2.5f else 1.5f)
+                if (major && named.none { abs(x - it) * k < if (ix > 0) .17 else .12 }) {
+                    if (start && abs(x - v) < .5) text(x, -1, 25 * max(.85f, z), bold, name(x)) else text(x, 0xFFA3A19E.toInt(), 18 * max(.85f, z), medium, name(x))
+                }
+            }
+            for (m in o.marks) if (abs(an(m) - up) < lim) {
+                tick(m, 25f, if (o.grind == null && m != o.next) 0xFFA3A19E.toInt() else -1, 5f)
+                o.names[m]?.let { text(m, -1, 22 * max(.82f, z), bold, it) }
+            }
+            if (ix > 0) { fill(-1); c.drawRect(cx - 1.5f, cy - r - 5, cx + 1.5f, cy - r + 34 * z, p) }
+        }
+    }
+    fun pointer(c: Canvas, w: Float, top: Float) { fill(-1); val t = Path(); t.moveTo(w / 2 - 9, top - 24); t.lineTo(w / 2 + 9, top - 24); t.lineTo(w / 2, top - 7); t.close(); c.drawPath(t, p) }
+    private fun fill(color: Int) { p.style = Paint.Style.FILL; p.color = color }
+    private fun line(color: Int, width: Float) { p.style = Paint.Style.STROKE; p.color = color; p.strokeWidth = width }
+}
+@Composable fun rememberDial(): DialPainter { val c = LocalContext.current; return remember { DialPainter(ResourcesCompat.getFont(c, R.font.mono_medium)!!, ResourcesCompat.getFont(c, R.font.mono_semibold)!!) } }
+
+/** Draw in dp on Android's own canvas. */
+fun DrawScope.inDp(f: (Canvas) -> Unit) { val c = drawContext.canvas.nativeCanvas; c.save(); c.scale(density, density); f(c); c.restore() }
+
+/** The number is always the newest reading; the dial follows it softly, so small jumps between readings don't show. */
+@Composable fun soften(goal: Double, key: Any): State<Double> {
+    val shown = remember(key) { mutableDoubleStateOf(goal) }; val speed = remember(key) { doubleArrayOf(0.0) }; val now by rememberUpdatedState(goal)
+    LaunchedEffect(key, goal) {
+        var last = withFrameNanos { it }
+        while (true) {
+            val x = shown.doubleValue - now; if (abs(x) < .01 && abs(speed[0]) < .05) { shown.doubleValue = now; speed[0] = 0.0; break }
+            val t = withFrameNanos { it }; val dt = min(.2, (t - last) / 1e9); last = t
+            val e = exp(-SOFT * dt); val m = (speed[0] + SOFT * x) * dt; speed[0] = (speed[0] - SOFT * m) * e; shown.doubleValue = now + (x + m) * e
+        }
+    }
+    return shown
+}
+private const val SOFT = 11.0
+
+private val SEQ = listOf(Step.Beans, Step.Concentrate, Step.Heat, Step.Ground, Step.Pour)
+fun Step.place() = when (this) { Step.Purge -> 0; Step.Distilled -> 1; else -> SEQ.indexOf(this) }
+val Step.stepName get() = when (this) { Step.Start, Step.Beans, Step.Purge -> "Beans"; Step.Concentrate -> "Concentrate"; Step.Distilled -> "Distilled water"; Step.Heat -> "Heat and grind"; Step.Ground -> "Ground coffee"; Step.Pour -> "Pour"; Step.Done -> "Done" }
+val STEP_ICONS = listOf(R.drawable.ic_step_bean, R.drawable.ic_step_water, R.drawable.ic_step_heat, R.drawable.ic_step_ground, R.drawable.ic_step_pour)
+val STEP_COLORS = listOf(0xFFC4875A, 0xFF4F86F0, 0xFFE0B03A, 0xFFA8714B, 0xFFD9743D).map { androidx.compose.ui.graphics.Color(it) }
+
+/** The five steps on the outside of the dial: the current one named above the pointer, done ones coloured on the left, later ones grey on the right. */
+@Composable fun StepRing(step: Step, w: Float, top: Float, modifier: Modifier) {
+    val n = step.place(); val name = step.stepName; val context = LocalContext.current; val icons = STEP_ICONS.map { painterResource(it) }
+    val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = ResourcesCompat.getFont(context, R.font.geist_semibold); color = C.ink.toArgb(); textAlign = Align.CENTER } }
+    val turn = remember { Animatable(0f) }; val was = remember { intArrayOf(n) }
+    LaunchedEffect(name) { val from = if (n == was[0]) 0f else if (n > was[0]) 14f else -14f; was[0] = n; if (from != 0f) { turn.snapTo(from); turn.animateTo(0f, tween(450, easing = CubicBezierEasing(.25f, .8f, .35f, 1f))) } }
+    Canvas(modifier.semantics { contentDescription = "Step ${n + 1} of ${SEQ.size}: $name" }) {
+        val den = density; val sm = w < 400; val fs = if (sm) 24f else 27f; val small = if (sm) 19f else 22f; val r0 = w * RIM; val cx = w / 2; val cy = top + r0; val r = r0 + if (top < 80) 35 else 40
+        paint.textSize = fs; val half = (paint.measureText(name) + fs + 9) / 2; val first = half + if (sm) 21 else 27
+        fun room(c: Int) = if (c > 1) min(if (sm) 38f else 42f, (w / 2 - (if (sm) 13 else 16) - first) / (c - 1)) else 0f
+        fun icon(x: Float, z: Float, j: Int, color: androidx.compose.ui.graphics.Color) = withTransform({
+            rotate(Math.toDegrees((x / r).toDouble()).toFloat(), androidx.compose.ui.geometry.Offset(cx * den, cy * den)); translate((cx - z / 2) * den, (cy - r - z / 2 - fs * .34f) * den)
+        }) { with(icons[j]) { draw(androidx.compose.ui.geometry.Size(z * density, z * density), colorFilter = ColorFilter.tint(color)) } }
+        rotate(turn.value, androidx.compose.ui.geometry.Offset(cx * density, cy * density)) {
+            icon(-half + fs / 2, fs, n, STEP_COLORS[n])
+            inDp { c -> val arc = Path(); arc.addArc(RectF(cx - r, cy - r, cx + r, cy + r), 180f, 180f); c.drawTextOnPath(name, arc, (fs + 9) / 2, 0f, paint) }
+            SEQ.indices.forEach { i -> if (i != n) icon((first + (abs(i - n) - 1) * room(if (i < n) n else SEQ.lastIndex - n)) * if (i < n) -1 else 1, small, i, if (i < n) STEP_COLORS[i] else C.off) }
+        }
+    }
+}
