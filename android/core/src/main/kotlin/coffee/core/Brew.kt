@@ -1,0 +1,141 @@
+package coffee.core
+
+import kotlinx.serialization.Serializable
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+@Serializable enum class Step { Start, Beans, Purge, Concentrate, Distilled, Heat, Ground, Pour, Done }
+
+/** Beans on the scale that came from one bag. */
+@Serializable data class Part(val bagId: Long, val tenths: Int)
+
+/** Keeps the last steady weight when a cup is lifted off, so taking it away doesn't lose what was measured. */
+@Serializable data class Hold(val last: List<Int> = emptyList(), val held: Int = 0, val shown: Int = 0) {
+    fun read(tenths: Int): Hold {
+        val l = (last + tenths).takeLast(5)
+        val h = if (l.size == 5 && l.max() - l.min() <= 3 && tenths > -10) tenths else held
+        return Hold(l, h, if (tenths < -10) h else tenths)
+    }
+}
+
+/** The kettle: up to the boil, then down to the target. Whole degrees, about one reading a second. */
+@Serializable data class Kettle(val now: Int? = null, val top: Int = 0, val low: Int = 200, val cooling: Boolean = false, val reheating: Boolean = false) {
+    fun read(t: Int?, target: Int): Kettle {
+        if (t == null) return copy(now = null)
+        val top = max(top, t)
+        if (!cooling) return Kettle(t, top, 200, top >= max(target, 80) && t < top, false)
+        val low = minOf(low, t)
+        val re = if (reheating) t < target else target - low >= 2 && t > low
+        return copy(now = t, top = top, low = if (reheating && !re) t else low, reheating = re)
+    }
+    fun state(target: Int): Heat = when {
+        now == null -> Heat.Missing
+        !cooling || reheating -> Heat.Heating
+        now > target -> Heat.Cooling
+        target - now >= 2 -> Heat.Under
+        else -> Heat.Ready
+    }
+}
+enum class Heat { Missing, Heating, Cooling, Ready, Under }
+
+/** The water mixed: what's wanted is in [Brew.strength]. [strength] is what it became. */
+@Serializable data class Mixed(val tenths: Int, val strength: Int, val leftover: Boolean = false)
+
+/**
+ * One running brew. Every change gives a new one, which is written to disk, so a brew survives leaving the app.
+ * [strength] and [target] are what was wanted; [mixed] and [kettleAt] what was measured.
+ */
+@Serializable data class Brew(
+    val coffeeId: Long, val coffee: String, val bagId: Long,
+    val brewer: Brewer, val grinder: Grinder, val profile: Profile, val grind: Int, val strength: Int, val target: Int,
+    val extraG: Int = 10, val best: Set<Int> = emptySet(), val grindFrom: String? = null, val firstBrew: Boolean = false,
+    /** Strength of the water mixed last, whatever the coffee. Null: none yet, so there's no "same water". */
+    val lastMix: Int? = null,
+    val step: Step = Step.Start, val tared: Boolean = false, val hold: Hold = Hold(),
+    val parts: List<Part> = emptyList(), val weighed: Int = 0, val dose: Int? = null,
+    val concentrate: Int = 0, val mixed: Mixed? = null,
+    val probe: Boolean = false, val kettle: Kettle = Kettle(), val kettleAt: Int? = null,
+    val ground: Int? = null, val track: Track? = null, val flowTenths: Int = 0, val savedId: Long? = null,
+) {
+    /** Something was weighed, so leaving means the brew goes on. */
+    val live get() = step != Step.Done && (step > Step.Beans || step == Step.Beans && (dose != null || tared && hold.shown >= 10 || parts.isNotEmpty()))
+    val need get() = Water.need(dose ?: 150, profile, extraG)
+    /** The dose the pour targets follow. */
+    val pourDose get() = ground ?: dose ?: 150
+    val fill get() = Water.total(need.toDouble(), concentrate / 10.0, strength)
+    val beansNow get() = if (step == Step.Beans && tared) max(0, hold.shown) else weighed
+    fun fromBag(id: Long) = parts.filter { it.bagId == id }.sumOf { it.tenths } +
+        if (id == bagId && step == Step.Beans && tared) max(0, beansNow - parts.sumOf { it.tenths }) else 0
+
+    fun scale(tenths: Int, flow: Int = 0) = copy(hold = hold.read(tenths), flowTenths = flow.coerceAtLeast(0))
+    fun thermometer(t: Int?) = copy(probe = true, kettle = kettle.read(t, target))
+    fun noThermometer() = copy(probe = false, kettle = Kettle())
+
+    /** The scale has been tared. What this step had measured before is gone. */
+    fun tare(): Brew = copy(tared = true, hold = Hold()).run {
+        when (step) {
+            Step.Beans -> copy(parts = emptyList(), weighed = 0, dose = null)
+            Step.Concentrate -> copy(concentrate = 0, mixed = null)
+            Step.Ground -> copy(ground = null)
+            else -> this
+        }
+    }
+    val canTare get() = step == Step.Beans || step == Step.Concentrate || step == Step.Ground
+
+    /** A second bag of the same coffee, scanned while weighing: the rest comes from that one. */
+    fun secondBag(id: Long): Brew {
+        if (step != Step.Beans || id == bagId) return this
+        val more = beansNow - parts.sumOf { it.tenths }
+        return copy(bagId = id, parts = if (tared && more >= 4) parts + Part(bagId, more) else parts)
+    }
+
+    private fun go(s: Step) = copy(step = s, tared = false, hold = Hold())
+
+    val canNext get() = when (step) {
+        Step.Beans -> if (tared) hold.shown >= 10 else dose != null
+        Step.Concentrate -> if (tared && hold.shown >= 1) true else mixed != null || lastMix != null
+        else -> true
+    }
+
+    fun next(): Brew = if (!canNext) this else when (step) {
+        Step.Start -> go(Step.Beans)
+        Step.Beans -> if (!tared) go(Step.Concentrate) else {
+            val w = hold.shown; val more = w - parts.sumOf { it.tenths }
+            copy(step = Step.Purge, weighed = w, parts = parts + Part(bagId, more))
+        }
+        Step.Purge -> copy(dose = purged()).go(Step.Concentrate)
+        Step.Concentrate -> when {
+            tared && hold.shown >= 1 -> copy(step = Step.Distilled, concentrate = hold.shown)
+            mixed != null -> go(Step.Heat)
+            else -> copy(mixed = Mixed(need * 10, lastMix!!, leftover = true)).go(Step.Heat)
+        }
+        Step.Distilled -> copy(mixed = Mixed(hold.shown, Water.strength(concentrate / 10.0, hold.shown / 10.0))).go(Step.Heat)
+        Step.Heat -> go(Step.Ground)
+        Step.Ground -> copy(ground = if (tared) hold.shown.takeIf { it >= 10 } else ground).go(Step.Pour)
+        Step.Pour, Step.Done -> this
+    }
+    /** Beans left after the purge. A cup lifted off for a moment, or more than was weighed, doesn't count. */
+    fun purged() = if (hold.shown in 10..weighed) hold.shown else weighed
+
+    val canBack get() = step != Step.Start && step != Step.Done && !(step == Step.Pour && track?.phase == Phase.Running)
+    fun back(): Brew = if (!canBack) this else when (step) {
+        Step.Beans -> go(Step.Start)
+        Step.Purge -> copy(step = Step.Beans, parts = parts.dropLast(1))
+        Step.Concentrate -> go(Step.Beans)
+        Step.Distilled, Step.Heat -> go(Step.Concentrate)
+        Step.Ground -> go(Step.Heat)
+        else -> copy(track = null).go(Step.Ground)
+    }
+
+    /** The first water: from now on the kettle's temperature is known, if it was measured on the way down from the boil. */
+    fun pouring(t: Track) = copy(track = t, kettleAt = if (track?.phase != Phase.Running && t.phase == Phase.Running) kettle.now?.takeIf { probe && kettle.cooling } else kettleAt)
+    fun done(t: Track) = copy(step = Step.Done, track = t)
+
+    /** Beans to take off the bags: what was poured into the cup, purge included. */
+    fun used(): List<Pair<Long, Int>> {
+        val l = parts.map { it.bagId to it.tenths }
+        val open = if (step == Step.Beans && tared) beansNow - parts.sumOf { it.tenths } else 0
+        return if (open >= 4) l + (bagId to open) else l
+    }
+    val purge get() = dose?.let { (weighed - it).coerceAtLeast(0) } ?: 0
+}

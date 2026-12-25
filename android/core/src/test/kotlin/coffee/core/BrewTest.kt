@@ -1,0 +1,136 @@
+package coffee.core
+
+import kotlinx.serialization.json.Json
+import org.junit.Assert.*
+import org.junit.Test
+
+class BrewTest {
+    private val fresh = Brew(1, "Kenya", 10, Brewer.V60, Grinder.Ode2, Profile.defaults[0], 16, 60, 93, lastMix = 60)
+    private fun Brew.on(t: Int) = (1..6).fold(this) { b, _ -> b.scale(t) }
+    private fun Brew.f(linked: Boolean = true) = face(0, linked)
+    private fun Brew.temps(vararg t: Int) = t.fold(this) { b, x -> b.thermometer(x) }
+    /** Beans weighed, purged and kept: 15.5 g in, 15.0 g dose. */
+    private val dosed = fresh.next().on(1824).tare().on(155).next().on(150).next()
+
+    @Test fun `beans, cup and purge`() {
+        val cup = fresh.next().on(1824)
+        cup.f().run { assertEquals("182.4", number); assertEquals(Button.Loud, tare); assertFalse(nextOn) }
+        assertSame(cup, cup.next())
+        val b = cup.tare().on(155)
+        b.f().run { assertEquals("15.5", number); assertEquals("Next", next); assertEquals(Button.Quiet, tare); assertEquals("", sub) }
+        b.next().f().run { assertEquals("Skip purge", next); assertEquals(Button.None, tare) }
+        b.next().on(150).f().run { assertEquals("purge *0.5* g", sub); assertEquals("Next", next) }
+        assertEquals(150, dosed.dose); assertEquals(5, dosed.purge); assertEquals(listOf(10L to 155), dosed.used())
+    }
+
+    @Test fun `lifting the cup off keeps the weight`() {
+        val b = fresh.next().tare().on(155).on(-1820)
+        assertEquals("15.5", b.f().number); assertEquals(155, b.next().weighed)
+        assertEquals(155, b.next().on(-1820).next().dose)
+    }
+
+    @Test fun `back keeps what was measured until the next tare`() {
+        val b = dosed.back()
+        assertEquals("Keep 15.0 g", b.f().next); assertEquals(dosed.dose, b.next().dose); assertEquals(Step.Concentrate, b.next().step)
+        assertNull(b.tare().dose); assertEquals(emptyList<Pair<Long, Int>>(), b.tare().used())
+        val p = fresh.next().tare().on(155).next()
+        assertEquals(listOf(10L to 155), p.back().on(155).used()); assertEquals(155, p.back().on(155).next().weighed)
+    }
+
+    @Test fun `one dose from two bags`() {
+        val b = fresh.next().tare().on(90).secondBag(11).on(155)
+        assertEquals(listOf(10L to 90, 11L to 65), b.used()); assertEquals(90, b.fromBag(10)); assertEquals(65, b.fromBag(11))
+        assertEquals(listOf(10L to 90, 11L to 65), b.next().on(150).next().used())
+        assertEquals(emptyList<Pair<Long, Int>>(), fresh.next().on(1824).secondBag(11).used())
+    }
+
+    @Test fun `concentrate and distilled water`() {
+        val c = dosed.on(4126)
+        assertEquals("Same water, 60%", c.f().next)
+        assertEquals("of *18.6* g", c.tare().on(0).f().sub)
+        assertEquals("*1.0* g over", c.tare().on(196).f().sub)
+        val d = c.tare().on(194).next()
+        d.f().run { assertEquals("of *245* g", sub); assertEquals("60%", fields[1].value) }
+        assertEquals("*5* g over", d.on(2498).f().sub)
+        assertEquals(60, d.on(2450).next().mixed!!.strength)
+        // too little concentrate: the total stays, a mark shows where the strength is right
+        c.tare().on(140).next().f().run { assertEquals("of *235* g", sub); assertEquals(1, fields.size); assertEquals("60%", rings[0].names.values.single()) }
+        assertEquals("Keep 245 g", d.on(2450).next().back().f().next)
+    }
+
+    @Test fun `same water has the strength mixed last, not the one wanted here`() {
+        assertEquals(Mixed(2350, 80, true), dosed.copy(lastMix = 80).next().mixed)
+        assertFalse(dosed.copy(lastMix = null).f().nextOn)
+    }
+
+    @Test fun `another profile changes the water`() {
+        val more = Profile(3, listOf(Pour(3.0, 30), Pour(18.0, 90)))
+        assertEquals("of *22.2* g", dosed.copy(profile = more).tare().on(0).f().sub.let { it })
+        assertEquals(280, dosed.copy(profile = more).need)
+    }
+
+    @Test fun `kettle goes up, then down to the target`() {
+        val h = dosed.next().temps(22, 60, 95, 94)
+        assertEquals("cooling", h.f().sub)
+        assertEquals("heating", dosed.next().temps(22, 60, 59, 61).f().sub)
+        assertEquals("heating", dosed.next().temps(22, 60, 98, 99).f().sub)
+        val c = dosed.next().temps(98, 99, 98, 95)
+        assertEquals("ready", c.temps(93).f().sub); assertTrue(c.temps(93).f().ready); assertEquals("ready", c.temps(92).f().sub)
+        assertEquals("*3°* under", c.temps(92, 91, 90).f().sub)
+        assertEquals("heating", c.temps(90, 91).f().sub); assertEquals("ready", c.temps(90, 91, 92, 93).f().sub)
+        assertEquals("ready", c.temps(90, 91, 92, 93, 92).f().sub)
+        dosed.next().f().run { assertEquals("93", number); assertEquals("target, no thermometer", sub) }
+        assertEquals("target, no thermometer", c.temps(93).thermometer(null).f().sub)
+    }
+
+    @Test fun `the kettle's temperature is saved when pouring starts, but only if it was measured`() {
+        fun start(b: Brew) = b.pouring(Track()).pouring(Track(phase = Phase.Running, t0 = 5))
+        val cooled = dosed.next().temps(98, 99, 95, 91).next().next()
+        assertEquals(91, start(cooled).kettleAt); assertEquals(93, start(cooled).target)
+        assertEquals(91, start(cooled).temps(89).pouring(Track(phase = Phase.Running, t0 = 5)).kettleAt)
+        assertNull(start(dosed.next().temps(22, 60).next().next()).kettleAt)
+        assertNull(start(dosed.next().next().next()).kettleAt)
+    }
+
+    @Test fun `ground coffee can be weighed or skipped`() {
+        val g = dosed.next().next()
+        assertEquals("Skip", g.f().next); assertNull(g.next().ground); assertEquals(150, g.next().pourDose)
+        assertEquals("*15.0* g beans", g.tare().on(148).f().sub); assertEquals(148, g.tare().on(148).next().pourDose)
+        assertEquals("pour to *44* g", g.tare().on(148).next().f().sub)
+    }
+
+    @Test fun `texts while pouring`() {
+        val b = dosed.next().next().next(); val run = Track(phase = Phase.Running, t0 = 0, pouring = true, level = 30.0)
+        fun f(t: Track, at: Double, g: Int) = b.pouring(t).on(g).face((at * 1000).toLong(), true)
+        f(run, 6.0, 300).run { assertEquals("30", number); assertEquals("of *45* g", sub); assertTrue(dimSecond); assertFalse(dimNumber); assertEquals("0:06", fields[0].value) }
+        assertEquals("*7* g over", f(run, 9.0, 520).sub)
+        val wait = run.copy(pouring = false, level = 46.0, stops = listOf(9.0), totals = listOf(46.0))
+        f(wait, 20.0, 460).run { assertEquals("next *90* g", sub); assertEquals("*10*s to next pour", second); assertTrue(dimNumber); assertFalse(dimSecond) }
+        f(wait, 33.0, 460).run { assertEquals("*33*s so far", second); assertFalse(dimNumber); assertTrue(dimSecond) }
+        val end = wait.copy(starts = listOf(0.0, 35.0, 66.0), stops = listOf(9.0, 45.0, 98.0), totals = listOf(46.0, 90.0, 226.0), level = 226.0)
+        f(end, 120.0, 2260).run { assertEquals("poured", sub); assertEquals("*2:00*min", second); assertNull(next) }
+        b.pouring(run.copy(lost = true)).face(49_000, false).run { assertEquals("scale lost, connecting", sub); assertEquals("Finish", next); assertEquals("*0:49*min", second) }
+    }
+
+    @Test fun `no scale`() {
+        assertEquals("Connect scale", fresh.next().f(false).next); assertEquals("Connecting", fresh.next().face(0, false, true).next)
+        assertEquals("target, no thermometer", dosed.next().f(false).sub)
+    }
+
+    @Test fun `summary lines`() {
+        val l = listOf(Poured(0.0, 10.0, 460), Poured(35.0, 45.5, 900), Poured(66.0, 98.4, 2260))
+        assertEquals(listOf("35", "31", "69"), pourLines(Profile.defaults[0], l, 135.0).map { it.time }); assertEquals(listOf(46, 90, 226), pourLines(Profile.defaults[0], l, 135.0).map { it.grams })
+        assertEquals("4.6", pourLines(Profile.defaults[0], l, 135.0)[0].flow)
+        assertEquals("1:06", pourLines(Profile(1, listOf(Pour(3.0, 30, true), Pour(6.0, 60, true))), l, 135.0)[1].time)
+    }
+
+    @Test fun `only a brew with something weighed goes on after leaving`() {
+        assertFalse(fresh.live); assertFalse(fresh.next().on(1824).live); assertTrue(fresh.next().tare().on(80).live); assertTrue(dosed.back().live)
+    }
+
+    @Test fun `every step survives being written to disk`() {
+        val all = generateSequence(dosed) { it.next().takeIf { n -> n.step != it.step } }.toList() + fresh.next().tare().on(90).secondBag(11) + dosed.temps(99, 98).pouring(Track(phase = Phase.Running, t0 = 5))
+        all.forEach { assertEquals(it, Json.decodeFromString<Brew>(Json.encodeToString(Brew.serializer(), it))) }
+        assertEquals(listOf(Step.Concentrate, Step.Heat, Step.Ground, Step.Pour), all.take(4).map { it.step })
+    }
+}
