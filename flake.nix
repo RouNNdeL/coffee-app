@@ -1,6 +1,5 @@
 {
   description = "Tools for building the coffee app: Java, Gradle and the Android SDK";
-  # in its own folder, so that Nix doesn't copy the whole project into the store
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   outputs = { nixpkgs, ... }:
     let
