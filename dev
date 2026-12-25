@@ -1,0 +1,3 @@
+#!/bin/sh
+# runs a command with the project's tools, for example: ./dev gradle -p android :core:test
+exec nix develop "path:$(dirname "$(readlink -f "$0")")/nix" --profile "$HOME/.local/state/coffee-app-tools" -c "$@"
