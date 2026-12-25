@@ -1,0 +1,139 @@
+package coffee.app
+
+import androidx.room.Room
+import coffee.app.ble.*
+import coffee.app.brew.BrewHolder
+import coffee.app.data.*
+import coffee.core.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.*
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import java.io.File
+import java.time.LocalDate
+
+/** Whole brews with a made-up scale, in fast-forward. */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+class HolderTest {
+    @get:Rule val dir = TemporaryFolder()
+
+    private inner class Kitchen(private val t: TestScope) {
+        val base = 1_790_000_000_000L; val now = { base + t.testScheduler.currentTime }
+        val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), Db::class.java).allowMainThreadQueries().setQueryExecutor { it.run() }.setTransactionExecutor { it.run() }.build()
+        val bg = t.backgroundScope
+        val repo = Repo(db, bg, now); val dot = FakeDot(bg, now); val bbq = FakeThermo()
+        val file = File(dir.root, "brew.json"); var ready = 0; val saved = mutableListOf<BrewRow>()
+        var life = CoroutineScope(bg.coroutineContext + SupervisorJob(bg.coroutineContext[Job]))
+        fun make() = BrewHolder(repo, Scale(dot, life, now), Thermometer(bbq, life), file, life, now, { saved += it }, { ready++ })
+        var h = make(); var coffee = 0L; var bag = 0L
+        val b get() = h.brew.value!!
+
+        suspend fun open(grams: Int = 2500) {
+            repo.prepare(); coffee = repo.addCoffee(Coffee(name = "Kenya"), grams, LocalDate.of(2026, 9, 1), null)!!
+            bag = repo.library.first { it.coffee(coffee)?.large != null }.coffee(coffee)!!.large!!.id
+            assertTrue(h.open(coffee)); wait(1.0)
+        }
+        fun wait(s: Double) { t.testScheduler.advanceTimeBy((s * 1000).toLong()); t.testScheduler.runCurrent() }
+        fun put(g: Double, s: Double = 1.5) { dot.load = g; wait(s) }
+        fun next(s: Double = .5) { h.next(); wait(s) }
+        fun tare() { h.tare(); wait(1.0) }
+        fun pour(by: Double) { repeat((by / .5).toInt()) { dot.load += .5; wait(.1) } }
+        fun toHeat() {
+            next(); put(182.0); tare(); put(197.5); next(); put(197.0); next()
+            put(400.0); tare(); put(419.0); next(); put(645.0); next()
+            assertEquals(Step.Heat, b.step); assertEquals(150, b.dose)
+        }
+        fun toPour() { toHeat(); next(); put(180.0); tare(); put(194.8); next(); put(520.0, 4.0); assertEquals(Step.Pour, b.step) }
+        /** Until the clock of the pour shows [s]. */
+        fun until(s: Double) { while ((now() - b.track!!.t0) / 1000.0 < s) wait(.1) }
+        suspend fun row() = repo.library.first { it.brews.isNotEmpty() }.brews.first()
+        fun restart() { life.cancel(); dot.stop(); life = CoroutineScope(bg.coroutineContext + SupervisorJob(bg.coroutineContext[Job])); h = make(); h.resume(); wait(1.0) }
+    }
+    private fun kitchen(f: suspend Kitchen.() -> Unit) = runTest { Kitchen(this).run { try { f() } finally { db.close() } } }
+
+    @Test fun `a whole brew, from the bag to the summary`() = kitchen {
+        bbq.there = true; open(); toHeat()
+        listOf(60, 98, 99, 97, 94).forEach { bbq.temp(it); wait(1.0) }; assertEquals(0, ready); bbq.temp(93); wait(1.0); bbq.temp(92); wait(1.0); assertEquals(1, ready)
+        next(); put(180.0); tare(); put(194.8); next(); put(520.0, 4.0)
+        assertEquals(148, b.pourDose); assertEquals(Phase.Armed, b.track!!.phase); assertEquals("0", b.face(now(), true).number)
+        pour(45.0); until(33.0); pour(44.0); until(64.0); pour(134.0); until(125.0); dot.load = 0.0; wait(4.0)
+        assertEquals(Step.Done, b.step); val r = row()
+        assertEquals(listOf(45, 89, 223), r.pours.map { it.tenths / 10 }); assertEquals(125.0, r.seconds, 1.0); assertFalse(r.atLeast)
+        assertEquals(92, r.kettle); assertEquals(148, r.ground); assertEquals(5, r.purge); assertEquals(1, saved.size)
+        assertEquals(2345, repo.library.first { it.bag(bag)!!.usedTenths > 0 }.bag(bag)!!.leftTenths)
+        assertEquals(1, dot.stage); h.closeSummary(); assertNull(h.brew.value); assertFalse(file.exists())
+        assertEquals(Link.On, dot.link.value); wait(61.0); assertEquals(Link.Off, dot.link.value)
+    }
+
+    @Test fun `putting the dripper on doesn't start the brew`() = kitchen {
+        open(); toHeat(); next(); next(.2)   // straight on without weighing the ground coffee
+        put(700.0, 5.0); assertEquals(Phase.Armed, b.track!!.phase); assertEquals(2, dot.stage)
+        put(880.0, 5.0); assertEquals(Phase.Armed, b.track!!.phase); assertEquals(2, dot.stage); assertEquals("0", b.face(now(), true).number)
+        pour(46.0); assertEquals(Phase.Running, b.track!!.phase); assertEquals("46", b.face(now(), true).number)
+    }
+
+    @Test fun `the scale goes out of range in the middle of a pour`() = kitchen {
+        open(); toPour(); pour(45.0); until(33.0); pour(20.0); dot.inRange = false; wait(.5)
+        assertTrue(b.track!!.lost); assertEquals("scale lost, connecting", b.face(now(), false).sub)
+        dot.load += 24; wait(6.0); dot.inRange = true; wait(3.0); assertFalse(b.track!!.lost)
+        until(64.0); pour(136.0); until(120.0); dot.load = 0.0; wait(4.0)
+        assertEquals(listOf(45, 89, 225), row().pours.map { it.tenths / 10 })
+    }
+
+    @Test fun `finished without the scale`() = kitchen {
+        open(); toPour(); pour(45.0); until(33.0); dot.inRange = false; wait(2.0); next(1.0)
+        assertTrue(row().atLeast); assertEquals(450, row().tenths)
+    }
+
+    @Test fun `the app is closed by Android during a pour and opened again`() = kitchen {
+        open(); toPour(); pour(45.0); until(33.0); pour(20.0); val t0 = b.track!!.t0; wait(1.5); restart()
+        assertEquals(t0, b.track!!.t0); pour(24.0); until(64.0); pour(136.0); until(120.0); dot.load = 0.0; wait(4.0)
+        assertEquals(listOf(45, 89, 225), row().pours.map { it.tenths / 10 }); assertEquals(1, repo.library.value.brews.size)
+    }
+
+    @Test fun `closed while weighing, everything measured is still there`() = kitchen {
+        open(); toHeat(); val was = b; wait(1.5); restart(); assertEquals(was.dose, b.dose); assertEquals(was.mixed, b.mixed); assertEquals(Step.Heat, b.step)
+    }
+
+    @Test fun `back never stops a running pour`() = kitchen {
+        open(); toPour(); pour(45.0); h.back(); wait(1.0); assertEquals(Step.Pour, b.step); pour(5.0); assertEquals("50", b.face(now(), true).number)
+    }
+
+    @Test fun `back before the pour puts the scale back to weighing`() = kitchen {
+        open(); toPour(); h.back(); wait(2.0); assertEquals(Step.Ground, b.step); assertEquals(1, dot.stage); assertEquals(148, b.ground)
+    }
+
+    @Test fun `a tare the scale doesn't answer changes nothing`() = kitchen {
+        open(); next(); put(182.0); dot.deaf = true; tare(); wait(2.0); assertFalse(b.tared); assertEquals("182.0", b.face(now(), true).number)
+        dot.deaf = false; tare(); assertTrue(b.tared)
+    }
+
+    @Test fun `stopped, with and without using the beans`() = kitchen {
+        open(); toHeat(); h.stop(false); wait(1.0); assertEquals(2500, repo.library.value.bag(bag)!!.leftTenths); assertNull(h.brew.value)
+        assertTrue(h.open(coffee)); wait(1.0); toHeat(); h.stop(true); wait(1.0)
+        assertEquals(2345, repo.library.first { it.bag(bag)!!.usedTenths > 0 }.bag(bag)!!.leftTenths); assertTrue(repo.library.value.brews.isEmpty())
+    }
+
+    @Test fun `only one brew at a time`() = kitchen {
+        open(); val other = repo.addCoffee(Coffee(name = "Brazil"), 2500, null, null)!!; repo.library.first { it.coffee(other)?.large != null }
+        assertTrue(h.open(other)); assertTrue(h.open(coffee)); toHeat(); assertFalse(h.open(other)); assertEquals(coffee, b.coffeeId)
+    }
+
+    @Test fun `asks about a bag with next to nothing left`() = kitchen {
+        open(190); toPour(); pour(45.0); until(33.0); pour(44.0); until(64.0); pour(134.0); until(120.0); dot.load = 0.0; wait(4.0)
+        assertEquals(bag, h.askEmpty.value!!.id); h.answerEmpty(true); wait(.5); assertNotNull(repo.library.first { it.bag(bag)!!.emptied != null })
+    }
+
+    @Test fun `nothing but the known commands goes to the scale`() = kitchen {
+        open(); toPour(); pour(45.0); h.next(); wait(3.0)
+        val names = dot.written.map { "${it.op} ${it.cmd} " + it.payload.joinToString("") { b -> "%02x".format(b) } }.toSet()
+        assertEquals(setOf("2 5 ", "2 8 ", "3 13 0000", "3 2 03", "3 4 0400000094", "3 4 0200000000", "3 8 0200", "3 8 0201", "3 8 0202"), names)
+        assertThrows(IllegalArgumentException::class.java) { runBlocking { Scale(dot, CoroutineScope(Dispatchers.Unconfined)).send(Dot.frame(3, 0x0B, byteArrayOf(1))) } }
+    }
+}

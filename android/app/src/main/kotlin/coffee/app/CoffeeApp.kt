@@ -1,0 +1,42 @@
+package coffee.app
+
+import android.app.Application
+import android.content.Context
+import android.content.Intent
+import android.os.VibrationEffect
+import android.os.Vibrator
+import coffee.app.ble.*
+import coffee.app.brew.*
+import coffee.app.data.Repo
+import coffee.core.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import java.io.File
+
+class CoffeeApp : Application() {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    lateinit var repo: Repo; private set
+    lateinit var scale: Scale; private set
+    lateinit var thermometer: Thermometer; private set
+    lateinit var holder: BrewHolder; private set
+    lateinit var reminder: Reminder; private set
+
+    override fun onCreate() {
+        super.onCreate()
+        Channels.create(this)
+        repo = Repo.open(this, scope); reminder = Reminder(this)
+        scale = Scale(BleWire(this, scope, "TIMEMORE", Dot.SERVICE, listOf(Dot.NOTIFY), { repo.library.value.settings.scale }) { a -> repo.settings { it.copy(scale = a) } }, scope)
+        thermometer = Thermometer(BleWire(this, scope, Thermo.NAME, Thermo.SERVICE, listOf(Thermo.EVENTS, Thermo.TEMPS), { repo.library.value.settings.thermometer }) { a -> repo.settings { it.copy(thermometer = a) } }, scope)
+        holder = BrewHolder(repo, scale, thermometer, File(filesDir, "brew.json"), scope,
+            onSaved = { row -> reminder.plan(row, repo.library.value.coffee(row.coffeeId)?.coffee?.name.orEmpty(), repo.library.value.settings.reminderMin) },
+            onReady = { getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 180, 120, 180), -1)) })
+        scope.launch { repo.prepare(); repo.library.first { it.loaded }; holder.resume() }
+        scope.launch { holder.brew.map { it?.live == true }.distinctUntilChanged().filter { it }.collect { keepAlive() } }
+    }
+    /** Android only allows this from an open screen and with the Bluetooth permission, so the activity asks again when it opens. */
+    fun keepAlive() {
+        if (holder.brew.value?.live != true || BleWire.PERMISSIONS.any { checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }) return
+        try { startForegroundService(Intent(this, BrewService::class.java)) } catch (_: IllegalStateException) { }
+    }
+}
+val Context.app get() = applicationContext as CoffeeApp

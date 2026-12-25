@@ -10,7 +10,7 @@ android {
     buildToolsVersion = "37.0.0"
     defaultConfig {
         applicationId = "coffee.dial"
-        minSdk = 31; targetSdk = 36
+        minSdk = 33; targetSdk = 36
         versionCode = 1; versionName = "0.1"
     }
     buildFeatures { compose = true; buildConfig = true }
