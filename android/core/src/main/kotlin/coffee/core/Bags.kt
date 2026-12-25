@@ -1,0 +1,41 @@
+package coffee.core
+
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+
+data class Bag(
+    val id: Long, val coffeeId: Long, val startTenths: Int, val usedTenths: Int = 0,
+    val roasted: LocalDate? = null, val frozen: LocalDate? = null, val thawed: LocalDate? = null,
+    val emptied: LocalDate? = null, val tag: String? = null, val lastUsed: Long = 0,
+) {
+    val isFrozen get() = frozen != null && thawed == null
+    val wasFrozen get() = frozen != null
+    /** Can be below zero: the roaster may have put in more, and the scale always counts. Shown as 0. */
+    val leftTenths get() = startTenths - usedTenths
+    val shownLeft get() = wholeGrams(leftTenths.coerceAtLeast(0))
+
+    /** Days since roasting, without the days in the freezer. */
+    fun ageDays(today: LocalDate): Int? {
+        val r = roasted ?: return null
+        val until = if (isFrozen) frozen!! else today
+        val cold = if (thawed != null) ChronoUnit.DAYS.between(frozen, thawed) else 0
+        return (ChronoUnit.DAYS.between(r, until) - cold).toInt().coerceAtLeast(0)
+    }
+}
+
+/** Beans taken from one bag for a brew. [finished]: that bag is empty now. */
+data class Draw(val bagId: Long, val tenths: Int, val finished: Boolean)
+
+/** A second bag is only opened when the first had a small leftover, so the first is finished then. Not if this much should still be in it. */
+const val SMALL_LEFTOVER = 200
+/** Below this a bag may be empty, so the app asks. */
+const val ASK_EMPTY = 50
+
+/** [parts]: bag and grams in the order they went on the scale. The last bag is the one in use. */
+fun draws(parts: List<Pair<Long, Int>>, left: Map<Long, Int>): List<Draw> {
+    val used = LinkedHashMap<Long, Int>()
+    parts.forEach { (id, g) -> val sum = (used.remove(id) ?: 0) + g; used[id] = sum }
+    return used.filter { it.value > 0 }.toList().let { l ->
+        l.mapIndexed { i, (id, g) -> Draw(id, g, i < l.lastIndex && (left[id] ?: 0) - g < SMALL_LEFTOVER) }
+    }
+}
