@@ -1,0 +1,43 @@
+package coffee.app.data
+
+import coffee.core.*
+import kotlinx.serialization.Serializable
+import java.time.LocalDate
+
+@Serializable data class Settings(
+    val brewers: List<Brewer> = listOf(Brewer.V60, Brewer.Deep27), val grinders: List<Grinder> = listOf(Grinder.Ode2, Grinder.C3Esp),
+    val extraG: Int = 10, val reminderMin: Int? = 10, val words: List<String> = listOf("Sour", "Bitter", "Dry", "Weak", "Strong", "Flat"),
+    val showFreezer: Boolean = true, val scale: String? = null, val thermometer: String? = null,
+    /** Strength of the water mixed last. */
+    val lastMix: Int? = null,
+)
+
+/** One coffee with everything that belongs to it. [large]: the open bag used or tapped last. */
+data class CoffeeView(val coffee: Coffee, val bags: List<Bag>, val brews: List<BrewRow>) {
+    val open = bags.filter { it.emptied == null && !it.isFrozen }.sortedByDescending { it.lastUsed }
+    val frozen = bags.filter { it.emptied == null && it.isFrozen }
+    val large get() = open.firstOrNull()
+    val others get() = open.drop(1)
+    val totalG get() = wholeGrams((open + frozen).sumOf { it.leftTenths.coerceAtLeast(0) })
+    val count get() = open.size + frozen.size
+    /** The bag emptied last, for undoing it. */
+    val lastEmptied get() = bags.filter { it.emptied != null }.maxByOrNull { it.lastUsed }
+    val latestGreat get() = brews.firstOrNull { it.rating == Rating.Great }
+    val archived get() = open.isEmpty() && frozen.isEmpty()
+    fun age(today: LocalDate) = (large ?: frozen.firstOrNull())?.ageDays(today)
+}
+
+/** Everything in the app at one moment. It's one person's coffee, so it all fits in memory. */
+data class Library(val coffees: List<CoffeeView> = emptyList(), val brews: List<BrewRow> = emptyList(), val profiles: List<Profile> = emptyList(), val settings: Settings = Settings(), val loaded: Boolean = false) {
+    private val byId = coffees.associateBy { it.coffee.id }
+    fun coffee(id: Long) = byId[id]
+    fun bag(id: Long) = coffees.firstNotNullOfOrNull { c -> c.bags.find { it.id == id } }
+    private fun used(c: CoffeeView) = maxOf(c.brews.firstOrNull()?.at ?: 0, c.bags.maxOfOrNull { it.lastUsed } ?: 0)
+    val open get() = coffees.filter { it.open.isNotEmpty() }.sortedByDescending(::used)
+    val frozenOnly get() = coffees.filter { it.open.isEmpty() && it.frozen.isNotEmpty() }.sortedByDescending(::used)
+    val archive get() = coffees.filter { it.archived && it.bags.isNotEmpty() }.sortedByDescending { c -> c.bags.maxOf { it.emptied ?: LocalDate.MIN } }
+
+    fun past() = brews.mapNotNull { b -> byId[b.coffeeId]?.let { Past(b.coffeeId, it.coffee.name, b.at, b.brewer, b.grinder, b.profile.id, b.grind, b.strength, b.target, b.rating) } }
+    fun start(coffeeId: Long, brewer: Brewer? = null, grinder: Grinder? = null) =
+        startFor(coffeeId, past(), settings.brewers, settings.grinders, profiles.map { it.id }, brewer, grinder)
+}

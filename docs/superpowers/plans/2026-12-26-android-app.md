@@ -14,7 +14,7 @@
 
 ## Global constraints
 
-- `minSdk 29`, `targetSdk 36`, `compileSdk 37.2`, application id `coffee.dial`.
+- `minSdk 31` (no location permission for Bluetooth), `targetSdk 36`, `compileSdk 37.2`, application id `coffee.dial`.
 - Readouts use Geist Mono, other text Geist (both OFL, bundled). Numbers never move sideways.
 - Dark. No gradients, no pop-ups except the Split popup, no instruction sentences, unit always after the large number.
 - Never tell how much to weigh or when to lift. Never call a bag empty without asking, except the first of two bags in one dose.
