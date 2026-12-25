@@ -13,6 +13,8 @@ android {
         minSdk = 33; targetSdk = 36
         versionCode = 1; versionName = "0.1"
     }
+    // runs much smoother than the debug build; signed with this computer's key, so updates have to be built here
+    buildTypes { release { signingConfig = signingConfigs.getByName("debug"); isMinifyEnabled = false } }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
     testOptions { unitTests { isIncludeAndroidResources = true; all { it.maxHeapSize = "1536m"; it.maxParallelForks = 2 } } }

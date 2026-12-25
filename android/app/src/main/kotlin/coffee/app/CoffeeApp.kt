@@ -20,6 +20,7 @@ class CoffeeApp : Application() {
     lateinit var thermometer: Thermometer; private set
     lateinit var holder: BrewHolder; private set
     lateinit var reminder: Reminder; private set
+    lateinit var splitter: Splitter; private set
 
     override fun onCreate() {
         super.onCreate()
@@ -27,6 +28,7 @@ class CoffeeApp : Application() {
         repo = Repo.open(this, scope); reminder = Reminder(this)
         scale = Scale(BleWire(this, scope, "TIMEMORE", Dot.SERVICE, listOf(Dot.NOTIFY), { repo.library.value.settings.scale }) { a -> repo.settings { it.copy(scale = a) } }, scope)
         thermometer = Thermometer(BleWire(this, scope, Thermo.NAME, Thermo.SERVICE, listOf(Thermo.EVENTS, Thermo.TEMPS), { repo.library.value.settings.thermometer }) { a -> repo.settings { it.copy(thermometer = a) } }, scope)
+        splitter = Splitter(repo, scale, scope)
         holder = BrewHolder(repo, scale, thermometer, File(filesDir, "brew.json"), scope,
             onSaved = { row -> reminder.plan(row, repo.library.value.coffee(row.coffeeId)?.coffee?.name.orEmpty(), repo.library.value.settings.reminderMin) },
             onReady = { getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 180, 120, 180), -1)) })

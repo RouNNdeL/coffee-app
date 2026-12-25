@@ -1,0 +1,154 @@
+package coffee.app.ui
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.text.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.*
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.*
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.unit.*
+import coffee.app.R
+import coffee.app.data.*
+import coffee.core.*
+import java.time.*
+
+fun age(days: Int?) = when (days) { null -> null; 1 -> "1 day old"; else -> "$days days old" }
+fun g(tenths: Int) = wholeGrams(tenths)
+private val MONTHS = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+fun LocalDate.short() = "$dayOfMonth ${MONTHS[monthValue - 1].take(3)}"
+fun LocalDate.near(today: LocalDate) = when (this) { today -> "Today"; today.minusDays(1) -> "Yesterday"; else -> dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() } + " $dayOfMonth" }
+fun LocalDate.dayName(today: LocalDate) = when (this) { today -> "today"; today.minusDays(1) -> "yesterday"; else -> short() }
+fun monthTitle(m: Int, today: LocalDate) = MONTHS[m % 12] + if (m / 12 == today.year) "" else " ${m / 12}"
+val BrewRow.date: LocalDate get() = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()
+val BrewRow.grindText get() = grinder.scale.text(grind)
+val CoffeeView.last get() = brews.firstOrNull()
+
+/** The large bag with what's left in it. */
+@Composable fun BagPicture(left: Int, start: Int, frozen: Boolean = false, modifier: Modifier = Modifier) = FixedText { Box(modifier.size(72.dp, 77.dp)) {
+    if (frozen) Pouch(1f, Modifier.fillMaxSize(), Color(0xFF335A80), Color(0xFF27425E), Color(0xFF6F9CC8), Color(0xFF8FB6DC))
+    else Pouch(if (start > 0) left.toFloat() / start else 0f, Modifier.fillMaxSize(), back = Color(0xFF39393F), top = Color(0xFF4B4B52), edge = Color(0xFF6C6B73))
+    val big = left > 999
+    T(unit("$left", "g", if (big) 11.sp else 13.sp, C.ink, Mono), if (big) 19 else 22, C.ink, W5, Modifier.align(Alignment.TopCenter).padding(top = if (big) 40.dp else 38.dp), Mono, height = 1.0, spacing = -.05, lines = 1)
+} }
+/** A small bag, as wide as its number needs. */
+@Composable fun MiniBag(left: Int, frozen: Boolean = false, large: Boolean = false, card: Boolean = false, modifier: Modifier = Modifier) {
+    val k = 1 + maxOf(0, "$left".length - 2) * 10f / 44; val w = (if (large) 72 else if (card) 38 else 44) * k; val h = if (large) 85 else if (card) 45 else 52
+    FixedText { Box(modifier.size(w.dp, h.dp), Alignment.TopCenter) {
+        Canvas(Modifier.fillMaxSize()) {
+            val v = 44 * k; val s = size.width / v
+            scale(s, size.height / 52, Offset.Zero) {
+                drawPath(PathParser().parsePathString("M7 12h${v - 14}l3 34a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z").toPath(), if (frozen) C.iceBag else C.bag)
+                drawRect(if (frozen) Color(0xFF6F9CC8) else Color(0xFF6C6B73), Offset(7f, 3f), Size(v - 14, 6f))
+            }
+        }
+        T("$left", if (large) 25 else if (card) 15 else 17, if (frozen) Color(0xFFE8F2FC) else C.ink, W5, Modifier.align(Alignment.Center).padding(top = if (large) 15.dp else if (card) 8.dp else 10.dp), Mono, lines = 1)
+    } }
+}
+@OptIn(ExperimentalLayoutApi::class)
+@Composable fun BagRowView(icon: Int, color: Color, tint: Color, bags: List<Bag>, frozen: Boolean, onTap: ((Bag) -> Unit)? = null) = Row(Modifier.fillMaxWidth().background(color).padding(14.dp, 8.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) {
+    Ic(icon, 21, tint)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        bags.forEach { b -> MiniBag(b.shownLeft, frozen, card = true, modifier = if (onTap == null) Modifier else Modifier.tap(if (frozen) "Look at the frozen bag with ${b.shownLeft} g" else "Use the bag with ${b.shownLeft} g") { onTap(b) }) }
+    }
+}
+fun List<Bag>.inOrder() = sortedWith(compareByDescending<Bag> { it.startTenths }.thenByDescending { it.leftTenths }.thenBy { it.id })
+
+// headings, rows and boxes
+
+@Composable fun TopBar(title: String, right: @Composable RowScope.() -> Unit = {}) = Row(Modifier.fillMaxWidth().height(70.dp).padding(horizontal = 18.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+    T(title, 27, weight = W6, height = 1.2, spacing = -.01, modifier = Modifier.semantics { heading() }); Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = right)
+}
+@Composable fun BackBar(onBack: () -> Unit, right: String? = null, onRight: () -> Unit = {}) = Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+    Box(Modifier.height(58.dp).widthIn(90.dp).tap("Back", onClick = onBack), Alignment.CenterStart) { T("← Back", 17, weight = W5) }
+    if (right != null) Box(Modifier.height(58.dp).widthIn(70.dp).tap(onClick = onRight), Alignment.CenterEnd) { T(right, 17, weight = W5) }
+}
+@Composable fun Title(s: String, size: Number = 29, modifier: Modifier = Modifier) = T(s, size, weight = W6, height = 1.14, modifier = modifier.padding(top = 2.dp, bottom = 14.dp).semantics { heading() })
+/** A button in the title bar. */
+@Composable fun Chip(text: String?, icon: Int?, label: String? = null, color: Color = C.tile, tint: Color = C.ink, outline: Boolean = false, onClick: () -> Unit) =
+    Row(Modifier.height(44.dp).then(if (outline) Modifier.border(1.5.dp, Color(0xFF55535A), RoundedCornerShape(14.dp)) else Modifier.background(color, RoundedCornerShape(14.dp))).tap(label, onClick = onClick).padding(horizontal = 13.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        if (icon != null) Ic(icon, if (icon == R.drawable.ic_plus) 18 else 21, tint); if (text != null) T(text, 17, tint, W5)
+    }
+@Composable fun Tile(modifier: Modifier = Modifier, color: Color = C.tile, height: Dp = 50.dp, enabled: Boolean = true, label: String? = null, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) =
+    Row(modifier.heightIn(height).background(color, RoundedCornerShape(15.dp)).tap(label, enabled, onClick = onClick).padding(horizontal = 6.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically, content)
+/** Quiet, underlined, for what's rare. */
+@Composable fun Rare(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(modifier.fillMaxWidth(), Alignment.Center) {
+    Box(Modifier.heightIn(46.dp).tap(onClick = onClick).padding(18.dp, 12.dp), Alignment.Center) { T(buildAnnotatedString { withStyle(SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)) { append(text) } }, 16, C.soft) }
+}
+/** The three ratings as a filter; the ones not picked fade. */
+@Composable fun Ratings(on: Set<Rating>, tap: (Rating) -> Unit) = Row(Modifier.background(C.tile, RoundedCornerShape(14.dp)).padding(3.dp)) {
+    listOf(Rating.Great, Rating.OK, Rating.Bad).forEach { r -> Box(Modifier.size(42.dp, 38.dp).tap("Only ${r.name}", selected = r in on) { tap(r) }, Alignment.Center) { Circle(r, 20, Modifier.alpha(if (on.isEmpty() || r in on) 1f else .25f)) } }
+}
+
+/** A line of text to fill in. What's typed counts at once. */
+@Composable fun Field(label: String, value: String, modifier: Modifier = Modifier, big: Boolean = false, single: Boolean = true, onChange: (String) -> Unit) = Column(modifier.padding(top = 9.dp)) {
+    T(label, 14, C.mut); val style = TextStyle(C.ink, (if (big) 26 else 18).sp, W6, fontFamily = Geist, lineHeight = 1.2.em)
+    // the field keeps its own text, so a slow save can't make letters jump
+    var t by remember { mutableStateOf(value) }
+    BasicTextField(t, { t = it; onChange(it.trim()) }, Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 9.dp).semantics { contentDescription = label }, textStyle = style, cursorBrush = SolidColor(C.ink), singleLine = single && !big,
+        keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences)) { inner -> Box(Modifier.heightIn(if (big) 32.dp else 23.dp)) { if (t.isEmpty()) BasicText("Add", style = style.copy(C.off)); inner() } }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
+}
+/** An own word or a new one: a box with a plus. */
+@Composable fun WordInput(hint: String, onAdd: (String) -> Unit) {
+    var t by remember { mutableStateOf("") }; val add = { if (t.isNotBlank()) onAdd(t.trim()); t = "" }
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(8.dp)) {
+        BasicTextField(t, { t = it.take(24) }, Modifier.weight(1f).semantics { contentDescription = hint }, textStyle = TextStyle(C.ink, 17.sp, W5, fontFamily = Geist), cursorBrush = SolidColor(C.ink), singleLine = true,
+            keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = KeyboardActions { add() }) { inner ->
+            Box(Modifier.height(52.dp).background(C.black, RoundedCornerShape(14.dp)).border(1.dp, Color(0xFF3A3A40), RoundedCornerShape(14.dp)).padding(horizontal = 15.dp), Alignment.CenterStart) { if (t.isEmpty()) T(hint, 17, C.off, W5); inner() }
+        }
+        Box(Modifier.size(52.dp).background(Color(0xFF323238), RoundedCornerShape(14.dp)).tap("Add", onClick = add), Alignment.Center) { Ic(R.drawable.ic_plus, 20) }
+    }
+}
+/** A label and value box, two next to each other. */
+@Composable fun Box2(label: String, value: AnnotatedString, missing: Boolean, words: Boolean, modifier: Modifier, onClick: () -> Unit) =
+    Column(modifier.heightIn(96.dp).background(C.tile, RoundedCornerShape(20.dp)).then(if (missing) Modifier.border(2.dp, C.rate, RoundedCornerShape(20.dp)) else Modifier).tap(onClick = onClick).padding(14.dp)) {
+        T(label, 15, C.mut); if (words) T(value, 22, if (missing) C.rate else C.ink, W6, Modifier.padding(top = 13.dp)) else T(value, 34, weight = W5, modifier = Modifier.padding(top = 9.dp), font = Mono, height = 1.1, spacing = -.05, lines = 1)
+    }
+
+// the timeline, the same everywhere
+
+sealed interface Line { val key: String
+    data class Month(val title: String) : Line { override val key get() = "m$title" }
+    data class Name(val coffee: Long, val name: String, val brewer: Brewer, val first: Long) : Line { override val key get() = "n$first" }
+    data class Gear(val brewer: Brewer, val before: Long, val top: Boolean) : Line { override val key get() = "g$before" }
+    data class One(val b: BrewRow, val last: Boolean) : Line { override val key get() = "b${b.id}" }
+}
+/** [own]: on a coffee's page, where the brewer takes the place of the coffee's name. */
+fun lines(brews: List<BrewRow>, names: Map<Long, String>, today: LocalDate, own: Boolean): List<Line> = buildList {
+    var month = -1
+    timeline(brews, { it.date.toEpochDay() }, { it.date.year * 12 + it.date.monthValue - 1 }, { it.coffeeId }).forEach { r ->
+        if (r.month != month) { month = r.month; add(Line.Month(monthTitle(month, today))) }
+        var gear = r.brews[0].brewer; val f = r.brews[0].id
+        add(if (own) Line.Gear(gear, f, true) else Line.Name(r.coffee, names[r.coffee].orEmpty(), gear, f))
+        r.brews.forEachIndexed { i, b -> if (b.brewer != gear) { gear = b.brewer; add(Line.Gear(gear, b.id, false)) }; add(Line.One(b, i == r.brews.lastIndex)) }
+    }
+}
+private fun Modifier.thread(up: Boolean, down: Boolean) = drawBehind { val x = 13.5.dp.toPx(); drawLine(Color(0xFF55535A), Offset(x, if (up) 0f else size.height / 2), Offset(x, if (down) size.height else size.height / 2), 2.dp.toPx()) }
+@Composable fun LineView(l: Line, today: LocalDate, openCoffee: (Long) -> Unit, openBrew: (Long) -> Unit) = when (l) {
+    is Line.Month -> T(l.title, 17, C.mut, W5, Modifier.padding(top = 18.dp, bottom = 4.dp), Mono)
+    is Line.Name -> Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(46.dp).thread(false, true).tap(onClick = { openCoffee(l.coffee) }), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+        Box(Modifier.width(27.dp).background(C.black), Alignment.Center) { Ic(l.brewer.icon, 29, modifier = Modifier.requiredSize(29.dp)) }; T(l.name, 18, weight = W6, height = 1.18, modifier = Modifier.weight(1f)); Ic(R.drawable.ic_right, 20, C.off)
+    }
+    is Line.Gear -> Row(Modifier.fillMaxWidth().padding(top = if (l.top) 8.dp else 0.dp).heightIn(42.dp).thread(!l.top, true), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+        Box(Modifier.width(27.dp).background(C.black), Alignment.Center) { Ic(l.brewer.icon, 29, modifier = Modifier.requiredSize(29.dp)) }; T(l.brewer.title, 15, C.soft)
+    }
+    is Line.One -> { val b = l.b
+        Row(Modifier.fillMaxWidth().heightIn(60.dp).thread(true, !l.last).tap(onClick = { openBrew(b.id) }).padding(vertical = 4.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+            Box(Modifier.background(C.black, CircleShape).padding(vertical = 5.dp)) { Circle(b.rating, 27) }
+            Column(Modifier.weight(1f)) {
+                T(buildAnnotatedString { withStyle(SpanStyle(if (b.rating == null) C.rate else C.ink, fontWeight = W5)) { append(b.rating?.name ?: "Rate") }; if (b.words.isNotEmpty()) append(", " + b.words.joinToString().lowercase()) }, 17, C.soft)
+                T(b.date.near(today), 14, C.faint)
+            }
+            Ic(b.grinder.icon, 38, C.soft)
+            Column(Modifier.widthIn(58.dp).semantics(true) { contentDescription = "${b.grinder.title}, grind ${b.grindText}, ${grams(b.dose)} g" }, horizontalAlignment = Alignment.End) { T(b.grindText, 19, weight = W5, font = Mono, lines = 1); T("${grams(b.dose)} g", 14, C.faint, lines = 1) }
+        }
+    }
+}

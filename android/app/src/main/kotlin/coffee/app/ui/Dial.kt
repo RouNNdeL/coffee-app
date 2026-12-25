@@ -108,12 +108,13 @@ val STEP_ICONS = listOf(R.drawable.ic_step_bean, R.drawable.ic_step_water, R.dra
 val STEP_COLORS = listOf(0xFFC4875A, 0xFF4F86F0, 0xFFE0B03A, 0xFFA8714B, 0xFFD9743D).map { androidx.compose.ui.graphics.Color(it) }
 
 /** The five steps on the outside of the dial: the current one named above the pointer, done ones coloured on the left, later ones grey on the right. */
-@Composable fun StepRing(step: Step, w: Float, top: Float, modifier: Modifier) {
-    val n = step.place(); val name = step.stepName; val context = LocalContext.current; val icons = STEP_ICONS.map { painterResource(it) }
+@Composable fun StepRing(step: Step, w: Float, top: Float, modifier: Modifier) = StepRing(step.place(), step.stepName, STEP_ICONS, STEP_COLORS, w, top, modifier)
+@Composable fun StepRing(n: Int, name: String, ids: List<Int>, colors: List<androidx.compose.ui.graphics.Color>, w: Float, top: Float, modifier: Modifier) {
+    val context = LocalContext.current; val icons = ids.map { painterResource(it) }
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = ResourcesCompat.getFont(context, R.font.geist_semibold); color = C.ink.toArgb(); textAlign = Align.CENTER } }
     val turn = remember { Animatable(0f) }; val was = remember { intArrayOf(n) }
     LaunchedEffect(name) { val from = if (n == was[0]) 0f else if (n > was[0]) 14f else -14f; was[0] = n; if (from != 0f) { turn.snapTo(from); turn.animateTo(0f, tween(450, easing = CubicBezierEasing(.25f, .8f, .35f, 1f))) } }
-    Canvas(modifier.semantics { contentDescription = "Step ${n + 1} of ${SEQ.size}: $name" }) {
+    Canvas(modifier.semantics { contentDescription = "Step ${n + 1} of ${ids.size}: $name" }) {
         val den = density; val sm = w < 400; val fs = if (sm) 24f else 27f; val small = if (sm) 19f else 22f; val r0 = w * RIM; val cx = w / 2; val cy = top + r0; val r = r0 + if (top < 80) 35 else 40
         paint.textSize = fs; val half = (paint.measureText(name) + fs + 9) / 2; val first = half + if (sm) 21 else 27
         fun room(c: Int) = if (c > 1) min(if (sm) 38f else 42f, (w / 2 - (if (sm) 13 else 16) - first) / (c - 1)) else 0f
@@ -121,9 +122,9 @@ val STEP_COLORS = listOf(0xFFC4875A, 0xFF4F86F0, 0xFFE0B03A, 0xFFA8714B, 0xFFD97
             rotate(Math.toDegrees((x / r).toDouble()).toFloat(), androidx.compose.ui.geometry.Offset(cx * den, cy * den)); translate((cx - z / 2) * den, (cy - r - z / 2 - fs * .34f) * den)
         }) { with(icons[j]) { draw(androidx.compose.ui.geometry.Size(z * density, z * density), colorFilter = ColorFilter.tint(color)) } }
         rotate(turn.value, androidx.compose.ui.geometry.Offset(cx * density, cy * density)) {
-            icon(-half + fs / 2, fs, n, STEP_COLORS[n])
+            icon(-half + fs / 2, fs, n, colors[n])
             inDp { c -> val arc = Path(); arc.addArc(RectF(cx - r, cy - r, cx + r, cy + r), 180f, 180f); c.drawTextOnPath(name, arc, (fs + 9) / 2, 0f, paint) }
-            SEQ.indices.forEach { i -> if (i != n) icon((first + (abs(i - n) - 1) * room(if (i < n) n else SEQ.lastIndex - n)) * if (i < n) -1 else 1, small, i, if (i < n) STEP_COLORS[i] else C.off) }
+            ids.indices.forEach { i -> if (i != n) icon((first + (abs(i - n) - 1) * room(if (i < n) n else ids.lastIndex - n)) * if (i < n) -1 else 1, small, i, if (i < n) colors[i] else C.off) }
         }
     }
 }

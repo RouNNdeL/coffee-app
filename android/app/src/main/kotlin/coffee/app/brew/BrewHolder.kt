@@ -110,8 +110,10 @@ class BrewHolder(
 
     fun gear(brewer: Brewer? = null, grinder: Grinder? = null) = change { b ->
         val l = repo.library.value; val s = l.start(b.coffeeId, brewer ?: b.brewer, grinder ?: b.grinder) ?: return@change b
+        val p = if (brewer != null) l.profiles.find { it.id == s.profileId } ?: b.profile else b.profile
         b.copy(brewer = s.brewer, grinder = s.grinder, grind = s.grind, grindFrom = s.grindFrom, best = best(l, b.coffeeId, s.brewer, s.grinder),
-            profile = if (brewer != null) l.profiles.find { it.id == s.profileId } ?: b.profile else b.profile)
+            // pour-over profiles don't fit the other brewers
+            profile = if (s.brewer.pourOver || p.free) p else l.profiles.find { it.free } ?: Profile(0, emptyList()))
     }
     fun profile(p: Profile) = change { it.copy(profile = p) }
     fun grind(n: Int) = change { it.copy(grind = n.coerceIn(it.grinder.scale.range)) }

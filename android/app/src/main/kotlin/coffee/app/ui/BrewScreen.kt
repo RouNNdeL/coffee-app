@@ -160,7 +160,7 @@ private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_
         if (ids.size > 1) Row(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally)) {
             ids.forEach { id -> bags.find { it.id == id }?.let { bag ->
                 val left = bag.leftTenths - b.fromBag(id); val gone = id != b.bagId && left < SMALL_LEFTOVER
-                MiniBag(if (gone) 0 else wholeGrams(max(0, left)), wholeGrams(bag.startTenths), modifier = Modifier.graphicsLayer { alpha = if (gone) .38f else 1f })
+                MiniBag(if (gone) 0 else wholeGrams(max(0, left)), modifier = Modifier.graphicsLayer { alpha = if (gone) .38f else 1f })
             } }
         }
         Unit
@@ -175,16 +175,6 @@ private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_
     else -> Unit
 }
 
-/** A small bag with the grams in it. */
-@Composable fun MiniBag(left: Int, start: Int, frozen: Boolean = false, large: Boolean = false, modifier: Modifier = Modifier) {
-    val w = (if (large) 72 else 44) * (if (left > 99 && !large) 1.12f else 1f); val h = if (large) 85 else 52
-    Box(modifier.size(w.dp, h.dp), Alignment.Center) {
-        val fill = if (start > 0) left.toFloat() / start else 0f
-        if (frozen) Pouch(fill, Modifier.fillMaxSize(), C.iceBag, Color(0xFF1B2A3A), Color(0xFF3F5C7C), Color(0xFF6E8CAC)) else Pouch(fill, Modifier.fillMaxSize())
-        T("$left", if (large) 25 else 17, if (frozen) Color(0xFFE8F2FC) else C.ink, W5, Modifier.padding(top = if (large) 15.dp else 10.dp), Mono, lines = 1)
-    }
-}
-
 @Composable fun Cells(l: List<Triple<String, String, String>>, size: Number) = Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
     l.forEach { (v, u, label) -> Column { T(unit(v, u), size, C.ink, W5, font = Mono, height = 1.15, lines = 1); T(label, 14, MUTED, height = 1.3, lines = 1) } }
 }
@@ -196,7 +186,7 @@ private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_
     val track = b.track ?: return; val lines = pourLines(b.profile, PourTracker(b.profile, b.pourDose, track).poured, track.ended?.seconds ?: 0.0)
     if (lines.isNotEmpty()) PourTable(lines, if (small) 3.dp else 6.dp)
     if (askEmpty != null) Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
-        MiniBag(askEmpty.shownLeft, wholeGrams(askEmpty.startTenths)); T("Is this bag empty?", 17, weight = W6, modifier = Modifier.weight(1f))
+        MiniBag(askEmpty.shownLeft); T("Is this bag empty?", 17, weight = W6, modifier = Modifier.weight(1f))
         Small("Yes", Modifier.widthIn(58.dp), color = Color(0xFF2A2A2E)) { on.empty(true) }; Small("No", Modifier.widthIn(58.dp), color = Color(0xFF2A2A2E)) { on.empty(false) }
     }
 }
