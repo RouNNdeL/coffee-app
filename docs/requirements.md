@@ -1,0 +1,322 @@
+# Coffee app: requirements (draft, 2026-12-24)
+
+How to read this:
+
+- No mark: agreed.
+- **(open)**: needs a decision from you.
+
+## 1. Purpose
+
+Track how good or bad a coffee was when brewed a certain way, with as little effort as possible. If it's a hassle, it won't get used.
+
+- A coffee library built on NFC tags.
+- A brew history recorded from the Timemore Dot scale and the Deiss thermometer.
+- The phone is the scale's screen during a brew.
+
+## 2. Rules for every screen
+
+- Native Android app.
+- Function before looks. Few fields. No graphs for now.
+- The app detects as much as it can from the readings, so there's little to tap.
+- When weighing beans, it logs what's on the scale. It doesn't tell you how much to weigh or remove.
+- Dark mode, with a switch to light.
+- **Hard requirement:** readouts use a monospace font, so numbers never jump left or right as they change.
+- Visual style: Dial, picked for now (25 Dec). Fill and Stack stay in `mockups/brew-screens.html` in case that changes. Direction: the Fellow Ode Gen 2 and the modue control station (matte black, one accent colour, lit dots, tick gauges), with polished bean, water and pouring icons.
+- Accent colour: **(open)**, not necessarily orange.
+- Labels next to a setting keep the same wording and place while you change it.
+- (open, shown in the preview) Going past a target always looks the same: the text changes from "of 45 g" to "7 g over", and on the dial the part past the target is red. Small slips don't count: from 1 g for concentrate, 4 g for the water total and 3 g for a pour. Nothing is blocked and there's no alarm.
+- Each value appears only once on a screen. If the picture shows a target's position, it doesn't repeat its number.
+- Few words. No explaining texts such as "7 brews of this coffee" or "none yet" where a number, a name or an icon says enough.
+- Brewers and grinders have icons, used wherever they're named. They look like the real thing, drawn after photos: V60, Deep 27, Aeropress, French press, moka pot, Ode Gen 2, C3 ESP (the plain one with a fixed crank, not the Pro).
+- Things that belong together are clearly set apart from the rest. No screen is just a long list of similar lines (the problem with Beanconqueror).
+- The large number always has its unit right after it, so it's clear what it shows.
+- Text never clips, including when the phone's text size is set larger than normal.
+- A rating is always shown as the circle from the dial: full orange for great, lower half filled for OK, empty and grey for bad. No cup icons for ratings.
+- Flat buttons, no gradients. Numbers large, pictures smaller than the numbers.
+- No screen may assume how many brewers, grinders, profiles, bags or brews there are, or that names are short. Every layout is tested with long names and long lists.
+- The bean picture is always coffee brown, not the accent colour. In the water picture, concentrate is dark blue and distilled water is light blue.
+- Numbers show the newest reading at once. The dials follow it softly, so they don't twitch from one reading to the next.
+
+## 3. Coffees and bags
+
+- A coffee has a source bag, which can be split into smaller bags for the freezer (usually about 50 g, but any weight).
+- Every bag can have its own NFC tag, including the source bag. Small bags and their tags are reused.
+  - The small bags are clear plastic (IKEA), so ordinary NTAG213 stickers do. Coffee bags often contain aluminum and need on-metal NTAG213 stickers. The tag only holds a short ID; everything else is in the app.
+- A small bag taken out of the freezer is never refrozen. It's used straight away or over a couple of days.
+- Coffees are created with AI help from a photo or a web link.
+  - You check the result before saving, and anything not found stays blank.
+  - Typing it in works without AI.
+  - Which AI provider: (open)
+- (open, shown in the preview) Adding a coffee: any number of photos and a link, together or on their own, or typing. Photos and link are collected first and then read together. Going back to add another photo or the link keeps what was corrected by hand. The details fill in while they are read, and each can be tapped and changed. Roast date and bag weight are marked yellow while missing. Roast date opens the system date picker, with "No date on the bag" below it. Weight has its own page with common sizes and any other weight. If the bag and the website disagree, the bag counts. A coffee you've had before is recognised and then only asks for roast date and weight. Last step is the tag, or "No tag". Taste from the label is an optional detail.
+- Roast date is recorded.
+  - Needed: name, roast date and bag weight.
+  - Optional: taste, process, variety, country, region, farm or station, altitude, harvest, roaster, roasted for (filter or espresso), and decaf, which only shows when it applies. Origin is split so coffees can later be filtered by country. Left out for now: lot number, cupping score, price, the roaster's own recipe. No special handling for blends.
+- The app works out days since roast, grams left, and how its brews were rated.
+- Scanning a frozen bag never takes it out of the freezer by itself, because the scan is often just to see what it is before putting it back. It opens the coffee's page with that bag large, in blue and marked "Frozen", with no question first. "Take it out" stands where Brew usually is; leaving the page changes nothing. Tapping a small frozen bag on the coffee's page shows it the same way (open, shown in the preview).
+- Age stops counting while a bag is frozen and carries on once it's taken out. Each brew records the age and whether the beans had been frozen.
+- Buying the same coffee again adds a new bag to it, so its brews and ratings stay together.
+
+**Splitting for the freezer**
+
+1. Open the coffee and tap "Split for freezer".
+2. Put an empty small bag on the scale. It tares by itself. (open: or with a Tare button)
+3. Fill it with any amount.
+4. Tap its tag. The coffee, weight and freezing date are saved to that bag. The tag can also be tapped at the beginning, before filling.
+5. Repeat with the next bag, then Finish. The result shows the new bags, the grams frozen, what's left in the big bag and the age when frozen.
+
+- The big bag and the bags already filled stay visible at the bottom, and the big bag's grams go down while filling.
+- (open, shown in the preview) If a tag belongs to a bag that still has coffee, the app shows which one and asks: "It's empty, use it again" or "Use another bag".
+- A bag can also be saved without a tag.
+- The app never decides that filling is over: a pause doesn't mean the bag is full. The tag can be scanned whenever there's coffee in the bag.
+- More in the bag than the app worked out (rounding, or the roaster put in a few grams extra): the scale always counts.
+  - Grams left in a bag are only calculated. They never block anything and never show as negative. Weights are kept to 0.1 g and only rounded for display, so rounding doesn't add up.
+  - (open, shown in the preview) While splitting, the big bag shows "+3" once it's past zero, and the result says "More than expected 3 g".
+  - The app never assumes that a bag is empty, except the first of two bags used for one dose (6a, 3). With less than about 5 g left on paper, or past zero, it asks "Is the big bag empty?".
+  - (open) The same goes for brewing: the dose is what the scale says, even if it's more than what's left on paper.
+- (agreed: consistent across the app) The step ring from brewing shows the step, with an icon and a word or two: "Empty bag", "Fill", "Scan tag", then "Saved". No instruction sentences. "Scan tag" comes up once the weight has been steady for a moment; pouring on goes back to "Fill". (A large animated bag was tried and rejected: too much.)
+- There is always a way to stop: Cancel before the first bag is saved, Finish after that. (open) Finish with an unsaved bag on the scale saves it too, without a tag.
+
+## 4. Brewing
+
+Wanted: visual cues that make it clear whether you're weighing beans, weighing water or pouring.
+
+Order: tag, coffee screen, start screen, beans, water, temperature and grind, pour, summary, rating.
+
+**Step ring** (Dial design): the five steps are the outermost ring of the dial. The current step's icon and name follow the curve, always centered above the marker. Finished steps are colored icons on the left, later ones grey on the right, and all five stay visible. Next turns the ring one step. (A colored pill was tried and rejected: it jumped around and looked like a button.) The full names stay ("Heat and grind", "Ground coffee"). The water step is called "Concentrate", then "Distilled water"; that change doesn't turn the ring.
+
+### 4.1 Coffee and start
+Two separate screens.
+
+One page per coffee: the one in section 6, also after a scan, with the scanned bag as the large one. Brew leads from there to the start screen. It's a starting point and still needs improvements (25 Dec). The description of the older coffee screen below is kept only for reference.
+
+**Coffee screen**, right after a scan. It's for looking, with nothing to choose:
+- Tapping a bag's tag opens the app on that coffee.
+- Name, process and days since roast. No roaster, no harvest.
+- Grams left: in this bag, and in total for the coffee (all its bags, frozen ones included). This bag's weight is the largest thing in the header, beside the coffee's name, but smaller than a scale reading, since nothing is weighed here. The total is small, and left out when this is the only bag.
+- The past brews get most of the screen, clearly more than three at once on a normal phone. No dial, bean pile or other picture here.
+- Past brews with any brewer and grinder. One roomy line each: rating and words, grind, date. Brewer and grinder are not repeated on every line, since most brews use the same combination.
+- Brews are grouped under their brewer and grinder. The combination used last comes first, and brews are newest first within each group.
+- Each group opens and closes by tapping its heading, which also shows how many brews it has. By default only the combination used last is open.
+- Tapping a brew opens it on its own page: rating and words, brewer, grinder, profile, dose, grind, water strength, temperature, total time and the pours.
+- On that page the taste words stand out right under the rating, each on its own. A typed note is separate below them, and the date is set apart from both.
+
+**Start screen**, before weighing:
+- Brewer, grinder and pour profile, filled in with the last ones used, so usually nothing needs changing. Tapping one opens a full page with all options. Tapping an option goes back to the start screen.
+- (open, shown in the preview) All three are tiles with an icon and the name, both on the start screen and on the full page.
+- Nothing pops up or folds out, no tapping through options one by one, no rows that scroll sideways, no saved "setups", and no choosing by way of a past brew.
+- Brewer and grinder filter the past brews shown here, the grind map, and the starting and "best" grind later on. A setting says nothing about another brewer or grinder.
+- The grind map groups past brews by grind and has to stay readable with many brews on one grind.
+- Dial: brews are circles, empty for bad, half filled for OK, filled for great (liked). The small ones on the dial are only an overview. The brews of the grind under the pointer show below the dial as circles large enough to tap, newest first. Tapping one always picks exactly that one. The small circles always stay on the dial, also for the grind under the pointer. The row below changes with a short, plain fade: no circles flying around (tried, too fancy) and no hard jump (tried, too snappy).
+- Dial: it moves exactly like the grind dial on the temperature and grind screen, whose feel is right. It sticks to the finger, over the whole range of the grinder, and clicks into the nearest setting when let go, whether that has brews or not. Tried and rejected: pulling itself to a grind with brews (felt like jumping), and resting between two settings. Tapping a grind turns the dial to it.
+- Dial: on a setting without brews, the screen says "No brews" there. Nothing below the dial moves while it turns. If there are more brews than fit, "+6" leads to the full list on the coffee screen.
+- With no brews yet for that brewer and grinder, the screen says so.
+- The app remembers the last profile used with each brewer.
+- (open, shown in the preview) A "Weigh beans" button moves on. Nothing starts by itself.
+
+### 4.2 Beans
+- The beans go into a cup on the scale, so the scale has to be tared with the empty cup on it before weighing.
+- A Tare button next to Next. Tare is the bright main button while the cup is still counted. After taring, Next is.
+- (open, shown in the preview) The app doesn't try to recognise the cup.
+- If the scale isn't connected, it says so here.
+- Shows and logs the weight.
+- Then a purge step, with a Skip button. Whatever you take out is logged as the purge, and the rest is the dose.
+- Beans and purge are both taken off the bag's remaining weight.
+- A tap on "Next" separates weighing from purging.
+
+### 4.3 Water
+- The same Tare button, for whatever the water is weighed in, also bright until the scale is tared. Not shown once distilled water is being added, because a tare there would lose the concentrate's weight.
+- Third Wave Water concentrate: one 1-gallon packet in 500 g of distilled water, then diluted by weight.
+- Full strength (100% of the TWW default) is 500 g of concentrate in 3,785 g of finished water, or 13.2%.
+- Suggests the total: water for the recipe plus about 10 g for evaporation and what stays in the kettle. For a 270 g pour that's 280 g.
+- The strength you want is adjustable on this screen, in steps of 5%. It starts at the last one used with this coffee, but the app never assumes that's what you want. The concentrate needed follows from it: for 280 g at 60%, that's 22.2 g.
+- While you pour concentrate, it shows the weight to 0.1 g and the concentrate needed for your target strength. It doesn't say how much water that's enough for.
+- A tap on Next ends the concentrate and starts the distilled water, since the scale can't tell the two apart.
+- While you pour distilled water: the strength now and your target strength. If the target is reached before the full amount, the picture can mark that spot.
+- Logs what you actually poured and its strength compared with the TWW default.
+- A strength is always labelled with the concentrate's name ("60% TWW"), never as "60% water".
+- With too much concentrate, the total to fill up to is raised from the start of the distilled water, so following the app always gives the chosen strength. Example: 19.4 g instead of 18.6 g at 60% makes it 245 g instead of 235 g. With too little concentrate the total stays, because the brew needs that much water.
+- "Same water as last time" button for leftover water.
+
+### 4.4 Temperature and grind
+- The thermometer probe is in the kettle. The screen first shows the water heating up, then cooling. It switches by itself when the temperature starts to drop. The water is always brought to a boil first.
+- The app alerts you when the water has cooled to the target.
+- Target temperature: the last one used, adjustable here.
+- While cooling, the part above the target is red, not white.
+- (open, shown in the preview) If the water cools too far: up to 1° below the target still counts as ready. From 2° below it says how far, such as "3° under", and the gap up to the target shows as an empty band. If the kettle goes back on, it says heating, then ready at the target, without boiling again. Nothing stops me from pouring anyway.
+- (open, shown in the preview) The brew saves the kettle temperature from the moment pouring starts, not the target.
+- The thermometer may not be there, so the screen has to work without it. (open, shown in the preview) The large number is then the target, labelled "target, no thermometer", and a Next button moves on, because nothing can detect that the water is ready. The brew then saves the target set here as the kettle temperature.
+- Dial: the grind dial turns by dragging it and stops on whole settings. The minus and plus buttons stay for single steps. The screen never moves on by itself: Next leads to weighing the ground coffee.
+- Grind setting: starts at the last one used, adjustable here. The best grind for this coffee, brewer and grinder is shown next to it: the one with the most Great brews. A tie shows all of them. With no Great brews yet, nothing is shown.
+- A setting that starts at the last value used doesn't also say "last ...". This applies to strength, temperature and grind.
+- Several grinders, each with its own way of counting:
+  - Fellow Ode Gen 2: 5.0, 5.1, 5.2, 6.0 and so on.
+  - Timemore C3 ESP: turn.number.tick, such as 1.3.2. Photos of its dial show the numbers 0 to 9, and shops say 30 clicks a turn, so 3 clicks a number. Still to be checked on the real one.
+
+### 4.5 Ground coffee
+- Order: put the server and dripper on, tare, add the ground coffee, see its weight, tap Next. Only then does the pour screen come up. Nothing is tared or started on its own before that.
+- The same Tare button as for beans. Before taring, the other button is Skip, for a brew without weighing the grounds.
+- Shows the weight of the beans for comparison.
+- The pour targets follow the ground coffee's weight. If it was skipped, they follow the beans (my addition).
+- With a thermometer, the kettle's temperature and the target stay visible here, because the water cools meanwhile.
+
+### 4.6 Pour
+- Next on the ground coffee screen tares and gets the scale ready. The timer starts with the first pour. There's no other Start button.
+- While pouring: weight and its target, flow rate, total time.
+- While waiting: seconds until the next pour, its target, total time.
+- If you wait longer than planned, it doesn't show "+3 s". It shows how long the step has taken so far and keeps counting up, such as 33, 34, 35 s.
+- Total time is always visible, but not the biggest value.
+- Nice to have: some visual progress for the current step's grams and time. It doesn't have to be a bar.
+- If a dial is used, it shows grams and time together for the whole pour, so it never jumps from one to the other.
+- (open, shown in the preview) Pouring too much doesn't move the later targets, because they are running totals. The next pour just gets smaller.
+- (open, not in the preview) If one pour already goes past the next target too, that target is skipped.
+- No stage list and no stage names, only targets.
+- Small deviations are fine, such as a 35 s bloom.
+- While waiting, the time is bright and the grams are dim. The moment the next pour is due, the grams light up and the time dims, as the cue to pour.
+- Dial: the gram ring is zoomed in while pouring, about 60 g to either side, a line every 2 g and a number every 20 g. The summary keeps the wider view.
+- A short stop and a top-up belong to the same pour. The next pour begins after a real pause, or when this one is full and the next is due.
+- Lifting the brewer ends the brew.
+- (prototype) If the brewer is put on in several goes, each new weight that stands still is tared again until the pour starts.
+- Never tell me when to lift. After the last pour, show only the total time and what was poured; I lift when it's done.
+
+- Pours beyond the profile are detected and kept as separate pours, during the brew ("pour 4") and in the summary. A new pour counts after a pause of at least 6 s and at least 5 g that stay on the scale, so a swirl or a knock isn't a pour. An extra pour has no target. The same rule splits a free pour into its pours.
+
+### 4.7 Summary
+- Shows what happened in that brew, not what you were aiming for. No targets and no comparison with the plan.
+- A simple table of the pours: time, grams poured as a running total (46, 90, 227), and average flow. Flow counts only the time spent pouring. The time follows the profile's setting for that pour (section 5): how long it took including the wait ("35 s"), or when it ended ("to 1:05").
+- Total water and total time.
+- The recipe (dose, grind, water strength, temperature) as separate labelled values, not as a single line of text under the table.
+
+### 4.8 Rating
+- A notification comes after the brew and opens the app. The delay is set in settings and starts at 10 minutes.
+- Three ratings, one tap: Bad, OK or Great.
+- Preset words, so there's little typing: Sour, Bitter, Dry, Weak, Strong, Flat, each with a short hint.
+- Adding your own words, and an optional typed note.
+
+## 5. Pour profiles
+
+- Targets are multiples of the dose, with a time for each.
+- Your current one:
+
+| Pour up to | 15 g dose | 18 g dose | Then |
+|---|---|---|---|
+| 3x | 45 g | 54 g | wait until 0:30 |
+| 6x | 90 g | 108 g | wait until 1:00 |
+| 15x | 225 g | 270 g | done by 2:00-2:15 |
+
+- Each pour has one of two kinds of time, both including the wait before the next pour:
+  - **Lasts** 30 s: counted from when that pour really started. After a 35 s bloom, a second pour that lasts 30 s ends at 1:05.
+  - **Ends at** 1:00: a fixed time in the brew. After a 35 s bloom, the second pour still ends at 1:00.
+- (open, shown in the preview) This is set per pour, on a page reached from the profile selection. All profiles start with "Lasts".
+- The first version covers the V60 and the Cafec Deep 27.
+- Brewer and profile are separate things. A profile is only the pour targets and times. Each brew records both.
+- A profile works with any brewer of the same kind. A pour-over profile can be used on the V60 and the Deep 27, but not on an Aeropress or moka pot.
+- Pours on the Deep 27 will need a different profile from the one above. Its targets and times aren't known yet, because you're still testing.
+- "Free pour": no targets, the app only logs what you pour, and a good one can be saved as a new profile.
+
+## 6. Other screens
+
+- **History ("Brews"):** a page with all brews, and also a list on each coffee's page. (open, shown in the preview, `mockups/coffee-screens.html`)
+  - By month, newest first. Brews of the same coffee in a row belong together under its name, without boxes. Within a day, brews are grouped by coffee, even when going back and forth between two.
+  - A thin line connects these brews. The brewer sits on the line as an icon next to the coffee's name, and shows again, with its name, only where it changes.
+  - Each brew: rating circle on the line, rating and words with the date small below them; at the right the grinder icon, the grind, and the dose in grams below it. (A date column on either side was tried and rejected.)
+  - **One coffee only:** the same timeline is on each coffee's page, below its bags, with the same three rating circles as filter. The coffee's name is left out there; the brewer's name takes its place. The page opens from Coffees (open, frozen and archived ones), by tapping a coffee's name in the timeline, and by tapping the name on a brew. Back returns to the same spot, also with the phone's own back. (open, shown in the preview)
+  - **The part above the timeline:** the card from the coffee list (bag, process and age, taste, grams in all bags together, frozen bags), then a row with Brew, Split and Details. Five other ideas were tried and not chosen.
+    - Details fold out below the row: everything recorded, empty ones left out.
+    - Brew starts a brew without scanning a tag. It shows whenever there's an open bag. If the coffee is only in the freezer, one frozen bag is shown large with "Take it out" in Brew's place; tapping another small bag shows that one instead (open, shown in the preview). Split only shows if there's an open bag that hasn't been frozen before.
+    - Edit changes all details. What's typed counts at once.
+    - "This bag is empty" is at the very end of the edit page, since it's rare: normally the app notices and asks. Then the next bag takes its place, or only the frozen bags stay, or the coffee goes to the archive. The same place undoes it.
+    - The latest great brew (brewer, grinder, grind) is the last line of the card, below all bags and right above Brew. A tap opens it.
+    - **Several bags outside the freezer** (a second bag bought, or small ones taken out) must work everywhere. One is large, the others are a row of small bags above the frozen ones. The list and the coffee's page show exactly the same bags, none twice (a highlighted row with all of them was tried and rejected). Small bags get wider with the number of digits, so 250 or 1000 fits at the same text size.
+      - Tapping a small bag makes it the large one; Brew and "empty" are about the large one. The edit page then names it: "The bag with 134 g is empty".
+      - Splitting: bags that were frozen before can't be split. With one open bag, Split starts right away. With several, a small popup at the Split button shows all open bags with their total days outside the freezer (before freezing plus after taking out, the same age as everywhere else). The ones that came out of the freezer are grayed out with a snowflake on the bag. A tap starts splitting that bag, a tap outside (or the phone's Back) closes it. Afterwards the large bag is the same as before.
+      - The large bag is the last one used, until another is tapped or its tag is scanned.
+      - (proposed) When the chosen bag is empty or completely split up, the next one takes its place.
+      - (proposed) The coffee list shows the other open bags as a row of small bags above the frozen ones.
+  - A brew without a rating shows a dashed circle and "Rate".
+  - The three rating circles at the top show only those ratings; the ones not picked fade, without a box around the picked one. The filter page has brewer, grinder and country, only what there are brews for, and says how many brews are left. Active filters show above the list and go away with a tap.
+  - Tapping a brew opens it: rating, words, note, brewer, grinder, profile, numbers and pours. Edit changes rating, words and note.
+- **First screen without a tag** (mockup: `mockups/coffee-screens.html`): one card per coffee, so a coffee is never listed twice.
+  - Open bag on top: drawn as a bag filled as far as there's coffee left, with its grams. Next to it the name, process and age, taste from the label, the latest ratings as circles, and when it was last brewed.
+  - Its frozen bags in a blue strip right below, each with its grams.
+  - Coffees that are only in the freezer come after the open ones, under their own heading.
+  - The layout stays with these cards; six other ideas (line, by age, how much is left, taste, bags, last one large) were tried and not chosen. What a card shows stays as described here too; five variations were tried and not chosen. The small freezer bags are fine as they are. The big open bag stays as first drawn (A); eleven other drawings were tried and not chosen.
+  - One Freezer button at the top shows or hides everything frozen at once. The app remembers the choice.
+  - A frozen coffee's age reads "15 days old", not "frozen at 15 days", since age stops counting in the freezer.
+  - Compact: four open coffees fit on a normal phone.
+- **Archive:** coffees that have run out, reached from the end of the coffees screen. Name, process, when it was finished, and its latest ratings, by year, newest first. 
+  - When a brew leaves less than about 5 g in a bag, the summary asks "Is this bag empty?". A bag can also be marked empty at any time, at the end of the coffee's edit page.
+  - A coffee with no open or frozen bags left moves to the archive by itself. Buying it again brings it back with its brews and ratings.
+- **Settings** (content agreed 25 Dec):
+  - Gear: brewers and grinders (add, remove, reorder; grinders also show how they count), scale and thermometer (connected or not, battery percent, connect).
+  - Brewing: pour profiles (pours, targets, times, "Lasts" or "Ends at" for each pour), extra water (10 g), rating reminder (10 minutes, can be off), taste words (the presets plus your own).
+  - App: dark or light, the server's address and when it last synced. The AI key stays on the server, so it isn't a setting on the phone.
+  - Not in settings: strength, temperature, grind and dose. They start at the last value and are changed while brewing.
+  - Profiles aren't named by hand: their name is their targets ("3x 6x 15x"). (proposed)
+  - The main page: one box each for Gear, Brewing and App, with a line per setting: icon, name and current value (how many, 10 g, 10 min, Dark). A tap folds the setting out in place, one at a time, and scrolls it into view. Only a single pour profile has its own page. Scale and thermometer have a line each, with a dot and the battery percent. (Tiles, shelves, tabs, along the brew steps, a dial, separate cards, and pictures instead of counts were tried and not chosen.)
+  - (open) Adding a brewer or grinder that isn't in the app's list, with its own way of counting.
+
+## 6a. Gaps found in the review of the whole workflow (25 Dec)
+
+The two mockups are joined into one (`mockups/coffee-screens.html`): bags, brews and settings are shared, from the scan to the rating. All of the following is (open, shown in the preview):
+
+1. **Leaving a brew.** Back arrow at the top left: one step back; what was measured there is kept ("Keep 15.0 g") unless the scale is tared again. Not shown once water is flowing. Arrow down at the top right: leave, the brew goes on. A strip at the bottom of the other pages shows the step (with the time or temperature) and the coffee; a tap returns to it. The same strip is there after Android has closed the app. Its × asks "Stop this brew?" with "Put beans back" or "Beans used". Only one brew at a time.
+2. **Scale lost while pouring.** Time runs on, the last weight stays, dimmed, with "scale lost, connecting". It carries on by itself once the scale is back. Without the scale the app can't notice the lifting, so there is a Finish button; the brew is then saved with "at least 84 g". From 15% battery the start screen says "Scale battery 8%".
+3. **Finishing a bag.** The brew has no bags to choose from: the scan (or the coffee's page) has already settled which bag it is, and changing it during the brew could cause mistakes (decided). One dose can come from two bags. For simplicity that means the first one had a small leftover and is empty afterwards (decided): scanning a second open bag of the same coffee while weighing counts the rest from that one, and the first bag is finished without a question. Both are shown under the weight, the first faded with 0, not tappable. "The bag isn't empty, 9 g left" on the edit page undoes it. The rest of this item is (open, shown in the preview). If 20 g or more should still be in the first bag, it isn't a small leftover, so the bag stays with what's left. A frozen bag has to be taken out on the coffee's page first. With less than 5 g left, the summary asks "Is this bag empty?" Yes or No. The bag used last is the large one afterwards.
+4. **Rating later.** Done on the summary leads to the coffee's page. The strip there asks "How was it?" with the three circles, so it takes one tap; then "Taste" opens words and note. The notification has Bad, OK and Great as buttons, so the app needn't be opened; tapping it opens the brew for words and a note. Brews never rated stay in the timeline as "Rate". There's one rating page (the brew's own page), no separate one after brewing.
+5. **First brew of a coffee.** Grind, strength, temperature, brewer, grinder and profile start as in the last brew of any coffee. The start screen says "First brew of this coffee" and whose grind it is. With earlier brews, they start as in this coffee's last brew. The very first brew in the app: (open).
+
+Also joined: the profile page in a brew leads to the same editing page as in settings; brewers, grinders, profiles, extra water and taste words come from settings.
+
+Still to do:
+
+Smaller screens and states:
+6. A tag the app doesn't know, or an empty bag's tag. Adding, replacing or removing a tag later.
+7. Taking a bag out of the freezer without scanning it.
+8. First start: permissions, scale, brewers, grinders, server; empty Coffees and Brews.
+9. Correcting a brew's recipe or grams; deleting a brew, bag or coffee; correcting grams left.
+10. Saving a free pour as a profile.
+11. AI or server not reachable, or a photo that can't be read.
+12. Brewing without the scale.
+
+Settings:
+13. Sound and vibration (water ready, next pour).
+14. Restoring everything on a new phone.
+15. Own brewers and grinders.
+16. Aeropress, French press and moka pot can be added in settings, but have no brew screens (section 8).
+
+Whole app:
+17. Light mode.
+
+## 6b. Rules added after the review (26 Dec)
+
+A fresh reviewer went through the whole mockup. These fix what it found; they are about what gets saved, not new screens. The mockup doesn't show them. Where they differ from the text above, these count.
+
+1. **Bag or coffee.** A bag has: weight at the start, grams used, roast date, the dates it was frozen and taken out, tag. Everything else (name, taste, process, origin, roaster and so on) belongs to the coffee. Age is worked out per bag: days since roast, without the days in the freezer. A small bag takes the roast date of the bag it was filled from. The coffee's page shows the roast date and age of the large bag, and Edit changes that bag's date, with the system date picker.
+2. **What a brew remembers.** Age of the beans and whether they had been frozen, shown on the brew's page (snowflake and days).
+3. **Wanted and measured are saved separately,** for strength and for temperature. The next brew starts from the wanted values, so one late pour doesn't lower the target for good. A value that wasn't measured (no thermometer, or Next while still heating) is saved as not measured and isn't shown as if it were.
+4. **Profiles have an identity of their own,** so two with the same targets stay apart. A brew keeps a copy of its pours and times, so editing or deleting a profile never changes old brews. The choice page shows each profile's end time beside its targets.
+5. **Starting values,** in this order: this coffee's last brew; otherwise the last brew of any coffee. If the brewer or grinder is changed on the start screen, the grind follows the last brew with that grinder and brewer, this coffee first, and the profile follows the last one used with that brewer. (open)
+6. **Leftover water.** "Same water" uses the strength of the water mixed last, whatever the coffee, and the button says it: "Same water, 80%". (open)
+7. **Lifting early.** A lift before the last target isn't the end: the clock runs on, and the brew carries on when the weight is back. If it isn't back after 20 s, the brew ends by itself, with the moment of the lift as its end. Finish ends it at once. (open)
+8. **Water follows the recipe.** If the dose or profile changes after weighing, the water amount is worked out again.
+9. **One thing at a time on the scale.** While a brew runs, Split shows the "Stop this brew?" strip, and the bag in use can't be marked empty.
+10. **Splitting without a scale** shows the same "Connect scale" state as Beans. If the scale drops out while filling, the last weight stays, dimmed, and can't be saved until the scale is back.
+11. The screen stays on during a brew. The brew goes on when the phone is locked or another app is open.
+12. "Latest great brew" shows only a Great one; without one the line is left out. After adding a coffee or splitting, the app goes to that coffee's page. Renaming to a name that exists says so. Deleting a profile can be undone for a few seconds.
+
+Not changed: "Take it out" has no undo (asked on 25 Dec, fine for now).
+
+## 7. Server and backup
+
+- A server you host on your NAS, run with Docker.
+- The phone keeps a full copy and works fully without the server. It syncs when it can reach it.
+- Away from home, the phone reaches it through your VPN, so nothing is opened to the internet.
+- The AI key stays on the server, which makes the AI requests for the phone.
+
+## 8. Later
+
+- A web page for viewing your history on a computer.
+- Graphs.
+- Tracking the TWW concentrate (batches, amount left, age).
+- Aeropress, French press and moka pot.
+- Concentrates other than TWW. Must not add a step or a field to a normal brew.

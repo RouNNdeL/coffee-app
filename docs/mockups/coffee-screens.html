@@ -1,0 +1,852 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Coffee screens</title><meta name="claude:search" content="Tappable mockup of a dark phone app for coffee: coffees and their frozen bags, a guided pour-over brew on a turning dial with a simulated scale, brew history with ratings, and settings."><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600&display=swap"><style>
+*{box-sizing:border-box}body{margin:0;background:#000;color:#f4f3f1;font:400 17px/1.3 Geist,sans-serif;-webkit-font-smoothing:antialiased}button{font:inherit;color:inherit;border:0;background:none;padding:0;text-align:left;cursor:pointer}
+:root{--mut:#aaa8a6;--tile:#1f1f22;--line:#38383b;--bean:#b8794a;--ice:#a9cdf0}
+.scr{width:100%;height:100vh;height:100dvh;display:none;flex-direction:column;padding:0 18px;overflow:hidden;position:relative}.scr.on{display:flex}
+.m{font-family:"Geist Mono",monospace;letter-spacing:-.04em}h1{font-size:27px;font-weight:600;margin:0;letter-spacing:-.01em}h2{font-size:21px;font-weight:600;margin:0}
+.top{display:flex;justify-content:space-between;align-items:center;height:70px;flex:none}.add{height:44px;border-radius:14px;background:var(--tile);padding:0 16px;font-weight:500;display:flex;align-items:center;gap:8px}
+.scroll{flex:1;min-height:0;overflow:auto;scrollbar-width:none;margin:0 -18px;padding:0 18px 18px}
+.nav{flex:none;display:grid;grid-template-columns:repeat(3,1fr);height:66px;margin:0 -18px;border-top:1px solid #222225;background:#000}.nav button{display:grid;justify-items:center;align-content:center;gap:3px;color:#8b898d;font-size:14px;font-weight:500}.nav .on{color:#f4f3f1}.nav svg{width:24px;height:24px}
+.cta{height:58px;border-radius:16px;background:#f4f3f1;color:#111;font-weight:600;font-size:19px;text-align:center;width:100%;flex:none}.cta.alt{background:none;box-shadow:inset 0 0 0 1.5px #77757a;color:#f4f3f1}
+/* A: bags on a shelf */
+.shelf{display:grid;grid-template-columns:1fr 1fr;gap:22px 14px;align-items:start}em{font-style:normal!important}.bag{display:block;width:100%}.bag .pic{position:relative;display:block;height:158px}.bag .pic svg{height:158px;width:100%;display:block}.bag .pic b{position:absolute;left:0;right:0;top:74px;text-align:center;font:500 40px/1 "Geist Mono",monospace;letter-spacing:-.05em;text-shadow:0 0 8px #0006}.bag .pic em{font:500 19px "Geist Mono",monospace;margin-left:3px}.bag strong{display:block;font-weight:600;font-size:17px;line-height:1.22;margin-top:9px;overflow-wrap:anywhere}.bag small{display:block;font-size:15px;color:var(--mut);margin-top:3px}
+.frz{margin:26px -18px 0;padding:18px 18px 4px;background:#0f151c}.frz h2{display:flex;justify-content:space-between;align-items:baseline;color:var(--ice)}.frz h2 span{font-size:17px;font-weight:500}.fr{display:block;width:100%;padding:13px 0 15px;border-top:1px solid #22303f}.fr:first-of-type{border:0}.fr strong{font-weight:600;font-size:17px;display:block;line-height:1.22}.minis{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}.mini{position:relative;width:calc(44px*var(--k,1));height:52px;display:grid;place-items:center;padding-top:10px;font:500 17px "Geist Mono",monospace;letter-spacing:-.04em;color:#e8f2fc}.mini svg{position:absolute;inset:0;width:100%;height:100%}
+/* B: the last one first */
+.hero{flex:none;display:block;padding-top:2px}.hero h1{font-size:30px;line-height:1.12}.hero p{margin:7px 0 0;color:var(--mut);font-size:17px}.hero .big{font:500 108px/1 "Geist Mono",monospace;letter-spacing:-.06em;margin:12px 0 0 -5px;display:block}.hero .big em{font:500 38px "Geist Mono",monospace;color:var(--mut);margin-left:8px;letter-spacing:0}.last{display:flex;align-items:center;gap:10px;margin:10px 0 16px;font-size:17px}.last svg{width:36px;height:30px}.last b{font-weight:600}
+.sect{color:var(--mut);font-size:16px;font-weight:500;margin:24px 0 9px}.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tl{background:var(--tile);border-radius:20px;padding:14px;min-height:118px;display:flex;flex-direction:column;justify-content:space-between;gap:12px}.tl span{font-weight:500;line-height:1.2;overflow-wrap:anywhere}.tl b{font:500 32px/1 "Geist Mono",monospace;letter-spacing:-.05em}.tl b em{font-size:18px;color:var(--mut);margin-left:3px}.tl i{font-style:normal;color:var(--mut);font-size:15px;float:right;margin-top:11px}
+.ice{grid-column:1/-1;background:#152231;min-height:0;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;padding:15px}.ice svg{width:34px;height:34px;color:var(--ice);flex:none}.ice span{flex:1;font-size:19px}.ice b{font-size:27px}
+/* adding */
+.back{height:58px;font-size:17px;font-weight:500;flex:none;align-self:flex-start;min-width:90px}.cam{position:relative;flex:1;min-height:0;margin:0 -18px;background:linear-gradient(#26221e,#26221e);overflow:hidden;display:grid;place-items:center}.cam>svg{height:88%;max-width:86%}.corner{position:absolute;inset:26px 34px;pointer-events:none}.corner u{position:absolute;width:38px;height:38px;border:3px solid #f4f3f1}.shots{position:absolute;left:18px;bottom:16px;display:flex;gap:8px}.shots span{width:56px;height:70px;border-radius:10px;background:#6b4a33;border:2px solid #f4f3f1;overflow:hidden;display:grid;place-items:center}.shots svg{height:62px}.rowb{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 18px;flex:none}.rowb .b2{height:54px;border-radius:16px;background:var(--tile);text-align:center;font-weight:500}.shut{flex:none;display:flex;align-items:center;justify-content:space-between;height:112px;padding:0 6px}.shut .sh{width:74px;height:74px;border-radius:50%;background:#f4f3f1;box-shadow:0 0 0 4px #000,0 0 0 7px #f4f3f1}.shut .use{min-width:92px;text-align:right;font-weight:600;font-size:18px}.shut span{min-width:92px}
+.fld{display:block;width:100%;padding:13px 0;border-bottom:1px solid var(--line)}.fld small{display:block;color:var(--mut);font-size:15px}.fld b{font-weight:600;font-size:19px;line-height:1.2;display:block;margin-top:2px;overflow-wrap:anywhere}.fld.nm b{font-size:28px;line-height:1.12;letter-spacing:-.01em}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 6px}.box{background:var(--tile);border-radius:20px;padding:14px 14px 15px}.box small{display:block;color:var(--mut);font-size:15px}.box b{font:500 34px/1.1 "Geist Mono",monospace;letter-spacing:-.05em;display:block;margin-top:9px}.box b em{font-size:19px;color:var(--mut);margin-left:4px}.box.miss{box-shadow:inset 0 0 0 2px #e0b03a}.box.miss b{font:600 21px/1.2 Geist,sans-serif;letter-spacing:0;margin-top:14px;color:#e0b03a}.g2{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
+.same{background:var(--tile);border-radius:22px;padding:18px;margin-top:8px}.same h2{font-size:23px;line-height:1.18}.same p{margin:6px 0 0;color:var(--mut)}.cups{display:flex;gap:7px;margin-top:14px}.cups svg{width:36px;height:30px}
+.tag{flex:1;display:grid;place-content:center;justify-items:center;text-align:center;gap:26px}.tag svg{width:250px;height:230px}.tag h1{font-size:30px;line-height:1.15;max-width:310px}
+.dl{position:absolute;inset:0;width:100%;height:100%;z-index:0}.over{position:relative;z-index:1}.wn{margin-top:auto;text-align:center;font:500 104px/1 "Geist Mono",monospace;letter-spacing:-.06em;padding-top:150px;white-space:nowrap}.wn em{font-size:38px;color:var(--mut);margin-left:10px;letter-spacing:0}.ws{text-align:center;font-size:20px;color:var(--mut);margin:8px 0 auto;min-height:28px}.ws b{font:500 21px "Geist Mono",monospace;color:#f4f3f1}
+.done{display:flex;align-items:flex-end;gap:9px;flex-wrap:wrap;margin-bottom:16px}.done .big2{position:relative;width:74px;height:80px;display:grid;place-items:center;padding-top:20px;font:500 20px "Geist Mono",monospace;letter-spacing:-.04em;margin-right:8px}.done .big2 svg{position:absolute;inset:0;width:74px;height:80px}.done .big2 span{position:relative;text-shadow:0 0 6px #0008}.done .mini.now{outline:0;opacity:.45}
+.mini.l{width:calc(72px*var(--k,1));height:85px;font-size:25px;padding-top:15px}.sum{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}.kv{display:flex;justify-content:space-between;align-items:baseline;padding:14px 0;border-top:1px solid var(--line);font-size:18px}.kv b{font:500 25px "Geist Mono",monospace;letter-spacing:-.04em}.kv b em{font-size:17px;color:var(--mut);margin-left:3px}
+.bt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.bt button{position:relative;min-height:208px;padding:40px 16px 14px;display:flex;flex-direction:column;justify-content:space-between;gap:12px}.bt button.w{grid-column:1/-1;min-height:178px}.bt svg.bg{position:absolute;inset:0;width:100%;height:100%}.bt strong{position:relative;font-weight:600;font-size:18px;line-height:1.2;overflow-wrap:anywhere}.bt .w strong{font-size:23px;max-width:88%}.bt .ft{position:relative;display:flex;justify-content:space-between;align-items:baseline;gap:4px}.bt b{font:500 45px/1 "Geist Mono",monospace;letter-spacing:-.06em}.bt b em{font-size:20px;margin-left:4px;letter-spacing:0}.bt .w b{font-size:58px}.bt i{font-style:normal;font-size:15px;color:#e9ddd3;white-space:nowrap}
+@media(max-width:380px){.bt button{padding:38px 12px 12px}.bt strong{font-size:17px}.bt b{font-size:38px}.bt b em{font-size:17px;margin-left:2px}.bt i{font-size:14px}}.or .pc b em{font-size:16px;margin-left:2px;letter-spacing:0}.opn{margin:0 -18px;padding:16px 18px 6px;background:#1b130d}.opn+.frz{margin-top:0}.opn h2{display:flex;justify-content:space-between;align-items:baseline;color:#e2ad84}.opn h2 span{font-size:17px;font-weight:500}.or{display:grid;grid-template-columns:94px 1fr;gap:16px;align-items:center;width:100%;padding:13px 0;border-top:1px solid #37281c}.or:first-of-type{border:0}.or .pc{position:relative;height:100px;display:block}.or .pc svg{width:94px;height:100px}.or .pc b{position:absolute;left:0;right:0;top:48px;text-align:center;font:500 27px/1 "Geist Mono",monospace;letter-spacing:-.05em;text-shadow:0 0 6px #0007}.or strong{display:block;font-weight:600;font-size:18px;line-height:1.2;overflow-wrap:anywhere}.or small{display:block;color:#c3b1a3;font-size:15px;margin-top:3px}.or .cups{margin-top:9px;gap:6px}.or .cups svg{width:29px;height:24px}
+.cups svg.ci,.last svg.ci{width:27px;height:27px}.or .cups{gap:8px;margin-top:10px}.or .cups svg.ci{width:21px;height:21px}.fr small{display:block;font-size:15px;color:#9fb3c8;margin-top:2px}.or{align-items:start}.or .nt{display:block;font-size:16px;line-height:1.25;margin-top:5px;color:#f0c9a8}.or .cups{align-items:center;flex-wrap:wrap}.or .cups i{font-style:normal;font-size:15px;color:#c3b1a3;margin-left:auto}.cd{display:block;width:100%;border-radius:22px;background:#21170f;overflow:hidden;margin-bottom:12px}.cd .or{border:0;padding:14px 14px 14px 12px;grid-template-columns:90px 1fr;gap:14px}.cd .or .pc svg{width:90px}.ic2{display:flex;gap:13px;align-items:center;background:#14263a;padding:11px 14px 12px 16px}.ic2>svg{width:25px;height:25px;flex:none;color:var(--ice)}.ic2 .minis{margin:0}.cd.fz{background:#14263a;padding:14px 16px 15px}.cd.fz strong{display:block;font-weight:600;font-size:18px;line-height:1.2;overflow-wrap:anywhere}.cd.fz small{display:block;font-size:15px;color:#a9bdd2;margin-top:3px}.oh{display:flex;align-items:center;gap:10px;color:var(--ice);margin:24px 0 11px;font-size:19px}.oh svg{width:22px;height:22px}.cd .mini svg path:first-child{fill:#2f5276}
+@media(max-width:380px){.cd .cups{gap:5px}.cd .cups svg.ci{width:17px;height:17px}.cd .cups i{font-size:14px}}
+.tb2{display:flex;gap:8px}.fzb{gap:7px;padding:0 13px 0 11px;background:none;box-shadow:inset 0 0 0 1.5px #55535a;color:#aaa8a6}.fzb svg{width:20px;height:20px}.fzb[aria-pressed=true]{background:#1c3856;box-shadow:none;color:#d5e8fb}.nofz .ic2,.nofz .oh,.nofz .fz{display:none}@media(max-width:380px){.tb2 .add{padding:0 11px;gap:6px}}
+.cd{border-radius:20px;margin-bottom:10px}.cd .or{grid-template-columns:72px 1fr;gap:13px;padding:12px 14px 12px 12px}.cd .or .pc{height:77px}.cd .or .pc svg{width:72px;height:77px}.cd .or .pc b{top:38px;font-size:22px}.cd .or .pc b em{font-size:13px}.cd .or strong,.cd.fz strong{font-size:17px;line-height:1.18}.cd .or small,.cd.fz small{font-size:14px;margin-top:2px}.cd .or .nt{font-size:15px;line-height:1.22;margin-top:3px}.cd .cups{gap:6px!important;margin-top:7px!important}.cd .cups svg.ci{width:17px!important;height:17px!important}.cd .cups i{font-size:14px!important}
+.ic2{padding:8px 14px 8px 14px}.ic2>svg{width:21px;height:21px}.cd .minis{gap:5px}.cd .mini{width:calc(38px*var(--k,1));height:45px;font-size:15px;padding-top:8px}.cd.fz{padding:12px 14px}.cd.fz .minis{margin-top:7px}.oh{font-size:17px;margin:18px 0 9px}
+.arc{display:flex;width:100%;align-items:center;gap:12px;height:56px;padding:0 16px;margin-top:20px;border-radius:18px;background:var(--tile);font-weight:500}.arc svg{width:23px;height:23px;color:#aaa8a6}.arc span{flex:1}.arc b{font-size:19px;font-weight:500;color:#aaa8a6}
+.yr{font:500 17px "Geist Mono",monospace;color:var(--mut);margin:20px 0 8px}.ar{display:grid;grid-template-columns:30px 1fr;gap:3px 13px;width:100%;padding:12px 14px;border-radius:18px;background:#18181a;margin-bottom:8px}.ar .hk{width:30px;height:36px;grid-row:1/3;margin-top:2px}.ar strong{display:block;font-weight:600;font-size:17px;line-height:1.18;overflow-wrap:anywhere}.ar small{display:block;font-size:14px;color:var(--mut);margin-top:2px}.ar small::first-letter{text-transform:uppercase}.ar .cups{grid-column:2;gap:6px;margin-top:4px}.ar .cups svg.ci{width:17px;height:17px}
+.cd{background:#1d1d20}.cd .or .nt{color:#dcd9d6}.cd .or small,.cd .cups i{color:#a3a1a5!important}
+.top2{display:flex;justify-content:space-between;align-items:center;flex:none}.top2 span{color:var(--mut);font-size:16px}.pt1{margin:2px 0 14px;font-size:29px;line-height:1.14}.nm1{font-size:27px}.cta:disabled{background:#2a2a2d;color:#77757b}.box b.tx{font:600 23px/1.2 Geist,sans-serif;letter-spacing:0;margin-top:15px}.wt{display:block;height:17px;margin:5px 0 3px!important;width:62%;border-radius:6px;background:#29292d}.fld b{min-height:23px;outline:0}.fld b[contenteditable]:empty::before{content:'Add';color:#77757b}.fld:focus-within{border-color:#f4f3f1}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g2 .full{grid-column:1/-1}.fld{padding:11px 0}.fld small{font-size:14px}.fld b{font-size:18px}.fld.nm b{font-size:26px;min-height:30px}
+.wg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.wg button{height:78px;border-radius:18px;background:var(--tile);text-align:center;font:500 32px "Geist Mono",monospace;letter-spacing:-.05em}.wg em,.oth em{font-size:18px;color:var(--mut);margin-left:4px}.oth{display:flex;align-items:center;height:78px;margin-top:10px;border-radius:18px;background:var(--tile);padding:0 20px}.oth input{flex:1;min-width:0;background:none;border:0;outline:0;color:#f4f3f1;font:500 30px "Geist Mono",monospace;letter-spacing:-.05em}.oth input::placeholder{font:500 21px Geist,sans-serif;letter-spacing:0;color:#aaa8a6}
+.lnk{width:100%;border:0;border-radius:18px;background:var(--tile);color:#f4f3f1;font:400 18px/1.4 Geist,sans-serif;padding:16px;resize:none;outline:0;overflow-wrap:anywhere}button.tag{width:100%}
+.xb{display:flex;align-items:center;gap:13px;background:#29292d;padding:8px 14px 8px 29px;font-size:14px;color:#a3a1a5}
+.cd .mini.br svg path:first-child{fill:#8a5733}.cd .mini.br svg path:last-child{fill:#6c6b73}.cd .mini.br{color:#f4f3f1}.box b{word-spacing:-.32em}.box b.tx{word-spacing:0}
+.shots{left:0;right:0;padding:12px 18px 0;overflow-x:auto;scrollbar-width:none}.shots::-webkit-scrollbar{display:none}.shots button{flex:none;position:relative;width:56px;height:70px;border-radius:10px;background:#6b4a33;border:2px solid #f4f3f1;display:grid;place-items:center}.shots i{position:absolute;right:-7px;top:-9px;width:24px;height:24px;border-radius:50%;background:#f4f3f1;color:#111;font:600 18px/23px Geist,sans-serif;text-align:center}.use:disabled{color:#55535a}#lk{padding:0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#lk.has{background:#f4f3f1;color:#111}
+.dt{position:relative;display:block}.dt input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;color-scheme:dark}.dt input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0}.dt:focus-within{outline:2px solid #f4f3f1}.nod{height:46px;color:#c9c6c3;font-size:16px;text-decoration:underline;text-underline-offset:4px}
+.tapt{display:flex;flex-direction:column;width:100%;margin:auto 0;padding-top:120px;text-align:center}.tapt .wn{margin:0;padding:0;display:block}.tapt .ws{display:block;margin:8px 0 0}.tapt .ws.hi{color:#f4f3f1;font-weight:600}.kb{min-height:60px;margin-bottom:18px}.kb .cta{width:100%}#O .cd{margin:0}.mini.l.br svg path:first-child{fill:#8a5733}.mini.l.br svg path:last-child{fill:#6c6b73}
+.kb{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-height:0;margin-bottom:12px}.kb .cta{padding:0 8px;font-size:17px;white-space:nowrap}.kb .cta.alt:disabled{background:none;color:#5d5b61;box-shadow:inset 0 0 0 1.5px #333237}.tapt{padding-top:90px}.bigb{display:block}.sim{display:flex;align-items:center;gap:8px;margin:0 -18px;padding:9px 18px 11px;background:#050505;border-top:1px dashed #55535a}.sim small{font-size:14px;color:var(--mut);margin-right:auto}.sim button{height:42px;padding:0 13px;border-radius:11px;background:#2a2a2d;font-size:15px;font-weight:500;text-align:center;min-width:66px}.sim button:disabled{color:#5d5b61;background:#19191b}.fld{padding:9px 0}
+.ask{font-size:21px;margin:12px 0 12px}
+.rgw{position:absolute;inset:0 0 auto;height:120px;z-index:1;pointer-events:none}.rg{display:block;width:100%;height:120px;overflow:visible}.tn{animation:tn .45s cubic-bezier(.25,.8,.35,1)}@keyframes tn{from{transform:rotate(var(--a))}}@media(prefers-reduced-motion:reduce){.tn{animation:none}}
+
+/* brews */
+.rs{display:flex;background:var(--tile);border-radius:14px;padding:3px}.rs button{width:42px;height:38px;display:grid;place-items:center;border-radius:11px}.rs .ci{width:20px;height:20px}.rs [aria-pressed=true]{background:#4a494f}.flt{padding:0 12px!important}.flt svg{width:22px;height:22px}
+.act{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 6px;flex:none}.act button{background:#f4f3f1;color:#111;border-radius:11px;padding:7px 8px 7px 12px;font-size:15px;font-weight:500}.act i{font-style:normal;margin-left:7px;font-size:17px}
+#R .yr:first-child{margin-top:4px}.run{background:#1d1d20;border-radius:20px;margin-bottom:10px;padding:12px 0 6px}.run h3{margin:0;padding:0 14px 5px;font-size:17px;line-height:1.18;font-weight:600;overflow-wrap:anywhere}
+.run button{display:grid;grid-template-columns:21px 1fr 24px 3.1ch auto;align-items:center;gap:11px;width:100%;min-height:46px;padding:6px 14px;font-size:16px;line-height:1.22}.run .ci{width:21px;height:21px}.run .wd{color:#c2bfc0;overflow-wrap:anywhere}.run strong{font-weight:500;color:#f4f3f1}.run .rt{color:#e0b03a}.run .ic{width:24px;height:24px;color:#aaa8a6}.run b{font:500 18px "Geist Mono",monospace;letter-spacing:-.04em;text-align:right;min-width:3ch}.run i{font-style:normal;font-size:14px;color:#a3a1a5;min-width:66px;text-align:right;white-space:nowrap}.nob{color:var(--mut);text-align:center;margin-top:90px;font-size:19px}
+.top2 .clr{height:58px;padding-left:20px;font-weight:500;font-size:17px}.fh{margin:14px 0 10px}.fh:first-child{margin-top:2px}.opt{display:grid;grid-template-columns:1fr 1fr;gap:9px}.opt button{display:flex;align-items:center;gap:11px;min-height:66px;border-radius:18px;background:var(--tile);padding:9px 11px;font-size:16px;font-weight:500;line-height:1.18;overflow-wrap:anywhere}.opt .ic{width:36px;height:36px;flex:none}.opt span{min-width:0}.opt [aria-pressed=true],.chs [aria-pressed=true]{background:#f4f3f1;color:#111}.chs{display:flex;flex-wrap:wrap;gap:9px}.chs button{border-radius:14px;background:var(--tile);padding:11px 16px;font-weight:500}
+.vn{font-size:25px;margin-bottom:12px}.vr{display:flex;align-items:center;gap:12px}.vr .ci{width:34px;height:34px}.vr b{font-size:30px;font-weight:600}.vr i{font-style:normal;color:var(--mut);margin-left:auto}.vt{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.vt span{background:#f4f3f1;color:#111;font-size:18px;font-weight:600;padding:6px 14px;border-radius:12px}.vnote{font-size:19px;line-height:1.35;margin:13px 0 0;overflow-wrap:anywhere}
+.r3{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.r3 button{display:grid;justify-items:center;gap:7px;padding:14px 0 11px;border-radius:18px;background:var(--tile);font-weight:600;font-size:18px}.r3 .ci{width:34px;height:34px}.r3 [aria-pressed=true]{background:#4a494f}.wds{margin:12px 0 4px}
+.vw{display:grid;gap:9px;margin:20px 0 18px}.vw div{display:flex;align-items:center;gap:13px;font-weight:500;overflow-wrap:anywhere}.vw .ic{width:34px;height:34px;flex:none}
+.vc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.vc div{background:#1d1d20;border-radius:16px;padding:11px 12px 10px}.vc b,.vp b{display:block;font:500 25px/1.1 "Geist Mono",monospace;letter-spacing:-.05em}.vc em,.vp em{font-size:15px;color:var(--mut);margin-left:3px;letter-spacing:0}.vc small{color:var(--mut);font-size:14px}
+.vp{margin-top:18px}.vp>div{display:grid;grid-template-columns:1fr 1fr 1fr;padding:9px 2px;border-top:1px solid var(--line)}.vp>div:first-child{border:0;color:var(--mut);font-size:15px;padding-bottom:5px}.vp b{font-size:21px}.vp>div>:not(:first-child){text-align:right}.vp b em:first-child{margin:0}
+@media(max-width:380px){.rs button{width:38px}.run button{gap:8px;padding:6px 12px}.run i{min-width:62px;font-size:13.5px}.opt button{font-size:15px;gap:8px;padding:9px}.opt .ic{width:30px;height:30px}.vc b{font-size:22px}}
+.vd{margin:-4px 0 14px;color:var(--mut)}.vd::first-letter{text-transform:uppercase}
+.rs [aria-pressed=true]{background:none}.rs .ci{transition:opacity .15s}.rs.some [aria-pressed=false] .ci{opacity:.25}.run button{grid-template-columns:52px 21px 1fr 24px 46px}.run i{text-align:left;min-width:0;font-size:15px;color:#a3a1a5;font-variant-numeric:tabular-nums}.run .rep{opacity:0}.run b{min-width:0;justify-self:end;white-space:nowrap}@media(max-width:380px){.run button{grid-template-columns:49px 21px 1fr 24px 44px}.run i{font-size:14px}}
+.run button{grid-template-columns:25px 1fr 26px 46px!important;gap:13px;min-height:48px}.run .ci{width:25px;height:25px}.run .ic{width:26px;height:26px}.run b{font-size:19px}.run .wd small{display:block;color:#98969b;font-size:14px;margin-top:1px}.run button:has(small){min-height:56px}.run h4{margin:7px 14px 0;font-size:14px;font-weight:500;color:#98969b}.run h4~h4{margin-top:9px;padding-top:11px;border-top:1px solid #333338}
+
+/* versions of the brew list */
+.rl{position:relative;margin:0 0 24px}.rl h3{margin:0 0 4px 41px;font-size:18px;line-height:1.18;font-weight:600;overflow-wrap:anywhere}.rl button{position:relative;display:grid;grid-template-columns:27px 1fr 26px 46px;gap:14px;align-items:center;width:100%;min-height:60px;font-size:17px;line-height:1.22}.rl .ci{width:27px;height:27px;background:#000;border-radius:50%;box-shadow:0 0 0 5px #000;z-index:1}.rl button:not(:last-child)::before{content:"";position:absolute;left:12.5px;top:50%;height:100%;width:2px;background:#55535a}.rl .wd{color:#c2bfc0}.rl strong{font-weight:500;color:#f4f3f1}.rl .rt,.tl3 .rt,.l6 .rt{color:#e0b03a!important}.rl small{display:block;color:#98969b;font-size:14px}.rl .ic{width:26px;height:26px;color:#aaa8a6}.rl b{font:500 19px "Geist Mono",monospace;letter-spacing:-.04em;justify-self:end}
+#R .yr+.rl{margin-top:2px}.rl .ic{justify-self:center}.rl button{overflow-wrap:anywhere}
+.rl button{grid-template-columns:27px 1fr auto}.rl .nd{position:relative;display:grid;grid-template-columns:27px 1fr;gap:14px;align-items:center;min-height:42px;padding:3px 0;font-size:15px;color:#c2bfc0}.rl .nd h3{margin:0;color:#f4f3f1}.rl .nd .ic{width:29px;height:29px;margin-left:-1px;color:#f4f3f1;background:#000;box-shadow:0 0 0 4px #000;z-index:1}.rl .nd::before{content:"";position:absolute;left:12.5px;top:50%;height:100%;width:2px;background:#55535a}
+.rl .gs{display:grid;grid-template-columns:38px minmax(58px,auto);column-gap:2px;align-items:center}.rl .gs .ic{width:38px;height:38px;grid-row:1/3;color:#c2bfc0}.rl .gs b{justify-self:end}.rl .gs small{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:380px){.rl{margin-bottom:20px}.rl h3{font-size:17px}}
+button.nd h3{padding:2px 0}.rl button.nd{grid-template-columns:27px 1fr 20px;min-height:46px}.chv{width:20px;height:20px;color:#77757b}
+.vn button{display:inline;font:inherit;text-align:left;line-height:inherit}.vn .chv{width:24px;height:24px;vertical-align:-3px;margin-left:4px}
+.obh{display:flex;align-items:center;justify-content:space-between;min-height:48px;margin:20px 0 10px}.obh h2{margin:0;font-size:22px;font-weight:600}.osb{margin:0;color:#c2bfc0}
+.spl{display:block;min-height:42px;margin-top:10px;padding:0 16px;border-radius:13px;background:#2f2f34;font-size:15px;font-weight:500}.osb+.cd{margin-top:12px!important}
+
+/* versions of the coffee list */
+.vs{gap:5px}.sim.vs button{min-width:36px;width:36px;padding:0;font-family:"Geist Mono",monospace}.vs [aria-pressed=true]{background:#f4f3f1;color:#111}
+
+/* several bags outside */
+.oac{position:relative}.oac [data-split][aria-expanded=true]{position:relative;z-index:7;background:#232327}.oac .popb{position:fixed;inset:0;z-index:5;background:#000a;border-radius:0;min-height:0}
+.pop{position:absolute;z-index:6;top:calc(100% + 12px);display:flex;flex-wrap:wrap;gap:4px;padding:8px;border-radius:20px;background:#232327;width:max-content;max-width:100%}.pop.up{top:auto;bottom:calc(100% + 12px)}.pop:after{content:'';position:absolute;left:calc(var(--c) - 9px);top:-8px;border:9px solid transparent;border-top:0;border-bottom-color:#232327}.pop.up:after{top:auto;bottom:-8px;border:9px solid transparent;border-bottom:0;border-top-color:#232327}
+.oac .pop button{position:relative;display:block;width:84px;padding:8px 6px 9px;background:none;border-radius:14px;text-align:center}.oac .pop button:enabled:active{background:#55555e}.oac .pop button:disabled{opacity:1}.pop button:disabled .pc{opacity:.35}.pop i{position:absolute;left:0;right:0;top:16px;display:grid;place-items:center}.oac .pop i svg{width:23px;height:23px;color:var(--ice)}.pop button:disabled small{color:#a3a1a5}.pop .pc{position:relative;display:block;width:72px;height:77px;margin:auto}.oac .pop .pc svg{width:72px;height:77px}.pop .pc b{position:absolute;left:0;right:0;top:38px;font:500 22px/1 "Geist Mono",monospace;letter-spacing:-.05em;text-shadow:0 0 6px #0007}.pop .pc b.b4{font-size:19px;top:40px}.pop .pc em{font-style:normal;font-size:13px;margin-left:2px;letter-spacing:0}.pop small{display:block;margin-top:5px;font-size:14px;font-weight:400;color:#d8d5d6}
+.cd .or .pc b.b4{font-size:19px;top:40px}.cd .or .pc b.b4 em{font-size:11px;margin-left:1px}
+.xb{gap:13px;padding:8px 14px;align-items:center}.xb>svg{width:21px;height:21px;flex:none;color:#b9a898}.xb .minis{margin:0}
+.sb{display:block;padding:0;border-radius:8px}#O .xb .minis{gap:0;margin:-6px -2.5px}#O .xb .sb{padding:6px 2.5px}
+/* a coffee's page */
+@media(max-width:380px){.sim.vs button{width:32px;min-width:32px}}
+#O .cd{margin:0}#O .osb{line-height:1.35}#O .osb+.cd{margin-top:12px!important}.to2{margin-top:6px!important}
+.oac{display:grid;gap:9px;margin-top:10px}.oac button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 6px;border-radius:15px;background:var(--tile);font-size:17px;font-weight:500}.oac svg{width:21px;height:21px;color:#c2bfc0}.oac .go{background:#f4f3f1;color:#111;font-weight:600}
+.dwn{transition:transform .15s}[aria-expanded=true] .dwn{transform:rotate(180deg)}
+.odl{margin:18px 2px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 18px}.odl dt{font-size:14px;color:#a3a1a5}.odl dd{margin:2px 0 0;font-size:17px;line-height:1.25;overflow-wrap:anywhere}
+.bb{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:6px 14px 6px 16px;border-top:1px solid #323238;font-size:17px}.bb .ci{width:24px;height:24px}.bb strong{font-weight:600}.bb>span{display:flex;align-items:center;gap:9px;margin-left:auto}.bb .ic{width:33px;height:33px;color:#c2bfc0}.bb b{font:500 22px "Geist Mono",monospace;letter-spacing:-.05em}.bb:first-child{border-top:0}
+.yem{display:block;margin:34px auto 26px;padding:12px 18px;color:#c2bfc0;font-size:16px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#66646b}
+/* ---- settings ---- */
+.hrw{display:flex;align-items:center;gap:13px;width:100%;min-height:56px;padding:8px 14px;font-size:17px}.hrw .ic{width:27px;height:27px;flex:none;color:#c2bfc0}.hrw strong{font-weight:500;flex:1;min-width:0;line-height:1.2}.hrw .v{display:flex;align-items:center;gap:6px;color:#a3a1a5;font-size:16px;white-space:nowrap}.hrw .chv,.hrw>svg:last-child{width:18px;height:18px;flex:none;color:#77757b}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid #77757b}.dot.s1{background:#6fbf8b;border-color:#6fbf8b}.dot.s2{border-color:#e3b341}
+.st{display:flex;align-items:center;gap:7px}.st:before{content:'';width:9px;height:9px;border-radius:50%;background:#5d5b61;flex:none}.st.s1:before{background:#6fbf8b}.st.s2:before{background:#e3b341}.st i{font-style:normal}
+.hgl{background:var(--tile);border-radius:20px;overflow:hidden}.hgr{display:flex;align-items:center;gap:13px;width:100%;min-height:68px;padding:9px 8px 9px 14px;font-size:17px;background:var(--tile)}.hgr+.hgr{border-top:1px solid #2f2f34}.hgr .ic{width:44px;height:44px;flex:none;color:#dcdadb}.hgr .nm{flex:1;min-width:0}.hgr strong{display:block;font-weight:500;line-height:1.2;overflow-wrap:anywhere}.hgr small{font-size:14px;color:#a3a1a5;margin-top:3px}.hgr small:not(.st){display:block}.hgr.mv{background:#34343a}.hgr>svg:last-child{width:18px;height:18px;margin-right:8px;color:#77757b;flex:none}
+.grip{touch-action:none;cursor:grab;display:grid;place-items:center;width:34px;height:48px;margin:0 -8px 0 -10px;color:#77757b;flex:none}.grip svg{width:20px;height:20px}
+.hx{width:46px;height:48px;display:grid;place-items:center;color:#8b898d;flex:none}.hx svg{width:18px;height:18px}
+.hc{height:42px;padding:0 14px;border-radius:12px;background:#323238;font-size:15px;font-weight:500;flex:none;margin-right:6px}.hc.w{background:#f4f3f1;color:#111}.hc:disabled{opacity:.4}
+.hadd{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.hadd button{display:flex;align-items:center;gap:8px;min-height:46px;padding:6px 15px 6px 12px;border-radius:14px;border:1px solid #3a3a40;font-size:16px;color:#d8d5d6}.hadd svg{width:17px;height:17px;flex:none}
+.hst{display:grid;grid-template-columns:76px 1fr 76px;align-items:center;text-align:center;background:var(--tile);border-radius:18px;height:66px;padding:0 6px}.hst button{height:54px;border-radius:14px;background:#323238;font-size:26px;text-align:center}.hst b{font:500 28px "Geist Mono",monospace;letter-spacing:-.05em}.hst em{font-style:normal;font-size:16px;color:#a3a1a5;margin-left:4px;letter-spacing:0}
+.hsg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:16px;background:var(--tile)}.hsg button{height:46px;border-radius:12px;text-align:center;font-size:16px;font-weight:500;color:#c2bfc0}.hsg [aria-pressed=true]{background:#4a4a51;color:#fff}
+.hwd{display:flex;flex-wrap:wrap;gap:8px}.hwd button{display:flex;align-items:center;gap:9px;min-height:46px;padding:0 12px 0 16px;border-radius:14px;background:var(--tile);font-size:16px}.hwd svg{width:14px;height:14px;color:#8b898d}
+.hin{display:flex;gap:8px;margin-top:12px}.hin input{flex:1;min-width:0;height:52px;border-radius:14px;border:1px solid #3a3a40;background:#000;color:#f4f3f1;font:500 17px Geist,sans-serif;padding:0 15px;outline:0}.hin input:focus{border-color:#f4f3f1}.hin button{width:52px;height:52px;border-radius:14px;background:#323238;display:grid;place-items:center}.hin button svg{width:20px;height:20px}
+.hsy{display:flex;align-items:center;justify-content:space-between;margin:12px 0 0 2px;color:#a3a1a5;font-size:16px}.hsy .hc{margin:0}
+.hh{font-size:20px;font-weight:600;margin:22px 0 10px}.hh:first-child{margin-top:0}
+.hfd .hbd{padding:2px 12px 14px}.hfd .hgl,.hfd .hgr,.hfd .hst,.hfd .hsg,.hfd .hwd button{background:#2a2a2e}.hfd .hgr+.hgr{border-color:#3a3a40}.hfd .hin{margin-top:10px}.hfd .hst button,.hfd .hc:not(.w){background:#3d3d43}.hfd .hsg [aria-pressed=true]{background:#55555e}
+.hsy strong{display:block;color:#f4f3f1;font-weight:500;font-size:17px;margin-bottom:3px}.hfd .hsy{margin:2px 4px 0 5px}.hfd .hin+.hsy{margin-top:14px}.hrw .v i{font-style:normal}.hrw .v .dot{margin-right:2px}
+.hgp{background:var(--tile);border-radius:20px;overflow:hidden}.hfd+.hfd{border-top:1px solid #2f2f34}
+.hpp{display:flex;align-items:center;gap:18px;margin-bottom:16px}.hpp .ic{width:110px;height:84px}.hpp b{font-size:26px;font-weight:500}.hpo{border-top:1px solid #38383b;padding:10px 0 16px;display:grid;gap:9px}.hpo .hd{display:flex;align-items:center;justify-content:space-between}.hpo h2{font-size:18px;font-weight:600;margin:0}.hpo .hx{margin-right:-12px}
+#Bw{padding:0}#bw{flex:1;min-height:0}
+.hasrn .scr.on>.scroll{padding-bottom:96px}
+#rn{position:fixed;z-index:20;left:10px;right:10px;max-width:640px;margin:auto;display:flex;align-items:center;min-height:68px;border-radius:20px;background:#323238;box-shadow:0 6px 24px #000a;padding:4px 4px 4px 6px}#rn[hidden]{display:none}
+.rg0{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:56px;padding-left:9px}.rg0 svg{width:26px;height:26px;display:block}.rg0>span:last-child{min-width:0}.rg0 strong{display:block;font-weight:600;font-size:17px;line-height:1.2;font-variant-numeric:tabular-nums}.rg0 small{display:block;font-size:14px;line-height:1.2;color:#b5b2b5;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rx{flex:none;width:44px;height:52px;display:grid;place-items:center;color:#b5b2b5}.rx svg{width:19px;height:19px}.rc0{flex:none;width:44px;height:52px;display:grid;place-items:center}#rn .ci{width:27px;height:27px;flex:none}#rn>.ci{margin-left:12px}.rt0{height:44px;padding:0 15px;border-radius:13px;background:#4a4a51;font-weight:500;font-size:16px;margin-left:12px}
+.rq{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center;padding:2px 4px 6px 6px}.rq strong{font-weight:600;font-size:17px;padding-left:6px}.rq strong small{display:block;font-weight:400;font-size:14px;color:#b5b2b5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}.rq strong{grid-column:1/-1;grid-row:1;margin-right:44px;min-width:0}.rq .rx{grid-column:2;grid-row:1;justify-self:end;height:44px;margin-right:-4px}.rq button:not(.rx){min-height:48px;border-radius:14px;background:#4a4a51;font-size:15px;font-weight:500;text-align:center;padding:4px 8px;line-height:1.15}.rq button:not(.rx):last-child:nth-child(3){grid-column:1/-1}
+#Zl{background:#0b0b0d}.zt{text-align:center;font:300 82px/1 Geist,sans-serif;letter-spacing:-.03em;padding:76px 0 46px}.zt small{display:block;font:400 18px Geist,sans-serif;letter-spacing:0;color:#b5b2b5;margin-top:12px}.zn{background:#2a2a2e;border-radius:24px;padding:14px 16px 8px}.zb{display:block;width:100%}.zb small{display:flex;align-items:center;gap:7px;font-size:14px;color:#b5b2b5;margin-bottom:8px}.zb small svg{width:17px;height:17px;color:#c4875a}.zb strong{display:block;font-size:18px;font-weight:600}.zb span{display:block;font-size:16px;color:#d8d5d6;margin-top:2px}.za{display:grid;grid-template-columns:repeat(3,1fr);margin-top:8px}.za button{height:50px;text-align:center;font-weight:600;font-size:17px;border-radius:14px}.za button:active{background:#4a4a51}#Zl .sim{margin-top:auto}
+.wds{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wds button{padding:9px 14px;min-height:50px;line-height:1.15}.wds small{display:block;font-size:14px;font-weight:400;color:#a3a1a5;margin-top:2px}.wds [aria-pressed=true] small{color:#55535a}
+#V .hin{margin-bottom:6px}
+/* a frozen bag on the coffee's page, only looked at */
+#O .cd .or.fzo{background:#14263a}.fzo .fzt{display:flex;align-items:center;gap:7px;color:var(--ice);font-weight:600;font-size:17px;margin-bottom:3px}.fzo .fzt svg{width:19px;height:19px}.cd .or.fzo small{color:#9fb3c8!important}
+.oac .gw{background:#f4f3f1;color:#111;font-weight:600}#O .ic2 .minis{gap:0;margin:-6px -2.5px}#O .ic2 .sb{padding:6px 2.5px}
+</style><body><template id="bwt"><style>
+*{box-sizing:border-box;min-width:0}
+#app{--ink:#f4f3f1;--mut:#b4b2af;--ghost:#29292b;flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+#tile{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;color:var(--ink);padding:14px 18px 16px;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%}
+#tile>:not(#cv){position:relative}
+svg.i{width:28px;height:28px;flex:none;display:block}
+#who{display:flex;align-items:center;gap:10px;font-weight:600;font-size:19px}
+.num{height:var(--nh,120px);display:flex;align-items:flex-end;font:500 var(--n3,120px)/.86 "Geist Mono",ui-monospace,monospace;letter-spacing:-.05em;white-space:pre}
+.num.t4{font-size:var(--n4,100px)}
+.num.t5{font-size:var(--n5,90px)}
+.num.t7{font-size:var(--n7,70px)}
+.num i{font-style:normal;color:var(--ghost)}
+.num em{font:500 .34em/.86 Geist,sans-serif;letter-spacing:0;color:var(--mut);margin-left:.3em}
+#probe{position:absolute!important;visibility:hidden;left:0;top:0;height:auto;display:block;font-size:100px}
+#sub{min-height:1.3em;font-size:23px;color:var(--mut);margin-top:10px}
+#sub b,#tf b{font-family:"Geist Mono",monospace;font-weight:500;color:var(--ink)}
+#tf{display:flex;justify-content:space-between;gap:16px;white-space:nowrap}
+#tf div{display:flex;align-items:baseline;gap:7px;color:var(--mut);font-size:16px}
+#tf b{font-size:var(--tv,34px);line-height:1.1;white-space:pre}
+#tf small{font:500 .55em Geist,sans-serif;color:var(--mut)}
+#tf .off,#tf .off b{color:#77757a}
+#key{height:58px;flex:none;border:0;border-radius:14px;background:#f4f3f1;color:#111;font:600 19px Geist,sans-serif;cursor:pointer;width:100%}
+#keys{margin-top:14px}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+#s2{display:none}
+#ex{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+#ex h2{font-size:25px;line-height:1.15;margin:0;font-weight:600}
+#ex p{margin:0;color:var(--mut)}
+.b{border:0;border-radius:12px;background:color-mix(in srgb,var(--ink) 13%,transparent);color:var(--ink);font:500 16px Geist,sans-serif;min-height:46px;padding:4px 10px;cursor:pointer}
+.b[aria-pressed=true]{background:var(--ink);color:var(--inv)}
+#app,#tile{scrollbar-width:none}
+.st{display:grid;grid-template-columns:1fr auto 48px 48px;gap:8px;align-items:center;line-height:1.2}
+.st small{display:block;white-space:nowrap;color:var(--mut);font-size:14px}
+.st b{font:500 27px "Geist Mono",monospace;white-space:pre}
+.st .b{font-size:25px;padding:0;height:46px}
+.tb{display:flex;flex-direction:column}
+.tb div{display:grid;grid-template-columns:1fr 1.2fr 1.3fr;text-align:right;align-items:baseline;font:500 21px "Geist Mono",monospace;padding:6px 0;border-top:1px solid color-mix(in srgb,var(--ink) 18%,transparent)}
+.tb .h{font:400 14px Geist,sans-serif;color:var(--mut);border:0;padding:2px 0}
+.tb span:first-child{text-align:left}
+.tb small,.rc small{font:500 .62em Geist,sans-serif;color:var(--mut)}
+.rc{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px;text-align:left;font-size:14px;color:var(--mut);white-space:nowrap}
+.rc b{display:block;font:500 23px/1.15 "Geist Mono",monospace;color:var(--ink);letter-spacing:-.03em}
+#dots{position:absolute!important;inset:0 0 auto;overflow:hidden;pointer-events:none;z-index:2}
+#dots:empty{display:none}
+#dots .col{position:absolute;left:0;top:0;border:0;background:none;display:flex;align-items:flex-start;justify-content:center;padding:0;pointer-events:none;cursor:pointer;--d:7.5px;--g:2.5px;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+#sub b.t{font-family:inherit;font-weight:600}
+#ex .rc.c5{display:grid;grid-template-columns:repeat(5,auto);justify-content:space-between;gap:4px;padding:0}
+#ex .c5 b{font-size:18px;white-space:nowrap}
+#ex .c5 small{font-size:12px}
+#ex p strong{color:var(--ink);font-weight:600}
+#who small{display:block;font-size:16px;font-weight:400;color:var(--mut);line-height:1.2}
+[data-d=dial] #who{justify-content:center;height:30px;font-size:17px;color:var(--mut)}
+[data-d=dial] #who svg{width:22px;height:22px}
+[data-d=dial] #tile{padding-top:var(--dt,170px)}
+[data-d=dial] #tile>#who{position:absolute;top:12px;left:0;right:0}
+[data-d=dial] .num{justify-content:center;margin-top:auto}
+[data-d=dial] #sub{text-align:center;margin-bottom:auto}
+[data-d=dial] #tf{padding:0 6px}
+[data-d=dial] #s2:not([hidden]){display:flex;justify-content:center;align-items:baseline;gap:10px;margin:0 0 auto;font-size:18px;color:var(--mut);white-space:nowrap}
+#s2 b{font:500 calc(var(--n3)*.56)/1.05 "Geist Mono",monospace;letter-spacing:-.04em;color:var(--ink);white-space:pre}
+#s2.dim b,#app .num.dim span{color:#908e92}
+[data-d=dial] #sub:has(+#s2:not([hidden])){margin-bottom:auto}
+[data-d=dial][data-k="5"] .num{margin-top:0}
+[data-d=dial][data-k="5"] #sub{margin-bottom:0}
+[data-d=dial][data-k="5"] #ex{margin-bottom:auto}
+@media(max-height:729px){#ex{gap:6px;margin-top:8px}
+.st .b{height:42px;min-height:42px}
+.tb div{padding:3px 0}
+#ex h2{font-size:21px}
+#sub{font-size:20px;margin-top:7px}
+#key{height:50px}
+#keys{margin-top:10px}
+}
+@media(prefers-reduced-motion:reduce){#tile{transition:none!important}
+}
+#home{display:none}
+#app[data-k="0"] #home{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;padding:12px 18px 0;gap:10px}
+#app[data-k="0"] #tile>:not(#cv){visibility:hidden}
+#home h2{margin:0;font-size:24px;line-height:1.15;font-weight:600;text-wrap:balance;overflow-wrap:anywhere}
+#home p{margin:0;color:var(--mut)}
+#home p b{font:500 1em "Geist Mono",monospace;color:var(--ink)}
+#home p strong,#home h2+p{font-weight:600}
+#home h2+p{font-weight:400;margin-top:3px}
+#home[data-v=dial1] .hd{text-align:center}
+#home .hd.sm h2{font-size:17px;font-weight:600;color:var(--mut)}
+#app[data-d=dial][data-k="3"] #tile{touch-action:none}
+#ring{flex:none;touch-action:none;cursor:grab}
+#near{flex:none;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;margin:0 -4px 3px}
+#near button{flex:0 0 14.28%;height:46px;padding:0;border:0;background:none;display:grid;place-items:center;font:500 17px "Geist Mono",monospace;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
+#near [data-all]{opacity:var(--o,1)}
+@media(max-height:640px){#home[data-v=dial1] .one{margin-bottom:1px;min-height:28px}
+}
+#home .cta{flex:none;height:54px;border:0;border-radius:14px;background:#f4f3f1;color:#111;font:600 19px Geist,sans-serif;cursor:pointer;margin-bottom:10px}
+#home .res{text-align:center;font-size:19px;line-height:1.25;overflow-wrap:anywhere}
+#home .rc b{font-size:22px}
+#home .c5 b{font-size:18px}
+#home .rc.c5{grid-template-columns:repeat(5,auto);gap:4px}
+#home .det{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;margin:0 -18px;padding:0 18px 16px}
+.back{align-self:flex-start;border:0;background:none;color:var(--ink);font:500 17px Geist,sans-serif;min-height:44px;padding:0 12px 0 0;cursor:pointer}
+@media(max-height:640px){#app[data-k="0"] #home{gap:6px;padding-top:9px}
+#home h2{font-size:21px}
+#home .cta{height:46px;margin-bottom:6px}
+}
+#keys{display:flex;gap:8px;flex:none}
+#keys #key{flex:1;width:auto;line-height:1.15;padding:0 10px}
+#key.long{font-size:16px}
+#key:disabled{opacity:.4;cursor:default}
+#tare{flex:1;border:2px solid color-mix(in srgb,var(--ink) 55%,transparent);border-radius:14px;background:none;color:var(--ink);font:600 19px Geist,sans-serif;cursor:pointer;touch-action:manipulation}
+.num.t6{font-size:var(--ng,80px)}
+#home[data-v=dial1] .cta{margin-top:auto}
+.ic{display:block;flex:none;width:40px;height:40px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.eq{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.eq button{position:relative;border:0;border-radius:18px;background:#29292c;color:var(--ink);font:500 16px/1.2 Geist,sans-serif;text-align:left;padding:11px 13px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:7px;cursor:pointer;overflow-wrap:anywhere;touch-action:manipulation}
+.eq button:last-child{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;min-height:54px;padding:8px 36px 8px 13px}
+.eq .ch{position:absolute;right:11px;top:12px;width:18px;height:18px;color:#a3a19e}
+.eq button:last-child .ch{top:calc(50% - 9px)}
+.pick{margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pick.wide{grid-template-columns:1fr}
+.pick button{border:0;border-radius:20px;background:#1f1f22;color:var(--ink);font:500 17px/1.2 Geist,sans-serif;text-align:left;padding:16px;min-height:132px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;cursor:pointer;overflow-wrap:anywhere}
+.pick.wide button{flex-direction:row;align-items:center;justify-content:flex-start;min-height:76px;gap:18px}
+.pick .ic{width:58px;height:58px}
+.pick.wide .ic{height:44px}
+.pick [aria-pressed=true]{background:#f4f3f1;color:#111}
+@media(max-height:680px){.eq button:not(:last-child){flex-direction:row;align-items:center;justify-content:flex-start;padding:6px 24px 6px 9px;gap:8px;min-height:52px;font-size:15px}
+.eq .ch{top:calc(50% - 9px);right:6px}
+.eq .ic{width:32px;height:32px}
+.eq button:last-child{min-height:42px;padding-top:4px;padding-bottom:4px}
+.eq{gap:6px}
+.pick button{min-height:112px}
+}
+.pick button{padding:14px 12px 14px 14px}
+@media(max-height:680px){.eq button:not(:last-child){padding:6px 7px 6px 8px;gap:7px;font-size:14px}
+.eq button:not(:last-child) .ch{display:none}
+.eq button:not(:last-child) .ic{width:28px;height:28px}
+}
+@media(max-width:380px){.pick button{font-size:16px;padding:13px 10px 13px 12px}
+}
+.tags{display:flex;flex-wrap:wrap;gap:7px}
+.tags span{border-radius:10px;padding:3px 10px;font-weight:500;background:color-mix(in srgb,var(--ink) 20%,transparent);color:var(--ink)}
+.tags span::first-letter{text-transform:uppercase}
+.tags span{display:inline-block}
+.one{display:flex;align-items:center;gap:10px;font-size:18px;min-height:32px;margin-bottom:5px}
+.one .tags{flex:0 1 auto;font-size:16px}
+.one .on{margin-left:auto;color:var(--mut);font-size:16px;white-space:nowrap}
+#home[data-v=dial1]{overflow-y:auto;scrollbar-width:none}
+.eq .ic{width:46px;height:46px}
+.pick .ic{width:68px;height:68px}
+.pick.wide .ic{height:44px;width:58px}
+.eq button:last-child .ic{width:46px;height:36px}
+@media(max-height:680px){.eq button:not(:last-child) .ic{width:34px;height:34px}
+.eq button:last-child .ic{height:30px}
+.pick .ic{width:58px;height:58px}
+}
+#app #tare.first{background:#f4f3f1;border-color:#f4f3f1;color:#111}
+#app #key.alt{background:none;color:var(--ink);border:2px solid color-mix(in srgb,var(--ink) 55%,transparent)}
+#keys [hidden]{display:none!important}
+#tare:disabled{opacity:.4}
+[data-k="4"] #keys #tare{min-height:58px}
+@media(max-height:640px){[data-d=dial][data-k="3"] #keys:not([hidden]){margin-top:6px}
+[data-d=dial][data-k="3"] #key{height:44px}
+[data-d=dial][data-k="3"]:has(#keys:not([hidden])) #ex .b{height:38px;min-height:0}
+[data-d=dial][data-k="3"]:has(#keys:not([hidden])) #ex{gap:4px;margin-top:4px}
+}
+.pt{width:100%;margin-top:14px;min-height:54px;font-size:17px}
+[data-d=dial] #tile>#who:has(.rg){top:0;height:120px;display:block;pointer-events:none}
+[data-d=dial] #who .rg{display:block;width:100%;height:120px;overflow:visible}
+.rg text{font-family:Geist,sans-serif;font-weight:600}
+.tn{animation:tn .45s cubic-bezier(.25,.8,.35,1)}
+@keyframes tn{from{transform:rotate(var(--a))}}
+@media(prefers-reduced-motion:reduce){.tn{animation:none}
+}
+@media(max-height:639px){#app[data-d=dial][data-k="3"] .st .b{height:38px;min-height:38px}
+}
+@media(max-height:640px){[data-d=dial][data-k="3"] #tile{padding-bottom:6px}
+}
+:host{color-scheme:dark;--bean:#b8794a;position:absolute;inset:0;display:flex;justify-content:center;background:#000;color:#f4f3f1;font:16px/1.3 Geist,system-ui,sans-serif}
+main{width:min(100%,430px);height:100%;display:flex;flex-direction:column}
+#home .hd.sm{padding:4px 40px 0}
+.cn{position:absolute;z-index:4;top:2px;width:50px;height:50px;border:0;background:none;color:#a3a19e;display:grid;place-items:center;cursor:pointer;padding:0}.cn svg{width:23px;height:23px}#bk{left:2px}#lv{right:2px}
+.mini{position:relative;width:calc(44px*var(--k,1));height:52px;display:grid;place-items:center;padding-top:10px;font:500 17px "Geist Mono",monospace;letter-spacing:-.04em;color:#e8f2fc}.mini svg{position:absolute;inset:0;width:100%;height:100%}.mini.br{color:#f4f3f1}.mini.br svg path:first-child{fill:#8a5733}.mini.br svg path:last-child{fill:#6c6b73}
+.bgs{display:flex;flex-wrap:wrap;justify-content:center;gap:9px}.bgs .gn{opacity:.38}
+#home .low{text-align:center;color:#e3b341;font-size:16px}#home .res small{display:block;font-size:15px;color:var(--mut);margin-top:3px;font-weight:400}
+.ask{display:flex;align-items:center;gap:9px;margin-top:4px}.ask strong{flex:1;font-weight:600;font-size:17px;padding-left:3px}.ask .b{min-width:58px;background:#2a2a2e}
+#sim{flex:none;display:flex;align-items:center;gap:7px;padding:9px 14px 11px;background:#050505;border-top:1px dashed #55535a}#sim small{font-size:14px;color:#aaa8a6;margin-right:auto}#sim button{height:42px;padding:0 11px;border:0;border-radius:11px;background:#2a2a2d;color:#f4f3f1;font:500 15px Geist,sans-serif;white-space:nowrap;cursor:pointer}#sim [aria-pressed=true]{background:#f4f3f1;color:#111}
+#app[data-k="5"] #tile{overflow-y:auto}#app[data-k="5"] #tile>*{flex-shrink:0}
+</style><main><div id="app" data-d="dial"><button class="cn" id="bk" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4 7 12l8 8"/></svg></button><button class="cn" id="lv" aria-label="Leave, the brew goes on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8l8 8 8-8"/></svg></button><div id="tile"><canvas id="cv" aria-hidden="true"></canvas><div id="who"></div><div class="num" id="num"></div><div class="num" id="probe" aria-hidden="true"></div><div id="sub"></div><div id="s2"></div><div id="tf"></div><div id="ex"></div><div id="keys"><button id="tare">Tare</button><button id="key"></button></div></div><div id="home"></div><div id="dots"></div></div><div id="sim"></div></main></template><div id="rn" hidden></div><script>
+const I0=['<g transform="rotate(38 14 14)"><path fill="currentColor" d="M14.900 1.600C20 2 22 8 22 14s-2 11.700-6.700 12.300c-2.700-3.600-1.900-6.600-.6-10.300 1.500-4.200 2.900-9 .2-14.400zM12.700 1.700C15.300 6.500 14 10.900 12.600 15c-1.300 3.700-2.200 7.400.2 11.300C8 25.900 6 20 6 14S8 2.300 12.700 1.700z"/></g>','<path fill="currentColor" d="M14 2C9.500 8.500 5 13 5 18a9 9 0 0 0 18 0c0-5-4.500-9.500-9-16z"/>','<path fill="currentColor" d="M2.500 3h23l-7.200 11.500H9.700z M5 16.500h18v2.600H5z M14 20.600c1.400 1.900 2.200 3 2.200 4.200a2.200 2.200 0 0 1-4.400 0c0-1.200.8-2.300 2.200-4.200z"/>','<path fill="currentColor" d="M2 23.500c4-.8 6.500-10 12-10s8 9.200 12 10z"/><g fill="currentColor"><circle cx="14" cy="3.500" r="1.600"/><circle cx="10" cy="8.500" r="1.600"/><circle cx="17.500" cy="8.500" r="1.600"/></g>','<path fill="currentColor" d="M9 9h11l2 14H7z M11.500 5.500h6v2.200h-6z"/><path d="M8.200 19C3.500 18.500 5.500 11 1.800 9.500M20.500 11.500h4.700v7.500h-3.500" fill="none" stroke="currentColor" stroke-width="2.200"/>'].map(p=>`<svg class="i" viewBox="0 0 28 28" aria-hidden="true">${p}</svg>`);const C={cof:'#cf6a34'};/* a rating, the same circle as on the dial: full = great, half = OK, empty and grey = bad */
+const cup=r=>{const c=r==='Bad'?'#8f8d92':C.cof;return`<svg class="ci" viewBox="0 0 31 31" role="img" aria-label="${r}">${r==='Great'?`<circle cx="15.500" cy="15.500" r="15.500" fill="${c}"/>`:`${r==='OK'?`<path d="M1.500 15.500a14 14 0 0 0 28 0z" fill="${c}"/>`:''}<circle cx="15.500" cy="15.500" r="14" fill="none" stroke="${c}" stroke-width="3"/>`}</svg>`};
+let id=0;
+/* a coffee bag, filled as far as there is coffee in it */
+const pouch=(p,o={})=>{const n='p'+id++,y=150-118*p;return`<svg viewBox="0 0 150 160" aria-hidden="true"><defs><clipPath id="${n}"><path d="M16 32H134L143 146a8 8 0 0 1-8 8H15a8 8 0 0 1-8-8z"/></clipPath></defs><path d="M16 32H134L143 146a8 8 0 0 1-8 8H15a8 8 0 0 1-8-8z" fill="${o.bg||'#232326'}"/><rect clip-path="url(#${n})" x="0" y="${y}" width="150" height="170" fill="${o.c||'#8a5733'}"/><path d="M16 6h118v20H16z" fill="${o.t||'#3a3a3e'}"/><path d="M16 26h118v6H16z" fill="${o.t2||'#57565b'}"/></svg>`};
+
+const flake='<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true">'+[0,60,120].map(a=>`<path transform="rotate(${a} 14 14)" d="M14 2.500v23M10.500 5l3.500 3.500L17.500 5M10.500 23l3.500-3.500 3.500 3.500"/>`).join('')+'</svg>';
+const nav=`<div class="nav"><button class="on" data-go="M">${I0[0]}Coffees</button><button data-go="R"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linejoin="round"><path d="M4 7h16l-1.800 14.500a2 2 0 0 1-2 1.800H7.800a2 2 0 0 1-2-1.800zM19.600 10.500h1.900a3.200 3.200 0 0 1 0 6.400h-2.600"/></svg>Brews</button><button data-go="Hs"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"><path d="M4 9h12M22 9h2M4 19h2M12 19h12"/><circle cx="19" cy="9" r="3"/><circle cx="9" cy="19" r="3"/></svg>Settings</button></div>`;
+const nav2=n=>{let i=0;return nav.replace(' class="on"','').replace(/<button/g,m=>i++===n?'<button class="on"':m)};
+const OPEN=[['Kenya Kiambu Gatomboya Peaberry AA',134,250,'12 days'],['Ethiopia Yirgacheffe Aricha Natural Anaerobic Lot 14',31,250,'23 days'],['Brazil Daterra',218,250,'6 days'],['Colombia El Paraíso Double Anaerobic Lychee',35,51,'9 days',1]],
+FRZ=[['Kenya Kiambu Gatomboya Peaberry AA',[51,48,52,50,49]],['Colombia El Paraíso Double Anaerobic Lychee',[51,50]],['Panama Finca Deborah Geisha',[33,34,33,34,32,35,33,34]],['Decaf',[48]]],SUM=FRZ.flatMap(x=>x[1]).reduce((a,b)=>a+b),CNT=FRZ.flatMap(x=>x[1]).length,plus='<svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"><path d="M9 2v14M2 9h14"/></svg>';
+/* a bag label for the camera picture */
+const label='<svg viewBox="0 0 240 320"><path d="M30 60H210L224 300a12 12 0 0 1-12 12H28a12 12 0 0 1-12-12z" fill="#d9cdb8"/><path d="M30 8h180v40H30z" fill="#cbbda4"/><path d="M30 48h180v12H30z" fill="#a89879"/><path d="M52 98h136v150H52z" fill="#f6f1e6"/><g fill="#2a2622" font-family="Geist,sans-serif"><text x="64" y="126" font-size="17" font-weight="700">PERU</text><text x="64" y="146" font-size="12.500">Cajamarca Huabal</text><text x="64" y="162" font-size="12.500">El Diamante Geisha</text><text x="64" y="190" font-size="10">Washed, 1,900 m</text><text x="64" y="205" font-size="10">Jasmine, peach, lime</text><text x="64" y="234" font-size="13" font-weight="700">250 g</text><text x="118" y="234" font-size="10">Filter roast</text></g></svg>';
+/* the brew dial, drawn still: v grams under the marker, name on the curve */
+const dialS=(v,name,col='#b8794a')=>{const W=innerWidth,sm=innerHeight<700,top=sm?72:88,r0=W*1.05,cx=W/2,cy=top+r0,per=25/45,p=(a,r)=>{const z=(a-90)*Math.PI/180;return[(cx+r*Math.cos(z)).toFixed(1),(cy+r*Math.sin(z)).toFixed(1)]},arc=(a,b,r,w,c)=>{const[x,y]=p(a,r),[u,q]=p(b,r);return`<path d="M${x} ${y}A${r} ${r} 0 0 1 ${u} ${q}" stroke="${c}" stroke-width="${w}" fill="none"/>`};let h=`<svg class="dl" viewBox="0 0 ${W} ${innerHeight}" aria-hidden="true"><circle cx="${cx}" cy="${cy}" r="${r0+12}" fill="#151516" stroke="#38383b" stroke-width="1.500"/>`;if(v>0)h+=arc(Math.max(-40,-v*per),0,r0-6,24,col);for(let g=0;g<=200;g++){const a=(g-v)*per;if(Math.abs(a)>34)continue;const L=g%10===0,[x,y]=p(a,r0-26),[u,q]=p(a,r0-(L?46:36));h+=`<path d="M${x} ${y}L${u} ${q}" stroke="${L?'#f4f3f1':'#77757b'}" stroke-width="${L?2.4:1.3}"/>`;if(L){const[m,n]=p(a,r0-62);h+=`<text x="${m}" y="${n}" transform="rotate(${a} ${m} ${n})" text-anchor="middle" dominant-baseline="middle" fill="#aaa8a6" style="font:500 15px Geist Mono,monospace">${g}</text>`}}
+ const R=r0+(sm?35:40),fs=sm?24:27;h+=`<path d="M${cx-9} ${top-22}h18l-9 17z" fill="#f4f3f1"/><path id="ar${id}" fill="none" d="M${cx-R} ${cy}A${R} ${R} 0 0 1 ${cx+R} ${cy}"/><text fill="#f4f3f1" text-anchor="middle" style="font:600 ${fs}px Geist,sans-serif"><textPath href="#ar${id++}" startOffset="50%">${name}</textPath></text></svg>`;return h};
+/* a small bag is as wide as its number needs */
+const smk=g=>1+Math.max(0,String(g).length-2)*10/44,small=(g,c='')=>{const k=smk(g),w=44*k;return`<span class="mini ${c}" style="--k:${k.toFixed(3)}"><svg viewBox="0 0 ${w} 52" aria-hidden="true"><path d="M7 12h${w-14}l3 34a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="#27425e"/><path d="M7 3h${w-14}v6H7z" fill="#6f9cc8"/></svg><span style="position:relative">${g}</span></span>`},src=(g,f)=>`<span class="big2">${pouch(g/f)}<span>${g}</span></span>`;
+/* the tile is the bag itself: a sealed top, and coffee up to where it still reaches */
+const tileBag=([n,g,f,a],w)=>{const p=g/f,q=id++,H=200,y=24+(H-24)*(1-p);return`<button class="${w?'w':''}"><svg class="bg" viewBox="0 0 180 ${H}" preserveAspectRatio="none" aria-hidden="true"><clipPath id="t${q}"><path d="M5 24H175L180 192Q180 200 172 200H8Q0 200 0 192z"/></clipPath><g clip-path="url(#t${q})"><path d="M0 0h180v200H0z" fill="#29292d"/><path d="M0 ${y}h180v200H0z" fill="#85532f"/></g><path d="M5 3Q5 0 9 0H171Q175 0 175 3V18H5z" fill="#3f3f44"/><path d="M5 18H175V24H5z" fill="#626167"/></svg><strong>${n}</strong><span class="ft"><b>${g}<em>g</em></b><i>${a}</i></span></button>`},
+bagsOf=L=>`<div class="bt">${L.map((x,i)=>tileBag(x,i===0&&L.length%2)).join('')}</div>`,
+PROC=['Washed','Natural anaerobic','Natural','Double anaerobic'],NOTE=['Blackcurrant, grapefruit, honey','Strawberry, jasmine, dark chocolate, red wine','Hazelnut, milk chocolate','Lychee, rose, bubblegum'],LASTB=['today','8 days ago','','today'],FI=['Washed, 12 days old','Double anaerobic, 9 days old','Washed, 15 days old','20 days old'],
+RT=[['OK','OK','Great','Great','OK'],['Great','OK','Bad'],[],['Great','OK','OK','Great','Great']],
+frzr=`<div class="frz"><h2>Freezer<span class="m">${SUM} g</span></h2>${FRZ.map(([n,b],i)=>`<button class="fr"><strong>${n}</strong><small>${FI[i]}</small><span class="minis">${b.map(g=>small(g)).join('')}</span></button>`).join('')}</div>`,hd=`<div class="top"><h1>Coffees</h1><button class="add">${plus}New</button></div>`;
+const esc=t=>t.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const box='<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 5h22v6H3zM5 11h18v12H5zM11 16h6"/></svg>',husk='<svg class="hk" viewBox="0 0 44 52" fill="none" stroke="#6d6b71" stroke-width="2.200" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h28v7H8zM8 10h28l4 37a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z"/></svg>';
+const G_='Great',K_='OK',B_='Bad',ARC=[['2026',[['Guatemala Huehuetenango El Injerto Bourbon','Washed','finished 11 Dec',[G_,G_,K_,G_,K_]],['Rwanda Nyamasheke Kanzu','Washed','finished 28 Nov',[K_,B_,K_]],['Ethiopia Guji Uraga Tome Natural Heirloom Lot 7','Natural','finished 9 Nov',[G_,G_,G_,K_,G_]],['Decaf Colombia Huila Sugar Cane','','finished 20 Oct',[K_,K_]],['Costa Rica Las Lajas Perla Negra','Natural','finished 2 Oct',[B_,B_,K_,B_]],['Kenya Nyeri Gichathaini AB','Washed','finished 14 Sep',[G_,K_,G_,G_,G_]]]],['2025',[['Honduras Marcala','Honey','finished 19 Dec',[K_,K_,G_]],['Burundi Kayanza Heza Hill','Washed','finished 3 Dec',[K_,G_,K_,K_]],['Indonesia Sumatra Kerinci Wet Hulled','','finished 11 Nov',[B_]]]]];
+
+/* the open bag with what's left in it: g of f grams */
+const bagI=(g,f)=>`<span class="pc">${pouch(Math.min(1,g/f),{bg:'#39393f',t:'#4b4b52',t2:'#6c6b73'})}<b${g>999?' class="b4"':''}>${g}<em>g</em></b></span>`;
+/* further bags of a coffee that aren't frozen, for example one just bought */
+const EXTRA={'Brazil Daterra':[{g:250,f:250,a:'2 days'}],'Kenya Kiambu Gatomboya Peaberry AA':[{g:36,f:51,a:'8 days',z:1}],'Colombia El Paraíso Double Anaerobic Lychee':[{g:250,f:250,a:'3 days'},{g:18,f:50,a:'9 days',z:1},{g:50,f:50,a:'9 days',z:1}]},pou='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.500h10v3H5zM5 5.500 3.800 17.500h12.400L15 5.500"/></svg>',brn=g=>small(g,'br'),mkM=()=>`<div class="top"><h1>Coffees</h1><div class="tb2"><button class="add fzb" aria-pressed="true">${flake}Freezer</button><button class="add" data-go="C">${plus}New</button></div></div><div class="scroll">${OPEN.map(([n,g,f,a],i)=>{const z=FRZ.find(x=>x[0]===n);return`<button class="cd" data-open="${i}"><span class="or">${bagI(g,f)}<span><strong>${n}</strong><small>${[PROC[i],a&&a+' old'].filter(Boolean).join(', ')}</small>${NOTE[i]?`<span class="nt">${NOTE[i]}</span>`:''}${RT[i].length?`<span class="cups">${RT[i].map(cup).join('')}<i>${LASTB[i]}</i></span>`:''}</span></span>${(EXTRA[n]||[]).length?`<span class="xb">${pou}<span class="minis">${[...EXTRA[n]].sort((a,b)=>b.f-a.f||b.g-a.g).map(e=>brn(e.g)).join('')}</span></span>`:''}${z?`<span class="ic2">${flake}<span class="minis">${z[1].map(q=>small(q)).join('')}</span></span>`:''}</button>`}).join('')}<h2 class="oh">${flake}Only in the freezer</h2>${FRZ.map(([n,b],i)=>OPEN.some(x=>x[0]===n)?'':`<button class="cd fz" data-cn="${esc(n)}"><strong>${n}</strong><small>${FI[i]}</small><span class="minis">${b.map(q=>small(q)).join('')}</span></button>`).join('')}<button class="arc" data-go="N">${box}<span>Archive</span><b class="m">${ARC.flatMap(x=>x[1]).length}</b></button></div><div class="sim"><small>Preview, scan</small><button data-scan="1">Open bag</button><button data-scan="2">Frozen bag</button></div>${nav}`;
+/* the back of the bag, with the roast date */
+const back=label.replace(/<g fill="#2a2622"[\s\S]*<\/g>/,'<g fill="#2a2622" font-family="Geist,sans-serif"><text x="64" y="132" font-size="12">Roasted on</text><text x="64" y="156" font-size="19" font-weight="700">18.12.2026</text><path d="M64 180h100v4H64zM64 192h84v4H64zM64 204h94v4H64z" fill="#a39c90"/></g>');
+const mkN=()=>`<button class="back">← Back</button><div class="scroll"><h1 style="margin:0 0 4px">Archive</h1>${ARC.map(([y,l])=>`<h2 class="yr">${y}</h2>${l.map(([n,p,d,c])=>`<button class="ar" data-cn="${esc(n)}">${husk}<span><strong>${n}</strong><small>${p?p+', ':''}${d}</small></span><span class="cups">${c.map(cup).join('')}</span></button>`).join('')}`).join('')}</div>`;
+const X={
+K:`${hd}<div class="scroll">${bagsOf(OPEN)}${frzr}</div>${nav}`,
+K3:`${hd}<div class="scroll">${bagsOf(OPEN.slice(0,3))}${frzr}</div>${nav}`,
+M:mkM(),
+N:mkN(),
+Y:'',Hs:'',Hp:'',Bw:'<div id="bw"></div>',Zl:'',
+L:`${hd}<div class="scroll"><div class="opn"><h2>Open<span class="m">${OPEN.reduce((a,x)=>a+x[1],0)} g</span></h2>${OPEN.map(([n,g,f,a],i)=>`<button class="or"><span class="pc">${pouch(g/f)}<b>${g}<em>g</em></b></span><span><strong>${n}</strong><small>${PROC[i]}, ${a} old</small><span class="nt">${NOTE[i]}</span>${RT[i].length?`<span class="cups">${RT[i].map(cup).join('')}<i>${LASTB[i]}</i></span>`:''}</span></button>`).join('')}</div>${frzr}</div>${nav}`,
+A:`<div class="top"><h1>Coffees</h1><button class="add">${plus}New</button></div><div class="scroll"><div class="shelf">${OPEN.map(([n,g,f,a])=>`<button class="bag"><span class="pic">${pouch(g/f)}<b>${g}<em>g</em></b></span><strong>${n}</strong><small>${a}</small></button>`).join('')}</div><div class="frz"><h2>Freezer<span class="m">${SUM} g</span></h2>${FRZ.map(([n,b])=>`<button class="fr"><strong>${n}</strong><span class="minis">${b.map(g=>small(g)).join('')}</span></button>`).join('')}</div></div>${nav}`,
+B:`<div class="scroll" style="padding-top:26px"><div class="hero"><h1>${OPEN[0][0]}</h1><p>Washed, 12 days old</p><span class="big">134<em>g</em></span><div class="last">${cup('Great')}<b>Great</b> at 5.0, yesterday</div><button class="cta">Brew</button></div><div class="sect">Other open bags</div><div class="tiles">${OPEN.slice(1).map(([n,g,f,a])=>`<button class="tl"><span>${n}</span><div><i>${a}</i><b>${g}<em>g</em></b></div></button>`).join('')}<button class="tl"><span>New coffee</span><div>${plus.replace(/18"/,'30"').replace('height="18"','height="30"')}</div></button><button class="tl ice">${flake}<span>Freezer</span><b>${CNT}<em>bags</em></b><b>${SUM}<em>g</em></b></button></div></div>${nav}`,
+C:`<button class="back">← Back</button><div class="cam">${label}<div class="corner"><u style="left:0;top:0;border-right:0;border-bottom:0"></u><u style="right:0;top:0;border-left:0;border-bottom:0"></u><u style="left:0;bottom:0;border-right:0;border-top:0"></u><u style="right:0;bottom:0;border-left:0;border-top:0"></u></div><div class="shots" id="shots"></div></div><div class="shut"><span></span><button class="sh" data-shoot="1" aria-label="Take photo"></button><button class="use" data-new="read" id="nx">Next</button></div><div class="rowb"><button class="b2" data-new="link" id="lk">Add a link</button><button class="b2" data-new="type">Type it in</button></div>`,
+D:'',O:'',R:'',Q:'',V:'',S:'',I:'',J:'',
+U:`<button class="back">← Back</button><div class="scroll"><h1 class="pt1">Link</h1><textarea class="lnk" rows="4" aria-label="Link to the coffee" placeholder="Paste a link"></textarea></div><button class="cta" data-new="linked" style="margin:10px 0 18px">Done</button>`,
+W:`<button class="back">← Back</button><div class="scroll"><h1 class="pt1">Bag weight</h1><div class="wg">${[100,125,200,250,340,350,500,1000].map(g=>`<button data-g="${g}">${g}<em>g</em></button>`).join('')}</div><label class="oth"><input inputmode="numeric" maxlength="4" aria-label="Other weight in grams" placeholder="Other"><em>g</em></label></div>`,
+
+E:`<button class="back">← Back</button><div class="scroll"><h1 style="margin:4px 0 16px;font-size:30px;line-height:1.15">You've had this one before</h1><div class="same"><h2>Kenya Kiambu Gatomboya Peaberry AA</h2><p>Last bag roasted 10 Dec</p><div class="cups">${['OK','Great','Great','OK','Great','Bad','OK'].map(cup).join('')}</div></div></div><button class="cta" data-same="1">Add as a new bag</button><button class="cta alt" data-same="0" style="margin:10px 0 18px">It's a different coffee</button>`,
+F:`<button class="back">← Back</button><button class="tag" data-end="1"><svg viewBox="0 0 250 230" fill="none" aria-hidden="true"><path d="M30 78h92l9 128a10 10 0 0 1-10 10H31a10 10 0 0 1-10-10z" fill="#8a5733"/><path d="M30 46h92v24H30z" fill="#3a3a3e"/><path d="M30 70h92v8H30z" fill="#57565b"/><circle cx="76" cy="146" r="25" fill="#f4f3f1"/><circle cx="76" cy="146" r="15" stroke="#8a5733" stroke-width="3"/><circle cx="76" cy="146" r="5" fill="#8a5733"/><rect x="172" y="76" width="66" height="132" rx="11" stroke="#f4f3f1" stroke-width="4" transform="rotate(10 205 142)"/><path d="M142 131a30 30 0 0 1 0 32M152 121a46 46 0 0 1 0 52" stroke="#f4f3f1" stroke-width="4" stroke-linecap="round"/></svg><h1>Scan tag</h1></button><button class="cta alt" data-end="1" style="margin-bottom:18px">No tag</button>`};
+for(const [k,h] of Object.entries(X)){const d=document.createElement('div');d.className='scr';d.id=k;d.innerHTML=h;document.body.append(d)}
+/* the frozen bags can be hidden all at once; the choice is remembered */
+const FZ=on=>{const m=document.getElementById('M');m.classList.toggle('nofz',!on);m.querySelector('.fzb').setAttribute('aria-pressed',on);try{localStorage.frozen=on?1:0}catch{}};let fz0=true;try{fz0=localStorage.frozen!=='0'}catch{}FZ(fz0);
+/* adding a coffee. nw: what is known so far. The details fill in while the label is being read */
+const PERU={name:'Peru Cajamarca Huabal El Diamante Geisha',proc:'Washed',taste:'Jasmine, peach, lime',country:'Peru',region:'Cajamarca, Huabal',farm:'El Diamante',variety:'Geisha',alt:'1,900 m',harvest:'',roaster:'',use:'Filter'},KEN={name:OPEN[0][0],proc:'Washed',taste:'Blackcurrant, grapefruit, honey',country:'Kenya',region:'Kiambu',farm:'Gatomboya',variety:'SL28, SL34',alt:'1,750 m',harvest:'2026',roaster:'',use:'Filter'},
+FL=[['taste','Taste'],['proc','Process'],['variety','Variety'],['country','Country'],['region','Region'],['farm','Farm or station'],['alt','Altitude'],['harvest','Harvest'],['roaster','Roaster'],['use','Roasted for'],['decaf','Decaf']],MON=['January','February','March','April','May','June','July','August','September','October','November','December'],NOW=new Date(2026,11,25),days=d=>Math.round((NOW-d)/864e5),$$=k=>document.getElementById(k),go=x=>{if(location.hash==='#'+x)show();else location.hash=x};
+/* everything collected about the bag so far: any number of photos and one link, read together */
+let ph=[],pn=0,link='';const EX='https://www.example-roastery.com/en/coffees/filter/',host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return u}};
+const drawC=()=>{$$('shots').innerHTML=ph.map((p,i)=>`<button data-rm="${i}" aria-label="Remove photo ${i+1}">${p%2?back:label}<i>×</i></button>`).join('');$$('shots').scrollLeft=9999;$$('nx').disabled=!ph.length&&!link;$$('lk').textContent=link?host(link):'Add a link';$$('lk').classList.toggle('has',!!link);const v=document.querySelector('.cam>svg');v.outerHTML=(ph.length%2&&pn%2)?back:label};
+let nw={f:{}},run=0;
+const drawD=()=>{const f=nw.f,ed=(k,l,c='')=>`<div class="fld ${c}"><small>${l}</small>${nw.busy&&f[k]===undefined?'<b class="wt"></b>':`<b contenteditable="plaintext-only" role="textbox" aria-label="${l}" data-f="${k}" spellcheck="false">${esc(f[k]||'')}</b>`}</div>`,ok=!nw.busy&&f.name&&nw.date!==undefined&&nw.g,D=nw.date,
+ box=`<div class="two"><label class="box dt ${!nw.busy&&D===undefined?'miss':''}"><input type="date" aria-label="Roast date" max="${iso(NOW)}" value="${D?iso(D):''}" ${nw.busy?'disabled':''}><small>Roast date</small>${D?`<b>${D.getDate()} ${MON[D.getMonth()].slice(0,3)}</b>`:`<b class="tx">${nw.busy?'<i class="wt"></i>':D===null?'No date':'Add'}</b>`}</label><button class="box ${!nw.busy&&!nw.g?'miss':''}" data-go="W"><small>Bag weight</small>${nw.g?`<b>${nw.g}<em>g</em></b>`:`<b class="tx">${nw.busy?'<i class="wt"></i>':'Add'}</b>`}</button></div>${!nw.busy&&D===undefined?'<button class="nod" data-nodate="1">No date on the bag</button>':''}`;
+ $$('D').innerHTML=`<div class="top2"><button class="back">← Back</button><span>${nw.busy?'Reading '+nw.web:''}</span></div><div class="scroll">${nw.same?`<h1 class="pt1 nm1">${esc(f.name)}</h1>${box}`:ed('name','Name','nm')+box+`<div class="g2">${FL.filter(([k])=>k!=='decaf'||nw.f.decaf||nw.hand).map(([k,l])=>ed(k,l,k==='taste'?'full':'')).join('')}</div>`}</div><button class="cta" data-save="1" style="margin:10px 0 18px" ${ok?'':'disabled'}>Save</button>`};
+const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+/* the made-up reading: one detail after the other */
+const read=(src,then)=>{const id=++run,ks=Object.keys(src),old=nw,n=ph.length,mine={...old.mine};/* what the person changed stays */nw={f:{},busy:true,mine,web:[n&&(n>1?n+' photos':'the photo'),link&&'the link'].filter(Boolean).join(' and ')};for(const k in mine)if(k==='date'||k==='g')nw[k]=mine[k];go('D');drawD();ks.forEach((k,i)=>setTimeout(()=>{if(id!==run)return;nw.f[k]=k in mine?mine[k]:src[k];if(k==='name'){if(!('g'in mine))nw.g=250;if(ph.some(p=>p%2)&&!('date'in mine))nw.date=new Date(2026,11,18)}if(i===ks.length-1){nw.busy=false;if(then)return then()}drawD()},500+i*170))};
+const finish=()=>{const a=nw.date?days(nw.date)+(days(nw.date)===1?' day':' days'):'';if(nw.same)(EXTRA[nw.f.name]??=[]).push({g:nw.g,f:nw.g,a});else if(nw.f.name){OPEN.unshift([nw.f.name,nw.g,nw.g,a]);PROC.unshift(nw.f.proc||'');NOTE.unshift(nw.f.taste||'');RT.unshift([]);LASTB.unshift('')}nw={f:{}};const on=!$$('M').classList.contains('nofz');$$('M').innerHTML=mkM();FZ(on);go('M')};
+document.body.addEventListener('input',e=>{const k=e.target.dataset.f;if(k){nw.f[k]=(nw.mine??={})[k]=e.target.textContent.trim();const b=document.querySelector('[data-save]');b.disabled=!(nw.f.name&&nw.date!==undefined&&nw.g)}});
+document.body.addEventListener('change',e=>{if(e.target.type==='date'){const v=e.target.value;nw.date=(nw.mine??={}).date=v?new Date(v+'T00:00'):undefined;return drawD()}if(e.target.closest('.oth')){const g=parseInt(e.target.value,10);if(g>0){nw.g=(nw.mine??={}).g=g;e.target.value='';drawD();go('D')}}});
+/* a coffee: its bags, and below them the timeline of only this coffee */
+let cur='';const at=()=>OPEN.findIndex(x=>x[0]===cur),frz=()=>FRZ.find(x=>x[0]===cur);
+const redraw=()=>{const on=!$$('M').classList.contains('nofz');$$('M').innerHTML=mkM();FZ(on)};
+const INFO={'Kenya Kiambu Gatomboya Peaberry AA':['Kenya','Kiambu','Gatomboya','SL28, SL34, Ruiru 11','1,750 m','2026','Example Roastery','Filter','13 Dec'],'Ethiopia Yirgacheffe Aricha Natural Anaerobic Lot 14':['Ethiopia','Yirgacheffe, Gedeo','Aricha washing station','Kurume, Dega, Wolisho','1,950 to 2,100 m','2026','Example Roastery','Filter','2 Dec'],'Brazil Daterra':['Brazil','Cerrado Mineiro','Daterra','','','','Example Roastery','Filter and espresso','19 Dec'],'Colombia El Paraíso Double Anaerobic Lychee':['Colombia','Cauca','Finca El Paraíso','Castillo','1,960 m','2026','Example Roastery','Filter','16 Dec'],'Panama Finca Deborah Geisha':['Panama','Volcán','Finca Deborah','Geisha','1,900 m','2026','','Filter','']},
+NOTE2={'Panama Finca Deborah Geisha':'Jasmine, bergamot, peach','Decaf':'Caramel, red apple'},
+/* the latest great brew of a coffee, or else the latest rated one */
+best=n=>{const L=HB.filter(x=>CF[x.c][0]===n);return L.find(x=>x.rate==='Great')||L.find(x=>x.rate)},
+IL=['Country','Region','Farm or station','Variety','Altitude','Harvest','Roaster','Roasted for','Roasted'];
+const dwn='<svg class="dwn" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.500 7.500 10 13l5.500-5.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+/* oX: details folded out. oE: bags marked empty, to undo it */
+/* fzS: the frozen bag that is being looked at, by its place in the freezer. It stays frozen until "Take it out" */
+let fzS=null;const look1=i=>{fzS=i;drawO();scr('O').scrollTop=0};let oX=false;const oE={},oF=new Set,keepO=()=>{const y=scr('O').scrollTop;drawO();scr('O').scrollTop=y};
+/* everything about the coffee on the page */
+const cof=()=>{const i=at(),o=OPEN[i],z=(frz()||[,[]])[1],ar=ARC.flatMap(x=>x[1]).find(x=>x[0]===cur),v=INFO[cur]||[],fi=frz()&&!o?FI[FRZ.indexOf(frz())]:'',
+ pr=o?PROC[i]:fi.includes(',')?fi.split(',')[0]:ar?ar[1]:'',age=o?o[3]&&o[3]+' old':fi?fi.split(', ').at(-1):ar?ar[2]:'',t=o?NOTE[i]:NOTE2[cur]||'',xs=EXTRA[cur]||[];
+ return{o,z,xs,pr,age,t,g:o?o[1]:0,tot:(o?o[1]:0)+z.reduce((a,b)=>a+b,0)+xs.reduce((a,e)=>a+e.g,0),n:(o&&o[1]?1:0)+z.length+xs.length,fx:[...(pr?[['Process',pr]]:[]),...IL.map((l,k)=>[l,v[k]]).filter(x=>x[1])],q:best(cur)}};
+/* parts */
+const osub=c=>[c.pr,c.age].filter(Boolean).join(', '),oice=c=>c.z.length>(fzS===null?0:1)?`<div class="ic2">${flake}<span class="minis">${c.z.map((q,i)=>i===fzS?'':`<button class="sb" data-fk="${i}" aria-label="Look at the frozen bag with ${q} g">${small(q)}</button>`).join('')}</span></div>`:'',/* all bags outside: the chosen one first, the rest in a fixed order */
+bags=c=>c.o?[{g:c.o[1],f:c.o[2],a:c.o[3],z:c.o[4],k:-1},...c.xs.map((e,k)=>({...e,k}))].sort((a,b)=>b.f-a.f||b.g-a.g||String(a.a).localeCompare(b.a)):[],
+pick=k=>{const i=at(),o=OPEN[i],e=EXTRA[cur][k];EXTRA[cur][k]={g:o[1],f:o[2],a:o[3],z:o[4]};OPEN[i]=[cur,e.g,e.f,e.a,e.z]},
+oxb=c=>!(fzS===null?c.xs.length:c.o)?'':`<div class="xb">${pou}<span class="minis">${bags(c).filter(b=>b.k>=0||fzS!==null).map(b=>`<button class="sb" data-pk="${b.k}" aria-label="Use the bag with ${b.g} g">${brn(b.g)}</button>`).join('')}</span></div>`,
+odl=c=>c.fx.length?`<dl class="odl">${c.fx.map(([l,v])=>`<div><dt>${l}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`:'',ott=c=>c.n>1?`${c.tot} g in ${c.n} bags`:'',
+obb=c=>c.q?`<button class="bb" ${br(c.q)}>${cup(c.q.rate)}<strong>${c.q.rate}</strong><span>${BI[c.q.b]}${GI[c.q.g]}<b>${grindOf(c.q)}</b></span></button>`:'';
+/* the timeline, the same everywhere */
+const oline=()=>{const all=HB.filter(x=>CF[x.c][0]===cur),L=all.filter(x=>!oF.size||oF.has(x.rate));return`<div class="obh"><h2>Brews</h2>${new Set(all.map(x=>x.rate)).size>1?`<div class="rs${oF.size?' some':''}">${['Great','OK','Bad'].map(q=>`<button data-of="${q}" aria-label="Only ${q}" aria-pressed="${oF.has(q)}">${cup(q)}</button>`).join('')}</div>`:''}</div>${L.length?byMonth(L,q=>line(q,1)):'<p class="nob">No brews</p>'}`};
+const bagF=g=>`<span class="pc">${pouch(1,{bg:'#27425e',c:'#335a80',t:'#6f9cc8',t2:'#8fb6dc'})}<b>${g}<em>g</em></b></span>`,
+drawO=()=>{const c=cof();if(fzS!==null&&c.z[fzS]===undefined)fzS=null;if(fzS===null&&!c.o&&c.z.length)fzS=0;/* only frozen: one bag is large here too */const F=fzS!==null,bt=[F?'<button class="gw" data-un="1">Take it out</button>':c.n?'<button class="go">Brew</button>':'',!F&&bags(c).some(b=>!b.z&&b.g)?`<button data-split="1">${flake}Split</button>`:'',c.fx.length?`<button data-ox="1" aria-expanded="${oX}">${dwn}Details</button>`:''].filter(Boolean),in2=oxb(c)+oice(c)+obb(c);
+ $$('O').innerHTML=`<div class="top2"><button class="back">← Back</button><button class="clr" data-ey="1">Edit</button></div><div class="scroll"><h1 class="pt1">${esc(cur)}</h1>${F?`<div class="cd"><span class="or fzo">${bagF(c.z[fzS])}<span><span class="fzt">${flake}Frozen</span><small>${FI[FRZ.indexOf(frz())]}</small>${c.t?`<span class="nt">${esc(c.t)}</span>`:''}${ott(c)?`<small class="to2">${ott(c)}</small>`:''}</span></span>${in2}</div>`:c.o?`<div class="cd"><span class="or">${bagI(c.o[1],c.o[2])}<span><small>${osub(c)}</small>${c.t?`<span class="nt">${esc(c.t)}</span>`:''}${ott(c)?`<small class="to2">${ott(c)}</small>`:''}</span></span>${in2}</div>`:`<p class="osb">${[osub(c),esc(c.t),ott(c)].filter(Boolean).join('<br>')}</p>${in2?`<div class="cd">${in2}</div>`:''}`}${bt.length?`<div class="oac" style="grid-template-columns:repeat(${bt.length},minmax(0,1fr))">${bt.join('')}</div>`:''}${oX?odl(c):''}${oline()}</div>`};
+/* editing: everything typed counts at once. Marking a bag as empty is rare, so it's at the very end */
+const YF=['Name','Taste','Process',...IL],drawY=()=>{const c=cof(),v=INFO[cur]||[],val=[cur,c.t,c.pr,...IL.map((_,k)=>v[k]||'')];$$('Y').innerHTML=`<div class="top2"><span></span><button class="clr" data-yd="1">Done</button></div><div class="scroll">${YF.map((l,k)=>`<div class="fld ${k?'':'nm'}"><small>${l}</small><b contenteditable="plaintext-only" role="textbox" aria-label="${l}" data-y="${k}" spellcheck="false">${esc(val[k])}</b></div>`).join('')}${c.o?`<button class="yem" data-ye="1">${c.xs.length||fzS!==null?`The bag with ${c.g} g is empty`:'This bag is empty'}</button>`:''}${oE[cur]?`<button class="yem" data-yu="1">The bag isn't empty, ${oE[cur].o[1]} g left</button>`:''}</div>`},
+rename=(a,b)=>{[OPEN,FRZ,CF,...ARC.map(x=>x[1])].forEach(l=>l.forEach(x=>{if(x[0]===a)x[0]=b}));[INFO,NOTE2,EXTRA,oE].forEach(o=>{if(a in o){o[b]=o[a];delete o[a]}});trail.forEach(t=>{if(t.cur===a)t.cur=b});cur=b},
+setY=(k,v)=>{const i=at();if(k===0){if(v&&!OPEN.concat(FRZ).some(x=>x[0]===v&&v!==cur))rename(cur,v)}else if(k===1){if(i<0)NOTE2[cur]=v;else NOTE[i]=v}else if(k===2){if(i<0){const z=frz(),a=ARC.flatMap(x=>x[1]).find(x=>x[0]===cur);if(z){const q=FRZ.indexOf(z);FI[q]=[v,FI[q].split(', ').at(-1)].filter(Boolean).join(', ')}else if(a)a[1]=v}else PROC[i]=v}else(INFO[cur]??=IL.map(()=>''))[k-3]=v},
+all4=()=>[OPEN,PROC,NOTE,RT,LASTB],lists=()=>{redraw();$$('N').innerHTML=mkN();drawR();drawQ()},
+/* the open bag is empty: the next bag takes its place, or only the frozen ones stay, or the coffee goes to the archive */
+next=i=>{const x=EXTRA[OPEN[i][0]].shift();OPEN[i]=[OPEN[i][0],x.g,x.f,x.a,x.z]},
+empty=()=>{const i=at(),x=(EXTRA[cur]||[])[0],u=oE[cur]={i,o:[...OPEN[i]],r:all4().map(l=>l[i]),x};if(x){next(i);return}NOTE2[cur]=NOTE[i];if(!frz()){u.a=[cur,PROC[i],'finished today',RT[i]];ARC[0][1].unshift(u.a)}all4().forEach(l=>l.splice(i,1))},
+unempty=()=>{const u=oE[cur];delete oE[cur];if(u.x){const o=OPEN[at()],b=[cur,...u.o.slice(1)];if(o){(EXTRA[cur]??=[]).unshift({g:o[1],f:o[2],a:o[3],z:o[4]});OPEN[at()]=b;return}u.r[0]=b}if(u.a)ARC[0][1].splice(ARC[0][1].indexOf(u.a),1);u.r[0][0]=cur;all4().forEach((l,k)=>l.splice(u.i,0,u.r[k]))};
+document.body.addEventListener('input',e=>{const k=e.target.dataset.y;if(k)setY(+k,e.target.textContent.trim())});
+/* where Back leads: every step into a coffee or a brew is remembered with its place in the list */
+const trail=[],scr=k=>$$(k).querySelector('.scroll'),openB=i=>{const s=document.querySelector('.scr.on').id;trail.push({s,y:scr(s)?.scrollTop||0,vb,cur});vb=i;ed2=false;drawV();go('V');scr('V').scrollTop=0},
+openC=n=>{const t=trail.at(-1);if(t?.s==='O'&&t.cur===n)return go('O');const s=document.querySelector('.scr.on').id;trail.push({s,y:scr(s)?.scrollTop||0,vb,cur});cur=n;fzS=null;oF.clear();oX=false;drawO();go('O');scr('O').scrollTop=0};
+const ic=(p,w=64)=>`<svg class="ic" viewBox="0 0 ${w} 64" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${p}</svg>`;
+/* solid part, see-through part, fine line */
+const So=(d,o=1)=>`<path d="${d}" fill="currentColor" fill-rule="evenodd" stroke="none"${o<1?` opacity="${o}"`:''}/>`,Gl=d=>`<path d="${d}" fill="currentColor" fill-opacity=".22"/>`,Ln=(d,w=1.6)=>`<path d="${d}" stroke-width="${w}"/>`;
+const rr=(x,y,w,h,r)=>`M${x+r} ${y}h${w-2*r}a${r} ${r} 0 0 1 ${r} ${r}v${h-2*r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w-2*r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h-2*r)}a${r} ${r} 0 0 1 ${r} ${-r}z`,ci=(x,y,r)=>`M${x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0z`;
+const BI=[
+/* V60 */Gl('M3.500 12H50L35.500 42.500h-17z')+Ln('M12 13.500c1.500 9 6 14 9.500 27.500M21.500 13.500c0 9 3.500 15 3.500 27.500M31.500 13.500c1 9-2 16-2.500 27.500M41.500 13.500c.5 7-6 14-8.500 25')+Ln('M48.500 16.500c8-3.500 13.500 1 12 7-1.500 5.500-9 7.500-18.500 8.500',2.8)+So(rr(5,43.8,44,4.8,2.4))+So(rr(16,49.6,22,5.5,1.6),.7),
+/* Deep 27 */Gl('M13 4h34L36.500 50h-13z')+Ln('M20 5.500 27 48.500M26.700 5.500 29 48.500M33.300 5.500 31 48.500M40 5.500 33 48.500')+Ln('M46.500 8c9-2 13.500 1.500 11.500 8.500C55 27 41.500 32 40.500 48',2.8)+So('M5 56c0-3 8-4.500 25-4.500S55 53 55 56s-8 5-25 5S5 59 5 56z'),
+/* Aeropress */So(rr(14,2.5,36,4.6,2.2))+Gl('M22 8.500h20V17H22z')+Gl('M19.500 17h25v33h-25z')+So(ci(32,25,2)+ci(32,33.5,2)+ci(32,42,2))+So('M13 51h38l3 2.800-3 2.800H13l-3-2.800z')+So(rr(20,58,24,4,1.6)),
+/* French press */So(ci(28,5,3.6))+Ln('M28 8v9',2.4)+So('M13 21.500c1-4 7-5.500 15-5.500s14 1.500 15 5.500z')+Gl('M14 23h28v35H14z')+Ln('M28 23v15',2)+So('M15.500 38h25v3.600h-25z')+So('M14 41.600h28V58H14z',.45)+So(rr(11.5,58,33,4,1.6))+Ln('M14 24l-5.500-2.500')+Ln('M43 26.500h9.500a2 2 0 0 1 2 2v21a2 2 0 0 1-2 2H43',3.6),
+/* Moka pot */So('M26.500 2.500h8l-1.500 7h-5z')+So('M15 17 27 11h7l12 6z')+So('M14 18.500h10l1.500 17H20L18 27l-9-7z',.5)+So('M25.300 18.500h10.400L34.500 35.500h-8z')+So('M37 18.500h8.500L41 35.500h-5.200z',.7)+So(rr(18.5,37,24,4.4,1.4))+So('M20 43h5l-1.500 18.500H14.500z',.5)+So('M26.300 43h8.400L36 61.500H25z')+So('M36 43h5l5.500 18.500h-9.200z',.7)+So('M46.500 14.500H54c5 0 7 3 6 7.500L56.500 39l-5-1.500 3-15c.3-1.700-.4-2.500-2-2.500h-7z')].map(p=>ic(p));
+const crank=(x,y)=>Ln(`M${x} ${y}h7c2.500 0 2.500 3 5 3h3.500c2.500 0 3-1.500 3-4v-1.500`,2.6),cone=(x,y)=>So(`M${x} ${y}h13l-2.800 8.500h-7.400z`);
+const GI=[
+/* Ode */Gl('M20.500 2h23v8h-23z')+So(rr(17,11,30,28,1.6)+ci(32,25,11.3)+ci(32,25,9.6)+'M32.900 21.300 36.200 15.600 37.900 16.600 34.600 22.300z')+So('M21 40.500h22v13.500a2 2 0 0 1-2 2H23a2 2 0 0 1-2-2z',.6)+So(rr(17,57.5,30,5,1)+ci(43,60,1.2)),
+/* Timemore C3 ESP: fixed crank, cone knob, ribbed grip, smooth cup */So(rr(20,8.5,8,4.5,1))+crank(28,11)+cone(39.5,.5)+So('M15 16a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v27H15z'+[18.5,22.5,26.5,30.5,34.5,38.5].map(y=>`M17 ${y}h14v1.500H17z`).join(''))+So('M15 44.500h18V60a2 2 0 0 1-2 2H17a2 2 0 0 1-2-2z',.65),
+/* Comandante: round knob, wooden body, glass jar */So(rr(21,7.5,7,4,1))+Ln('M27 9.500h15',2.6)+So(ci(46.5,8,5))+So(rr(13,13,23,4.5,1.6))+So('M14 19h21v18H14z',.6)+Ln('M19 20v16M24.500 20v16M30 20v16',1)+So('M15.500 38.500h18v3h-18z')+Gl('M14.500 43h20v15a4 4 0 0 1-4 4h-12a4 4 0 0 1-4-4z'),
+/* K-Ultra: wide numbered ring, narrower cup, straight arm */So(rr(20.5,5,8,5,1))+Ln('M28 7h16',3)+So(rr(43,1,8,12,3))+So(rr(11.5,11.5,26,8.5,1.8)+[14.5,19,23.5,28,32.5].map(x=>`M${x} 14.500h1.800v3h-1.800z`).join(''))+So('M14 21.500h21V42H14z',.65)+Ln('M35.500 25h5.500v13h-5.500',2.4)+So('M16 43.500h17V60a2 2 0 0 1-2 2H18a2 2 0 0 1-2-2z'),
+/* Encore ESP: hopper with lid, dial collar, bin */So(rr(14,2,36,3.6,1.6))+Gl('M16.500 7h31L41 21H23z')+So(rr(17,22.5,30,4.5,1.6))+So('M17.500 28.500h29L49 62H15z'+rr(22.5,39,19,17,2),.95)+So(rr(24.5,41,15,13,1.5),.5)+So(ci(45,34.5,1.6),.1),
+/* Kingrinder K6: outer ring, rubber grip */So(rr(20.5,6.5,7,4,1))+Ln('M27 8.500h15',2.6)+So(ci(46,8,4.6))+So(rr(13.5,12,21,6.5,1.6))+So('M15 20h18v5H15z',.6)+So('M14 26h20v16H14z'+[17,20.2,23.4,26.6,29.8].map(x=>`M${x} 28h1.500v12h-1.500z`).join(''))+So('M15 43.500h18V60a2 2 0 0 1-2 2H17a2 2 0 0 1-2-2z',.6)].map(p=>ic(p));
+/* a profile drawn as its pours: how high the water goes, and when */
+const PI=['M3 43V35H16V27H29V7H58','M3 43L44 7H58','M3 43V36H13V29H23V22H33V15H43V7H58','M3 43V35H18L46 7H58'].map(d=>`<svg class="ic" viewBox="0 0 61 48" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${d}V43z" stroke="none" fill="currentColor" fill-opacity=".16"/><path d="${d}"/></svg>`);
+const GR=[{n:'Fellow Ode Gen 2',f:n=>Math.floor(n/3)+'.'+n%3,lo:3,hi:35,per:12,lb:3,at:16},{n:'Timemore C3 ESP',f:n=>Math.floor(n/30)+'.'+Math.floor(n%30/3)+'.'+n%3,lo:20,hi:80,per:13,lb:6,at:41},{n:'Comandante C40 MK4 Nitro Blade',f:String,lo:8,hi:45,per:12,lb:5,at:24},{n:'1Zpresso K-Ultra',f:n=>(n/10).toFixed(1),lo:30,hi:110,per:11,lb:5,at:75},{n:'Baratza Encore ESP',f:String,lo:1,hi:40,per:12,lb:5,at:22},{n:'Kingrinder K6',f:String,lo:30,hi:180,per:12,lb:5,at:90}];
+const BRW=['Hario V60 02','Cafec Deep 27','Aeropress','French press','Moka pot'],PRO=['3x 6x 15x','Free pour','3x 6x 9x 12x 15x','3x 15x'],WORDS=['Sour','Bitter','Dry','Weak','Strong','Flat'];
+/* made-up brews: days ago, coffee, dose, grind, brewer, grinder, profile, rating, words, note, seconds */
+const CF=[['Kenya Kiambu Gatomboya Peaberry AA','Kenya'],['Ethiopia Yirgacheffe Aricha Natural Anaerobic Lot 14','Ethiopia'],['Colombia El Paraíso Double Anaerobic Lychee','Colombia'],['Guatemala Huehuetenango El Injerto Bourbon','Guatemala'],['Rwanda Nyamasheke Kanzu','Rwanda'],['Ethiopia Guji Uraga Tome Natural Heirloom Lot 7','Ethiopia'],['Decaf Colombia Huila Sugar Cane','Colombia']],
+HB=[[0,0,15,16,0,0,0,'','','',128],[0,2,15,15,0,0,0,'Great','','lychee all the way',131],[0,0,15.2,16,0,0,0,'OK','Strong','',127],[0,2,15,17,0,0,0,'OK','Weak','',116],[1,0,8,14,1,0,1,'OK','Strong','',140],[1,0,15.2,15,0,0,0,'Great','','lots of blackcurrant',131],[3,2,15,16,0,0,0,'OK','Flat','',127],[4,0,15,15,0,0,0,'Great','','',129],[5,0,18,16,0,0,0,'OK','','',134],[6,0,15,18,0,0,0,'Bad','Sour, Weak','',104],[7,2,15,15,0,0,0,'Great','','',133],[8,1,15,14,0,0,0,'Great','','strawberry, very sweet',138],[9,1,15,16,0,0,0,'OK','Weak','',121],[9,2,8.1,14,1,0,1,'Great','','',142],[10,1,15,12,0,0,0,'Bad','Bitter, Dry','like overbrewed tea',171],[12,2,15,15,0,0,0,'Great','','',130],[13,2,15,15,0,0,0,'Great','','',132],[14,3,15,16,0,0,0,'Great','','',126],[16,3,15,41,2,1,1,'Great','','',95],[17,3,15,17,0,0,0,'OK','Weak','',118],[19,3,15,15,0,0,0,'Great','','',131],[20,3,18,24,3,2,2,'OK','Flat','',240],[27,4,15,16,0,0,0,'OK','','',127],[29,4,15,18,0,0,0,'Bad','Sour','',109],[31,4,15,17,0,0,0,'OK','Weak','',119],[46,5,15,15,0,0,0,'Great','','',131],[47,5,15,15,0,0,0,'Great','','',130],[49,5,8,14,1,0,1,'Great','','',141],[50,5,15,16,0,0,0,'OK','','',124],[52,5,15,15,0,0,0,'Great','','',133],[66,6,15,16,0,0,0,'OK','','',125],[68,6,15,40,0,1,0,'OK','Bitter','',139]].map(([d,c,w,n,b,g,p,rate,words,note,t])=>({d,c,w,n,b,g,p,rate,words:words?words.split(', '):[],note,t}));
+ARC.forEach(([y,l])=>l.forEach(([n,,f,q])=>{if(CF.some(x=>x[0]===n))return;const[,D,m]=f.split(' '),c=CF.push([n,n.split(' ')[0]==='Costa'?'Costa Rica':n.split(' ')[0]])-1,e=Math.round((new Date(2026,11,25)-new Date(+y,MON.findIndex(x=>x.startsWith(m)),+D))/864e5);q.forEach((v,i)=>HB.push({d:e+i*2,c,w:15,n:v==='Bad'?18:v==='OK'?16:15,b:0,g:0,p:0,rate:v,words:v==='Bad'?['Sour']:[],note:'',t:v==='Bad'?108:128+i}))}));HB.sort((a,b)=>a.d-b.d);
+const dayOf=x=>new Date(2026,11,25-x.d),dn=x=>x.d===0?'today':x.d===1?'yesterday':dayOf(x).getDate()+' '+MON[dayOf(x).getMonth()].slice(0,3),grindOf=x=>GR[x.g].f(x.n),mmss=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+/* not rated yet: a dashed circle */
+const rc=q=>q?cup(q):'<svg class="ci" viewBox="0 0 31 31" role="img" aria-label="Not rated"><circle cx="15.500" cy="15.500" r="13.700" fill="none" stroke="#e0b03a" stroke-width="3" stroke-dasharray="5.500 4.260"/></svg>';
+const FQ={r:new Set,b:new Set,g:new Set,c:new Set},key={r:x=>x.rate,b:x=>String(x.b),g:x=>String(x.g),c:x=>CF[x.c][1]},hits=()=>HB.filter(x=>Object.keys(FQ).every(k=>!FQ[k].size||FQ[k].has(key[k](x))));
+const short={b:v=>BRW[v],g:v=>GR[v].n,c:v=>v},chosen=()=>['b','g','c'].flatMap(k=>[...FQ[k]].map(v=>[k,v]));
+const sliders='<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" aria-hidden="true"><path d="M3 7h22M7 14h14M11 21h6"/></svg>';
+/* order of the list: newest day first. Within a day the brews of one coffee stay together, even when going back and forth.
+   A coffee that also was in the day before or after is placed next to it, so its card goes on */
+const inOrder=L=>{const days=[...new Set(L.map(x=>x.d))].map(d=>L.filter(x=>x.d===d)),res=[];let last=-1;days.forEach((D,i)=>{const older=new Set((days[i+1]||[]).map(x=>x.c));let G=[...new Set(D.map(x=>x.c))];if(G.includes(last))G=[last,...G.filter(c=>c!==last)];if(G.length>1&&!older.has(G.at(-1))){const k=G.findLastIndex((c,n)=>n>0&&older.has(c));if(k>0)G.push(G.splice(k,1)[0])}G.forEach(c=>res.push(...D.filter(x=>x.c===c)));last=G.at(-1)});return res};
+const wday=x=>['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][dayOf(x).getDay()]+' '+dayOf(x).getDate();
+/* pieces shared by all versions of the list */
+const near=(x,sh)=>x.d===0?'Today':x.d===1&&!sh?'Yesterday':wday(x),monthOf=x=>{const D=dayOf(x);return MON[D.getMonth()]+(D.getFullYear()===2026?'':' '+D.getFullYear())},
+bIc=x=>BI[x.b].replace('aria-hidden="true"',`role="img" aria-label="${BRW[x.b]}"`),wdOf=x=>x.rate?`<strong>${x.rate}</strong>${x.words.length?', '+x.words.join(', ').toLowerCase():''}`:'<strong class="rt">Rate</strong>',br=x=>`data-br="${HB.indexOf(x)}"`,
+lab=x=>`aria-label="${x.rate||'Not rated'}, grind ${grindOf(x)}, ${BRW[x.b]}, ${near(x)}"`,
+/* brews of one coffee in a row, split by month */
+runs=L=>{const R=[];for(const x of inOrder(L)){const m=monthOf(x),p=R.at(-1);p&&p.m===m&&p.c===x.c?p.L.push(x):R.push({m,c:x.c,L:[x]})}return R},
+byMonth=(L,f)=>{let m='';return runs(L).map(q=>{const h=q.m===m?'':`<h2 class="yr">${q.m}</h2>`;m=q.m;return h+f(q)}).join('')},
+/* the line: brews of one coffee hang together. The brewer sits on it, and again only where it changes */
+gIc=x=>GI[x.g].replace('aria-hidden="true"',`role="img" aria-label="${GR[x.g].n}"`),
+chev='<svg class="chv" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.500 4.500 13 10l-5.500 5.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+line=(q,own)=>{let k=q.L[0].b;return`<section class="rl">${own?`<div class="nd">${BI[k]}<span>${BRW[k]}</span></div>`:`<button class="nd" data-cn="${esc(CF[q.c][0])}">${bIc(q.L[0])}<h3>${CF[q.c][0]}</h3>${chev}</button>`}${q.L.map(x=>{const n=x.b===k?'':`<div class="nd">${BI[x.b]}<span>${BRW[x.b]}</span></div>`;k=x.b;return n+`<button ${br(x)}>${rc(x.rate)}<span class="wd">${wdOf(x)}<small>${near(x)}</small></span><span class="gs">${gIc(x)}<b>${grindOf(x)}</b><small>${x.w.toFixed(1)} g</small></span></button>`}).join('')}</section>`};
+const listR=()=>{const L=hits();return L.length?byMonth(L,q=>line(q)):'<p class="nob">No brews</p>'};
+const drawR=()=>{const C2=chosen();$$('R').innerHTML=`<div class="top"><h1>Brews</h1><div class="tb2"><div class="rs${FQ.r.size?' some':''}">${['Great','OK','Bad'].map(q=>`<button data-fr="${q}" aria-label="Only ${q}" aria-pressed="${FQ.r.has(q)}">${cup(q)}</button>`).join('')}</div><button class="add flt" data-go="Q" aria-label="Filter">${sliders}</button></div></div>${C2.length?`<div class="act">${C2.map(([k,v])=>`<button data-fs="${k}:${v}" data-list="1">${short[k](v)}<i>×</i></button>`).join('')}</div>`:''}<div class="scroll">${listR()}</div>${nav2(1)}`};
+/* the filter page shows only what there are brews for */
+const has=k=>[...new Set(HB.map(key[k]))],drawQ=()=>{const n=hits().length,t=(k,v,ic)=>`<button data-fs="${k}:${v}" aria-pressed="${FQ[k].has(v)}">${ic}<span>${short[k](v)}</span></button>`;$$('Q').innerHTML=`<div class="top2"><button class="back">← Back</button>${chosen().length?'<button class="clr" data-clr="1">Clear</button>':''}</div><div class="scroll"><h2 class="fh">Brewer</h2><div class="opt">${has('b').sort().map(v=>t('b',v,BI[v])).join('')}</div><h2 class="fh">Grinder</h2><div class="opt">${has('g').sort().map(v=>t('g',v,GI[v])).join('')}</div><h2 class="fh">Country</h2><div class="chs">${has('c').sort().map(v=>t('c',v,'')).join('')}</div></div><button class="cta" data-go="R" style="margin:10px 0 18px" ${n?'':'disabled'}>${n?`Show ${n} ${n===1?'brew':'brews'}`:'No brews'}</button>`};
+/* one brew. Rating, words and note can be changed */
+const HINT={Sour:'like lemon',Bitter:'like burnt toast',Dry:'like strong tea',Weak:'watery',Strong:'too intense',Flat:'little flavour'};let vb=null,ed2=false;const POUR={0:[3,6,15],1:[15],2:[3,6,9,12,15],3:[3,15]};
+const drawV=()=>{const x=HB[vb],e=ed2||!x.rate,G=(v,u,l)=>`<div><b>${v}${u?`<em>${u}</em>`:''}</b><small>${l}</small></div>`,P=POUR[x.p],n=P.length;const ends=x.p===0?[30,60,x.t]:P.map((_,i)=>Math.round(x.t*(i+1)/n)),lab=(i)=>x.p===0&&i===0?'30<em>s</em>':'<em>to</em> '+mmss(ends[i]);
+ $$('V').innerHTML=`<div class="top2"><button class="back">← Back</button>${x.rate?`<button class="clr" data-ed="1">${ed2?'Done':'Edit'}</button>`:''}</div><div class="scroll">${trail.at(-1)?.s==='O'?`<h1 class="pt1 vn">${CF[x.c][0]}</h1>`:`<h1 class="pt1 vn"><button data-cn="${esc(CF[x.c][0])}">${CF[x.c][0]}${chev}</button></h1>`}${e?`<p class="vd">${dn(x)}</p><div class="r3">${['Bad','OK','Great'].map(q=>`<button data-rate="${q}" aria-pressed="${x.rate===q}">${cup(q)}${q}</button>`).join('')}</div>${x.rate?`<div class="chs wds">${[...new Set([...SG.wd,...x.words])].map(q=>`<button data-word="${esc(q)}" aria-pressed="${x.words.includes(q)}">${esc(q)}${HINT[q]?`<small>${HINT[q]}</small>`:''}</button>`).join('')}</div><form class="hin" data-f="ow"><input placeholder="Your own word" aria-label="Your own word" maxlength="24" autocomplete="off"><button aria-label="Add">${plus}</button></form><div class="fld"><small>Note</small><b contenteditable="plaintext-only" role="textbox" aria-label="Note" data-note="1">${esc(x.note)}</b></div>`:''}`:`<div class="vr">${cup(x.rate)}<b>${x.rate}</b><i>${dn(x)}</i></div>${x.words.length?`<div class="vt">${x.words.map(q=>`<span>${q}</span>`).join('')}</div>`:''}${x.note?`<p class="vnote">${esc(x.note)}</p>`:''}`}
+ <div class="vw"><div>${BI[x.b]}<span>${BRW[x.b]}</span></div><div>${GI[x.g]}<span>${GR[x.g].n}</span></div><div>${PI[x.p]}<span>${PRO[x.p]}</span></div></div><div class="vc">${G(x.w.toFixed(1),'g','beans')}${G(grindOf(x),'','grind')}${G(mmss(x.t),'','time')}${G(x.s??60,'%','TWW')}${G(x.k??93,'°C','kettle')}${G(x.A?x.A.at(-1)??0:Math.round(x.w*15),'g',x.least?'at least':'water')}</div><div class="vp"><div><span>Time</span><span>Poured</span><span>Flow</span></div>${x.A?x.A.map((w,i)=>{const a=Math.round(x.P[i][0]),z=Math.round(x.P[i+1]?x.P[i+1][0]:x.E);return`<div><b>${x.S[i]?.at?`<em>to</em> ${mmss(z)}`:`${z-a}<em>s</em>`}</b><b>${w}<em>g</em></b><b>${((w-(i?x.A[i-1]:0))/(x.P[i][1]-x.P[i][0])).toFixed(1)}<em>g/s</em></b></div>`}).join(''):P.map((m,i)=>{const w=Math.round(x.w*m),p=i?Math.round(x.w*P[i-1]):0;return`<div><b>${lab(i)}</b><b>${w}<em>g</em></b><b>${((w-p)/(i===n-1&&x.p!==2?34:10+i*2)).toFixed(1)}<em>g/s</em></b></div>`}).join('')}</div></div>`};
+/* splitting. The scale is made up: the strip at the bottom does what the hands would do.
+   The tag can be scanned at any time once there's coffee in the bag; the app never decides that filling is over */
+let sp=null;const after=(ms,f)=>{const me=sp;setTimeout(()=>{if(sp===me&&!me.off)f()},ms)};
+/* below zero means there was more in the big bag than the app worked out */
+const sum1=()=>sp.bags.reduce((a,b)=>a+b,0),left=()=>OPEN[at()][1]-sum1(),EXTRA_G=3.4,really=()=>Math.max(0,left()+EXTRA_G)/* made up: the roaster put in a bit more */,bigBag=g=>{const v=Math.round(g);return`<span class="big2">${pouch(Math.max(0,v)/OPEN[at()][2])}<span>${v<0?'+'+-v:v}</span></span>`};
+/* the step ring, as on the brew screens: this step's icon and name above the marker, done ones colored on the left, later ones grey on the right */
+const RI=['<path d="M6 9h16l2 15H4zM6 3h16v3.500H6z" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linejoin="round"/>',I0[0].replace(/<\/?svg[^>]*>/g,''),'<circle cx="7" cy="14" r="4" fill="currentColor"/><path d="M14 8a9 9 0 0 1 0 12M19 4a15 15 0 0 1 0 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>','<path d="M4 15l7 7L24 7" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'],
+RN=['Empty bag','Fill','Scan tag'],RC=['#c9c6c3','#c4875a','#8fc1f0'],AT={wait:0,bag:0,fill:1,scan:2,saved:2};
+const mctx=document.createElement('canvas').getContext('2d');
+const step=x=>{const q=$$('S').querySelector('.rgw');if(!q||q.dataset.st===x)return;q.dataset.st=x;const n=AT[x],was=sp.at??n,turn=Math.sign(n-was);sp.at=n;const W=innerWidth,sm=innerHeight<700,top=sm?72:88,r0=W*1.05,cx=W/2,cy=top+r0,R=r0+(sm?35:40),fs=sm?24:27,is=sm?19:22,nm=x==='saved'?'Saved':RN[n];mctx.font=`600 ${fs}px Geist,sans-serif`;const half=(mctx.measureText(nm).width+fs+9)/2,
+ put=(d,z,i,c)=>`<g color="${c}" transform="rotate(${(d/R*180/Math.PI).toFixed(2)} ${cx} ${cy}) translate(${cx-z/2} ${cy-R-z*.86}) scale(${z/28})">${i}</g>`,side=half+34;
+ q.innerHTML=`<svg class="rg" role="img" aria-label="Step ${n+1} of 3: ${nm}" viewBox="0 0 ${W} 120"><path id="sarc" fill="none" d="M${cx-R} ${cy}A${R} ${R} 0 0 1 ${cx+R} ${cy}"/><g class="${turn?'tn':''}" style="--a:${turn*14}deg;transform-origin:${cx}px ${cy}px">${put(-half+fs/2,fs,RI[x==='saved'?3:n],RC[n])}<text fill="#f4f3f1" text-anchor="middle" style="font:600 ${fs}px Geist,sans-serif"><textPath href="#sarc" startOffset="${(Math.PI*R/2+(fs+9)/2).toFixed(1)}">${nm}</textPath></text>${[0,1,2].map(i=>i===n?'':put((i<n?-1:1)*(side+(Math.abs(i-n)-1)*44),is,RI[i],i<n?RC[i]:'#77757b')).join('')}</g></svg>`};
+/* steady for a moment: on to the tag. Pouring on goes back to filling */
+const steady=()=>after(1500,()=>{if(sp.ph==='fill'&&!sp.run&&sp.w>1)step('scan')});
+const inBag=()=>sp.ph==='fill'?sp.w:0;
+/* with several open bags, a small popup at the Split button asks which. Those from the freezer (z) can't be split again. The days are the total outside the freezer. sp.k: the bag that took the large one's place while splitting */
+const canSp=()=>bags(cof()).filter(b=>b.g),
+useSp=n=>{if(sp.k>=0)pick(sp.k);if(n>=0)pick(n);sp.k=n},
+startSp=k=>{sp={bags:[],w:0,ph:'wait',k:-1};if(k>=0)useSp(k);nextBag();history.state?.pop?location.replace('#S'):go('S')},
+shutP=()=>{const q=$$('O').querySelector('.pop');if(!q)return;q.previousElementSibling.remove();q.remove();$$('O').querySelector('[data-split]').setAttribute('aria-expanded','false')},
+askSp=L=>{const q=$$('O').querySelector('.oac'),b=q.querySelector('[data-split]'),v=scr('O').getBoundingClientRect(),y=q.getBoundingClientRect();b.setAttribute('aria-expanded','true');
+ q.insertAdjacentHTML('beforeend',`<button class="popb" data-shut="1" aria-label="Close"></button><div class="pop" role="dialog" aria-label="Which bag to split">${L.map(x=>`<button data-sb="${x.k}" ${x.z?'disabled':''} aria-label="${x.z?`${x.g} g, can't be frozen again`:`Split the bag with ${x.g} g`}">${bagI(x.g,x.f)}${x.z?`<i>${flake}</i>`:''}<small>${x.a||''}</small></button>`).join('')}</div>`);
+ const o=q.querySelector('.pop'),up=y.bottom+o.offsetHeight+22>v.bottom,c=b.offsetLeft+b.offsetWidth/2,l=Math.max(0,Math.min(q.offsetWidth-o.offsetWidth,c-o.offsetWidth/2));o.classList.toggle('up',up);o.style.left=l+'px';o.style.setProperty('--c',c-l+'px');o.querySelector('button:enabled').focus({preventScroll:true});history.pushState({pop:1},'')};
+/* the popup is a step of its own, so the phone's Back only closes it */
+const backP=()=>{if($$('O').querySelector('.pop'))history.state?.pop?history.back():shutP()};
+addEventListener('popstate',shutP);document.addEventListener('keydown',e=>{if(e.key==='Escape')backP()});
+/* only the moving parts, so that the buttons stay put while coffee is running */
+const tickS=()=>{const q=x=>$$('S').querySelector(x);q('.dh').innerHTML=dialS(sp.ph==='saved'?sp.w:inBag(),'');q('.wn').innerHTML=sp.w.toFixed(1)+'<em>g</em>';q('.bigb').innerHTML=bigBag(left()-inBag());q('[data-keep]').disabled=q('[data-tag]').disabled=!(inBag()>1)};
+const drawS=()=>{const {ph,bags}=sp;$$('S').innerHTML=`<div class="dh"></div><div class="rgw"></div><div class="over tapt"><span class="wn"></span></div><div class="over done"><span class="bigb"></span>${bags.map(b=>small(Math.round(b))).join('')}</div><div class="over kb"><button class="cta ${bags.length&&ph==='wait'&&left()<5?'':'alt'}" data-stop="1">${bags.length?'Finish':'Cancel'}</button><button class="cta alt" data-keep="1">Save without tag</button></div><div class="over sim"><small>Preview</small><button data-put="1" ${ph==='wait'?'':'disabled'}>Bag on</button><button data-pour="1" ${ph==='fill'?'':'disabled'}>${sp.run?'Stop':'Pour'}</button><button data-tag="1">Scan tag</button></div>`;tickS();step(ph);if(ph==='fill'&&!sp.run)steady()};
+const nextBag=()=>{sp.w=0;sp.run=false;sp.ph='wait';drawS()};
+const putBag=()=>{sp.ph='bag';sp.w=3.6;drawS();after(900,()=>{sp.ph='fill';sp.w=0;drawS()})};
+const pour=()=>{if(!sp.run)return;sp.w=Math.min(really(),sp.w+.3+Math.random()*.9);if(sp.w>=really()){sp.run=false;return drawS()}tickS();after(70,pour)};
+const keep=()=>{sp.run=false;sp.bags.push(sp.w);sp.ph='saved';drawS();after(1100,nextBag)};
+/* the third tag belongs to a small bag that still has coffee in it */
+const other=()=>OPEN.find(x=>x[0]!==cur&&x[2]<100);
+const drawI=()=>{const [n,g]=other();$$('I').innerHTML=`<button class="back">← Back</button><div class="scroll"><h1 class="pt1">This bag isn't empty yet</h1><div class="same"><h2>${n}</h2><div style="display:flex;align-items:center;gap:16px;margin-top:16px">${small(g,'l br')}<span style="color:var(--mut)">${g} g left</span></div></div></div><button class="cta" data-reuse="1">It's empty, use it again</button><button class="cta alt" data-reuse="0" style="margin:10px 0 18px">Use another bag</button>`};
+const drop=i=>[OPEN,PROC,NOTE,RT,LASTB].forEach(l=>l.splice(i,1));
+const drawJ=()=>{const a=OPEN[at()][3],l=Math.round(left()),kv=(n,v,u)=>`<div class="kv"><span>${n}</span><b>${v}<em>${u}</em></b></div>`;$$('J').innerHTML=`<div class="scroll" style="padding-top:22px"><h1 class="pt1">${cur}</h1><div class="sum">${sp.bags.map(g=>small(Math.round(g),'l')).join('')}</div><div style="margin-top:26px">${kv('Into the freezer',Math.round(sum1()),'g')}${l<0?kv('More than expected',-l,'g'):kv('Left in the big bag',l,'g')}${a?kv('Age when frozen',parseInt(a,10),a.replace(/^\d+ /,'')):''}</div></div>${l<5?'<h2 class="ask">Is the big bag empty?</h2><button class="cta" data-done="empty">Yes, it\'s empty</button><button class="cta alt" data-done="some" style="margin:10px 0 18px">No, there\'s some left</button>':'<button class="cta" data-done="some" style="margin:10px 0 18px">Done</button>'}`};
+const store=empty=>{const i=at(),l=Math.max(0,Math.round(left())),z=frz(),b=sp.bags.map(Math.round);if(z)z[1].push(...b);else{FRZ.push([cur,b]);FI.push([PROC[i],OPEN[i][3]&&OPEN[i][3]+' old'].filter(Boolean).join(', '))}if(!empty)OPEN[i][1]=l;if(sp.k>=0){const k=sp.k;pick(k);if(empty)EXTRA[cur].splice(k,1)}else if(empty)(EXTRA[cur]||[]).length?next(i):drop(i);sp=null;redraw();FZ(true);go('M')};
+document.body.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+ if(d.open)openC(OPEN[+d.open][0]);else if(d.cn)openC(d.cn);else if(d.ox){oX=!oX;keepO()}else if(d.ey){drawY();go('Y');scr('Y').scrollTop=0}else if(d.yd){lists();go('O')}else if(d.ye){empty();lists();go('O')}else if(d.yu){unempty();lists();go('O')}else if(d.pk){fzS=null;if(+d.pk>=0)pick(+d.pk);lists();keepO()}else if(d.fk)look1(+d.fk);else if(d.un){takeOut(cur,frz()[1][fzS],fzS);fzS=null;lists();keepO()}else if(d.of){const y=scr('O').scrollTop;oF.has(d.of)?oF.delete(d.of):oF.add(d.of);drawO();scr('O').scrollTop=y}else if(d.shut)backP();else if(d.sb){shutP();startSp(+d.sb)}else if(d.split){if($$('O').querySelector('.pop'))return backP();const L=canSp();L.length>1?askSp(L):startSp(L[0].k)}else if(d.stop){if(inBag()>1&&sp.bags.length)sp.bags.push(sp.w);sp.run=false;sp.off=true;if(sp.bags.length){drawJ();go('J')}else{useSp(-1);go('O')}}else if(d.put)putBag();else if(d.pour){sp.run=!sp.run;drawS();pour()}
+ else if(d.keep)keep();else if(d.tag){sp.run=false;drawS();if(sp.bags.length===2&&!sp.asked&&other()){sp.asked=true;drawI();go('I')}else keep()}
+ else if(d.reuse){if(d.reuse==='1'){drop(OPEN.indexOf(other()));keep()}else drawS();go('S')}
+ else if(d.done)store(d.done==='empty')});
+document.body.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!b.isConnected)return;const d=b.dataset,at=b.closest('.scr')?.id;if(b.classList.contains('fzb'))return FZ(b.getAttribute('aria-pressed')!=='true');
+ if(d.shoot){ph.push(pn++);return drawC()}if(d.rm){ph.splice(+d.rm,1);return drawC()}
+ if(d.new==='read')return ph.length?read(link?{...PERU,harvest:'2026',roaster:'Example Roastery'}:PERU):read(KEN,()=>go('E'));
+ if(d.new==='link'){const t=document.querySelector('.lnk');t.value=link||EX+(ph.length?'peru-cajamarca-huabal-el-diamante-geisha':'kenya-kiambu-gatomboya-peaberry-aa-250g');return go('U')}if(d.new==='linked'){link=document.querySelector('.lnk').value.trim();drawC();return go('C')}if(d.new==='type'){run++;nw={f:{},hand:true};drawD();go('D');return $$('D').querySelector('[data-f]').focus()}
+ if(d.same){nw.same=d.same==='1';drawD();return go('D')}if(d.g){nw.g=(nw.mine??={}).g=+d.g;drawD();return go('D')}
+ if(d.nodate){nw.date=(nw.mine??={}).date=null;return drawD()}
+ if(d.save)return go('F');if(d.end)return finish();if(d.go){if(d.go==='C'){ph=[];pn=0;link='';nw={f:{}};drawC()}return go(d.go)}
+ if(b.classList.contains('back')){if((at==='O'||at==='V')&&trail.length)return go(trail.at(-1).s);if(at==='D'){run++;return go(nw.same?'E':'C')}return go({C:'M',U:'C',E:'C',F:'D',N:'M',O:'M',I:'S',Q:'R',V:'R',W:'D',Hp:hpB?'Bw':'Hs'}[at]||'M')}});
+drawR();drawQ();
+document.body.addEventListener('input',e=>{if(e.target.dataset.note)HB[vb].note=e.target.textContent.trim()});
+document.body.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+ if(d.br)openB(+d.br);
+ else if(d.fr){const S=FQ.r;S.has(d.fr)?S.delete(d.fr):S.add(d.fr);drawR();drawQ()}
+ else if(d.fs){const[k,v]=d.fs.split(':'),S=FQ[k],y=$$('Q').querySelector('.scroll').scrollTop;S.has(v)?S.delete(v):S.add(v);drawR();drawQ();$$('Q').querySelector('.scroll').scrollTop=y}
+ 
+ else if(d.clr){['b','g','c'].forEach(k=>FQ[k].clear());drawR();drawQ()}
+ else if(d.ed){ed2=!ed2;drawV();back2()}
+ else if(d.rate){HB[vb].rate=d.rate;if(RB===HB[vb])RB=null;rated(CF[HB[vb].c][0]);redraw();ed2=true;drawV();back2()}
+ else if(d.word){const W=HB[vb].words,i=W.indexOf(d.word);i<0?W.push(d.word):W.splice(i,1);drawV();back2()}});
+/* after a change the list is redrawn, and stays where it was */
+const back2=()=>{const y=$$('R').querySelector('.scroll').scrollTop;drawR();$$('R').querySelector('.scroll').scrollTop=y};
+drawC();
+/* ---- settings ---- */
+let hp=-1,hOpen='';
+const lic=(d,x='')=>`<svg class="ic" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/>${x}</svg>`,
+SCI=ic(Gl(rr(7,30,50,16,4))+So(rr(4,22,56,6,2.5))+So(rr(9,31,46,17,4),.55)+So(ci(48,39.5,2.4))),THI=ic(So(rr(14,6,36,26,5),.55)+Gl(rr(19,11,26,13,2))+Ln('M32 32v28',3.4)),
+HI={brw:BI[0],grd:GI[0],d0:SCI,d1:THI,pro:PI[0],ew:lic('M32 8C23 21 14 30 14 40a18 18 0 0 0 36 0C50 30 41 21 32 8z'),rem:lic('M16 44V28a16 16 0 0 1 32 0v16l5 6H11zM27 57h10'),wd:lic('M10 12h44v32H30L18 55V44h-8zM21 24h22M21 33h14'),thm:lic('M50 38A21 21 0 1 1 27 13a17 17 0 0 0 23 25z'),srv:lic('M10 10h44v18H10zM10 36h44v18H10zM19 19h.5M19 45h.5')},
+HN={brw:'Brewers',grd:'Grinders',d0:'Scale',d1:'Thermometer',pro:'Pour profiles',ew:'Extra water',rem:'Rating reminder',wd:'Taste words',thm:'Appearance',srv:'Server'},
+GC=['5.0, 5.1, 5.2, 6.0','1.3.0, 1.3.1, 1.3.2, 1.4.0','23, 24, 25','7.4, 7.5, 7.6','21, 22, 23','89, 90, 91'],
+SG={brw:[0,1,2,3,4],grd:[0,1,2],ew:10,rem:10,wd:[...WORDS,'Papery'],dark:true,srv:'coffee.home:8080',syn:'5 min ago',
+ dev:[{n:'Timemore Dot',i:SCI,b:80,on:1},{n:'Deiss TMWR1516U',i:THI,b:65,on:1}],
+ pro:[{p:[{x:3,s:30},{x:6,s:30},{x:15,s:75}]},{n:'Free pour',p:[]},{p:[3,6,9,12,15].map(x=>({x,s:30}))},{p:[{x:3,s:45},{x:15,s:105,at:1}]}]},
+ALL={brw:[BRW,BI],grd:[GR.map(g=>g.n),GI]},
+pname=q=>q.p.length?q.p.map(x=>x.x+'x').join(' '):'Free pour',
+/* when each pour is over, if every one goes as planned */
+pends=q=>{let t=0;return q.p.map(x=>t=x.at?Math.max(t+5,x.s):t+x.s)},
+/* a profile drawn from its own pours */
+ppic=q=>{const e=pends(q),T=e.at(-1),X=Math.max(...q.p.map(x=>x.x));let d='M3 43',l=43;q.p.forEach((x,i)=>{const a=3+55*(i?e[i-1]:0)/T,b=3+55*e[i]/T,y=43-36*x.x/X;d+=`L${a.toFixed(1)} ${l}L${Math.min(b,a+(b-a)*.45).toFixed(1)} ${y.toFixed(1)}H${b.toFixed(1)}`;l=y});if(!q.p.length)d='M3 43L44 7H58';return`<svg class="ic" viewBox="0 0 61 48" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${d}V43z" stroke="none" fill="currentColor" fill-opacity=".2"/><path d="${d}"/></svg>`},
+hb=(c,h,k='',x='')=>`<button class="${k}" data-hs="${c}" ${x}>${h}</button>`,
+stp=(k,v,u)=>`<div class="hst">${hb(k+':-','−','',`aria-label="${HN[k]}: less"`)}<b>${v}<em>${u}</em></b>${hb(k+':+','+','',`aria-label="${HN[k]}: more"`)}</div>`,
+grip='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7h14M3 13h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',bin='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+own=k=>{const[N,I]=ALL[k],L=SG[k],R=N.map((_,i)=>i).filter(i=>!L.includes(i));return`<div class="hgl" data-list="${k}">${L.map(i=>`<div class="hgr" data-i="${i}"><span class="grip">${grip}</span>${I[i]}<span class="nm"><strong>${N[i]}</strong>${k==='grd'?`<small>${GC[i]}</small>`:''}</span>${hb(`rm:${k}:${i}`,bin,'hx',`aria-label="Remove ${N[i]}"`)}</div>`).join('')}</div>${R.length?`<div class="hadd">${R.map(i=>hb(`ad:${k}:${i}`,`${plus}${N[i]}`)).join('')}</div>`:''}`},
+devS=d=>d.on===2?'Looking':d.on?'Connected':'Not connected',
+devC=i=>{const d=SG.dev[i];return`<div class="hsy"><span><strong>${d.n}</strong><small class="st s${d.on}">${devS(d)}</small></span>${d.on===1?hb('cn:'+i,'Disconnect','hc'):hb('cn:'+i,'Connect','hc w',d.on===2?'disabled':'')}</div>`},
+devV=i=>{const d=SG.dev[i];return`<i class="dot s${d.on}"></i>${d.on===1?d.b+'%':d.on?'Looking':'Off'}`},
+HC={brw:()=>own('brw'),grd:()=>own('grd'),
+d0:()=>devC(0),d1:()=>devC(1),
+pro:()=>`<div class="hgl">${SG.pro.map((q,i)=>hb('pr:'+i,`${ppic(q)}<span class="nm"><strong>${pname(q)}</strong>${q.p.length?`<small class="m">${mmss(pends(q).at(-1))}</small>`:''}</span>${chev}`,'hgr')).join('')}</div><div class="hadd">${hb('np',plus+'New profile')}</div>`,
+ew:()=>stp('ew',SG.ew,'g'),rem:()=>stp('rem',SG.rem||'Off',SG.rem?'min':''),
+wd:()=>`<div class="hwd">${SG.wd.map((w,i)=>hb('wx:'+i,esc(w)+bin,'',`aria-label="Remove ${esc(w)}"`)).join('')}</div><form class="hin" data-f="wd"><input placeholder="New word" aria-label="New word" maxlength="24" autocomplete="off"><button aria-label="Add">${plus}</button></form>`,
+thm:()=>`<div class="hsg">${hb('th:1','Dark','',`aria-pressed="${SG.dark}"`)}${hb('th:0','Light','',`aria-pressed="${!SG.dark}"`)}</div>`,
+srv:()=>`<form class="hin" data-f="srv"><input value="${esc(SG.srv)}" aria-label="Server address" autocomplete="off" inputmode="url"></form><div class="hsy"><span>Synced ${SG.syn}</span>${hb('sy','Sync now','hc')}</div>`},
+/* the current value in a few characters */
+HS={brw:()=>SG.brw.length,grd:()=>SG.grd.length,d0:()=>devV(0),d1:()=>devV(1),pro:()=>SG.pro.length,ew:()=>SG.ew+' g',rem:()=>SG.rem?SG.rem+' min':'Off',wd:()=>SG.wd.length,thm:()=>SG.dark?'Dark':'Light',srv:()=>SG.syn},
+GRP=[['gear','Gear',['brw','grd','d0','d1']],['brewing','Brewing',['pro','ew','rem','wd']],['app','App',['thm','srv']]],
+hcard=k=>{const on=hOpen===k;return`<div class="hfd${on?' on':''}" data-k="${k}">${hb('fo:'+k,`${HI[k]}<strong>${HN[k]}</strong><span class="v">${on?'':HS[k]()}</span>${dwn}`,'hrw',`aria-expanded="${on}"`)}${on?`<div class="hbd">${HC[k]()}</div>`:''}</div>`},
+drawH=()=>{const y=scr('Hs')?.scrollTop||0;$$('Hs').innerHTML=`<div class="top"><h1>Settings</h1></div><div class="scroll">${GRP.map(([,n,L])=>`<h2 class="hh">${n}</h2><div class="hgp">${L.map(hcard).join('')}</div>`).join('')}</div>${nav2(2)}`;scr('Hs').scrollTop=y},
+/* one profile: every pour has its target and its time */
+drawP=()=>{const q=SG.pro[hp];if(!q)return;const y=scr('Hp')?.scrollTop||0,e=pends(q);$$('Hp').innerHTML=`<div class="top2"><button class="back">← Back</button></div><div class="scroll"><h1 class="pt1">${pname(q)}</h1><div class="hpp">${ppic(q)}${q.p.length?`<b class="m">${mmss(e.at(-1))}</b>`:''}</div>${q.p.map((x,i)=>`<section class="hpo"><div class="hd"><h2>Pour ${i+1}</h2>${hb('px:'+i,bin,'hx',`aria-label="Remove pour ${i+1}"`)}</div><div class="hst">${hb(`pt:${i}:-`,'−','',`aria-label="Pour ${i+1}: lower target"`)}<b>${x.x}<em>x</em></b>${hb(`pt:${i}:+`,'+','',`aria-label="Pour ${i+1}: higher target"`)}</div><div class="hsg">${hb(`pk:${i}:0`,'Lasts','',`aria-pressed="${!x.at}"`)}${hb(`pk:${i}:1`,'Ends at','',`aria-pressed="${!!x.at}"`)}</div><div class="hst">${hb(`ps:${i}:-`,'−','',`aria-label="Pour ${i+1}: shorter"`)}<b>${x.at?mmss(x.s):x.s+'<em>s</em>'}</b>${hb(`ps:${i}:+`,'+','',`aria-label="Pour ${i+1}: longer"`)}</div></section>`).join('')}<div class="hadd">${hb('pa',plus+'Pour')}</div>${SG.pro.length>1?hb('pd','Delete this profile','yem'):''}</div>`;scr('Hp').scrollTop=y},
+drawAll=()=>{drawH();if(hp>=0)drawP()},
+HX={fo:k=>{hOpen=hOpen===k?'':k;drawH();if(hOpen){const q=scr('Hs'),a=q.getBoundingClientRect(),b=q.querySelector('.hfd.on').getBoundingClientRect(),d=Math.min(b.bottom-a.bottom+14,b.top-a.top-10);if(d>0)q.scrollBy({top:d,behavior:'smooth'})}},
+rm:(k,i)=>{if(SG[k].length>1)SG[k]=SG[k].filter(x=>x!=i);drawAll()},ad:(k,i)=>{SG[k].push(+i);drawAll()},
+cn:i=>{const d=SG.dev[i];if(d.on){d.on=0;return drawAll()}d.on=2;drawAll();setTimeout(()=>{if(d.on===2){d.on=1;drawAll()}},1300)},
+ew:x=>{SG.ew=Math.min(60,Math.max(0,SG.ew+(x==='+'?5:-5)));drawAll()},rem:x=>{SG.rem=Math.min(60,Math.max(0,SG.rem+(x==='+'?5:-5)));drawAll()},
+wx:i=>{SG.wd.splice(i,1);drawAll()},th:x=>{SG.dark=x==='1';drawAll()},sy:()=>{SG.syn='just now';drawAll()},
+pr:i=>{hpB=false;hp=+i;drawP();go('Hp');scr('Hp').scrollTop=0},np:()=>{SG.pro.push({p:[{x:3,s:30},{x:15,s:90}]});drawAll();HX.pr(SG.pro.length-1)},
+pt:(i,x)=>{const p=SG.pro[hp].p,lo=i>0?p[i-1].x+.5:.5,hi=+i<p.length-1?p[+i+1].x-.5:20;p[i].x=Math.min(hi,Math.max(lo,p[i].x+(x==='+'?.5:-.5)));drawAll()},
+ps:(i,x)=>{const q=SG.pro[hp],p=q.p[i],lo=p.at?(i>0?pends(q)[i-1]:0)+5:5;p.s=Math.min(600,Math.max(lo,p.s+(x==='+'?5:-5)));drawAll()},
+/* switching keeps the end of the pour where it was */
+pk:(i,x)=>{const q=SG.pro[hp],e=pends(q),p=q.p[i];if(!!p.at!==(x==='1')){p.at=+x;p.s=+x?e[i]:e[i]-(i>0?e[i-1]:0)}drawAll()},
+px:i=>{SG.pro[hp].p.splice(i,1);drawAll()},pa:()=>{const p=SG.pro[hp].p,l=p.at(-1);p.push({x:l?l.x+3:3,s:30});drawAll();scr('Hp').scrollTop=9999},
+pd:()=>{SG.pro.splice(hp,1);hp=-1;drawAll();go(hpB?'Bw':'Hs')}};
+document.body.addEventListener('click',e=>{const b=e.target.closest('[data-hs]');if(!b||b.disabled)return;const[c,...a]=b.dataset.hs.split(':');HX[c](...a)});
+document.body.addEventListener('submit',e=>{e.preventDefault();const f=e.target.dataset.f,i=e.target.querySelector('input'),v=i.value.trim();if(f==='wd'&&v&&!SG.wd.some(w=>w.toLowerCase()===v.toLowerCase())){SG.wd.push(v);const s=e.target.closest('.scr').id;drawAll();$$(s).querySelector('.hin input').focus()}if(f==='ow'&&v){const w=SG.wd.find(q=>q.toLowerCase()===v.toLowerCase())||v;if(!SG.wd.includes(w))SG.wd.push(w);if(!HB[vb].words.includes(w))HB[vb].words.push(w);drawAll();drawV();back2()}if(f==='srv')i.blur()});
+document.body.addEventListener('change',e=>{if(e.target.closest('[data-f=srv]'))SG.srv=e.target.value.trim()});
+/* order by dragging the handle */
+{let q=null;document.body.addEventListener('pointerdown',e=>{const g=e.target.closest('.grip');if(!g)return;q=g.closest('.hgr');q.classList.add('mv');g.setPointerCapture(e.pointerId);e.preventDefault()});
+document.body.addEventListener('pointermove',e=>{if(!q)return;const L=[...q.parentElement.children],i=L.indexOf(q),mid=x=>{const b=x.getBoundingClientRect();return b.top+b.height/2};if(i>0&&e.clientY<mid(L[i-1]))L[i-1].before(q);else if(i<L.length-1&&e.clientY>mid(L[i+1]))L[i+1].after(q)});
+const end=()=>{if(!q)return;const l=q.parentElement;SG[l.dataset.list]=[...l.children].map(x=>+x.dataset.i);q=null;drawAll()};document.body.addEventListener('pointerup',end);document.body.addEventListener('pointercancel',end)}
+drawH();
+const at0=()=>{const h=location.hash.slice(1);return !(h in X)||({O:!cur,Y:!cur||!$$('Y').innerHTML,V:vb===null,S:!sp,I:!sp,J:!sp,D:!$$('D').innerHTML,Hp:hp<0,Bw:!BR.ok(),Zl:!$$('Zl').innerHTML})[h]?'M':h};
+/* ---- what joins the brew to the rest: bags, history, and the strip that keeps a brew in sight ---- */
+let hpB=false,RB=null,rq=false;
+const inCo=(n,f)=>{const c=cur;cur=n;try{return f()}finally{cur=c}},
+/* where a profile stands in the history: brews keep the pours they were made with */
+pidOf=q=>{const n=pname(q);let i=PRO.indexOf(n);if(i<0){i=PRO.push(n)-1;PI.push(ppic(q));POUR[i]=q.p.map(x=>x.x)}return i},
+sameBag=(b,x)=>x.g===b.g&&x.f===b.f&&x.a===b.a,
+/* a bag leaves the freezer and is the one in use */
+takeOut=(n,g,j)=>{const q=FRZ.findIndex(x=>x[0]===n),z=FRZ[q][1],fi=FI[q]||'',age=fi.split(', ').at(-1).replace(/ old$/,''),i=OPEN.findIndex(x=>x[0]===n);z.splice(j??z.indexOf(g),1);
+ if(i<0){OPEN.unshift([n,g,g,age,1]);PROC.unshift(fi.includes(',')?fi.split(',')[0]:'');NOTE.unshift(NOTE2[n]||'');RT.unshift([]);LASTB.unshift('');rated(n)}
+ else{const o=OPEN[i];(EXTRA[n]??=[]).push({g:o[1],f:o[2],a:o[3],z:o[4]});OPEN[i]=[n,g,g,age,1]}
+ if(!z.length){FRZ.splice(q,1);FI.splice(q,1)}},
+/* beans come off their bags. The one used last is the large one afterwards. e: that bag is finished, undone on the edit page. Returns the bags with next to nothing left */
+useBags=(n,L)=>inCo(n,()=>{const low=[];L.forEach(({b,g,e})=>{let k=-1;const x=bags(cof()).find(x=>sameBag(b,x));if(x)k=x.k;if(k>=0)pick(k);const o=OPEN[at()];if(!o)return;o[1]=Math.max(0,Math.round(o[1]-g));if(e)empty();else if(o[1]<5)low.push({g:o[1],f:o[2],a:o[3]})});lists();return low}),
+emptyBag=(n,b)=>inCo(n,()=>{const x=bags(cof()).find(x=>sameBag(b,x));if(!x)return;if(x.k<0)empty();else EXTRA[n].splice(x.k,1);lists()}),
+/* the ratings on the coffee's card */
+rated=n=>{const i=OPEN.findIndex(x=>x[0]===n);if(i<0)return;const L=HB.filter(x=>CF[x.c][0]===n);RT[i]=L.filter(x=>x.rate).slice(0,5).map(x=>x.rate);LASTB[i]=L.length?dn(L[0]):''},
+brewed=o=>{let c=CF.findIndex(x=>x[0]===o.co);if(c<0)c=CF.push([o.co,(INFO[o.co]||[])[0]||o.co.split(' ')[0]])-1;
+ const e={d:0,c,w:o.w,n:o.n,b:o.b,g:o.g,p:o.p,rate:'',words:[],note:'',t:o.t,s:o.s,k:o.k,A:o.A,P:o.P,S:o.SS,E:o.END,least:o.least};HB.unshift(e);trail.forEach(t=>{if(t.vb!==null)t.vb++});if(vb!==null)vb++;RB=e;rated(o.co);e.low=useBags(o.co,o.used);drawQ();return e},
+brewNow=n=>{fzS=null;if(BR.live())return BR.info()?.co===n?go('Bw'):(rq=true,drawRun());cur=n;const c=cof();BR.open(n,bags(c).filter(b=>b.g>0||b.k===-1));go('Bw')};
+/* the strip: a brew that goes on, or one that waits for its rating */
+const X1='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/></svg>',
+drawRun=quick=>{const el=$$('rn'),id=at0(),s=BR.info(),r=RB,ok=['M','N','O','R','Hs'].includes(id)&&(s||r);if(!s)rq=false;document.body.classList.toggle('hasrn',!!ok);el.hidden=!ok;if(!ok)return;
+ const h=s?rq?`<div class="rq"><strong>Stop this brew?<small>${esc(s.co)}</small></strong><button class="rx" data-rn="keep" aria-label="No">${X1}</button>${s.used?'<button data-rn="back">Put beans back</button><button data-rn="used">Beans used</button>':'<button data-rn="back">Stop</button>'}</div>`
+  :`<button class="rg0" data-rn="go"><span style="color:${s.c}">${s.icon}</span><span><strong>${s.l}</strong><small>${esc(s.co)}</small></span></button><button class="rx" data-rn="ask" aria-label="Stop this brew">${X1}</button>`
+  :`<button class="rg0" data-rn="open"><span><strong>${r.rate||'How was it?'}</strong><small>${esc(CF[r.c][0])}</small></span></button>${r.rate?`${cup(r.rate)}<button class="rt0" data-rn="open">Taste</button>`:['Bad','OK','Great'].map(q=>`<button class="rc0" data-rr="${q}" aria-label="${q}">${cup(q)}</button>`).join('')}<button class="rx" data-rn="shut" aria-label="Close">${X1}</button>`;
+ if(el._h!==h){el._h=h;el.innerHTML=h}if(!quick){const q=scr(id);el.style.bottom=innerHeight-q.getBoundingClientRect().bottom+10+'px'}},
+rateRB=q=>{RB.rate=q;rated(CF[RB.c][0]);const s=at0();redraw();drawR();if(s==='O')keepO()},
+RNX={go:()=>go('Bw'),ask:()=>{rq=true;drawRun()},keep:()=>{rq=false;drawRun()},back:()=>{rq=false;BR.stop(false)},used:()=>{rq=false;BR.stop(true);if(at0()==='O')keepO()},shut:()=>{RB=null;drawRun()},open:()=>{const r=RB;RB=null;openB(HB.indexOf(r));ed2=true;drawV()}},
+/* the phone some minutes later, locked, with the reminder on it */
+lockS=()=>{drawZ();go('Zl')},drawZ=()=>{const r=RB,h=new Date;$$('Zl').innerHTML=`<div class="zt">${h.getHours()}:${String(h.getMinutes()).padStart(2,'0')}<small>Friday, 25 December</small></div>${r&&!r.rate?`<div class="zn"><button class="zb" data-zo="1"><small>${I0[0]}Coffee</small><strong>How was it?</strong><span>${esc(CF[r.c][0])}</span></button><div class="za">${['Bad','OK','Great'].map(q=>`<button data-zr="${q}">${q}</button>`).join('')}</div></div>`:''}<div class="sim"><small>Preview</small><button data-zg="1">Open the app</button></div>`};
+document.body.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+ if(b.classList.contains('go'))return brewNow(cur);if(d.rn)return RNX[d.rn]();if(d.rr){rateRB(d.rr);return drawRun()}
+ if(d.zr){rateRB(d.zr);return drawZ()}if(d.zo){cur=CF[RB.c][0];RNX.open();trail.at(-1).s='O';trail.at(-1).cur=cur;return}if(d.zg){const r=HB[0];cur=CF[r.c][0];return go('O')}
+ /* preview: a tag held to the phone, of an open bag and of a frozen one */
+ if(d.scan){const n=d.scan==='1'?(OPEN.find(x=>(EXTRA[x[0]]||[]).length)||OPEN[0])[0]:FRZ[0]?.[0];if(!n)return;if(d.scan==='1'){if((EXTRA[n]||[]).length)inCo(n,()=>pick(0))}else{openC(n);look1(0);return}lists();openC(n)}});
+/* ---- brewing: the dial screens. They live in a shadow root, so their styles and ids stay apart from the other pages ---- */
+const BR=(()=>{
+const root=$$('bw').attachShadow({mode:'open'});root.append($$('bwt').content.cloneNode(true));
+const $=i=>root.getElementById(i),all=(q,f)=>root.querySelectorAll(q).forEach(f),cl=x=>Math.max(0,Math.min(1,x)),mm=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'),put=(i,v)=>{const e=$(i);if(e._v!==v){e._v=v;e.innerHTML=v}};
+/* co: the coffee. bagL: its bags, bag: the one the beans come from, srcs: what came from bags before that one. live: something has been weighed */
+let co='',bagL=[],bag=null,srcs=[],bw=0,peak=0,dose=null,ground=null,wdone=false,hot=false,lw=null,least=false,live=false,vis=false,fast=false,rec=null,ask=[];
+let brw=0,grd=0,pro=0,str=60,tgt=93,grind=16,probe=true,tar=false,ALL=[],LOG=[];
+const linked=()=>SG.dev[0].on===1,doseT=()=>dose?dose.toFixed(1):'–',num1=v=>v.toFixed(1),ode=n=>GR[grd].f(n),press=on=>`aria-pressed="${on}"`,D='dial';
+const NAME=['','Beans','Water','Heat and grind','Pour','Done','','Ground coffee'],SEQ=[1,2,3,7,4];
+const IC=[I0[0],I0[0],I0[1],I0[4],I0[2],I0[2],'',I0[3]],C={grd:'#7d4e30',bean:'#b8794a',conc:'#2457c5',water:'#79b8ff',cof:'#cf6a34',time:'#f4f3f1',hot:'#e5484d'};
+/* when each pour ends: real starts up to the current pour, planned ones after it */
+const ends=(Pp,cur,S)=>{const e=[];S.forEach((x,j)=>{const st=j<=cur&&Pp[j]?Pp[j][0]:j?e[j-1]:0;e.push(x.at?Math.max(x.s,st):x.s+st)});return e},
+/* what a pour took, said the way the profile sets it */
+ took=(j,Pp,end,S)=>{const a=Math.round(Pp[j][0]),b=Math.round(Pp[j+1]?Pp[j+1][0]:end);return S[j]?.at?`<small>to </small>${mm(b)}`:`${b-a}<small> s</small>`};
+/* past a target by more than a sloppy pour: say by how much, and draw that part red */
+const past=(v,to,d=0)=>`<b>${(+v.toFixed(d)-+to.toFixed(d)).toFixed(d)}</b> g over`;
+/* the pours of the chosen profile for f times 15 g. P, A: what the made-up brew does, with a 35 s bloom */
+let T=[],P=[],A=[],END=0,SS=[];
+const build=f=>{const q=SG.pro[pro].p;SS=q.map(x=>({at:!!x.at,s:x.s}));T=q.map(x=>Math.round(x.x*15*f));P=[];A=[];
+ if(!q.length){P=[[0,62]];A=[Math.round(228*f)];END=121;return}
+ let r=0;q.forEach((x,j)=>{const g=T[j]+[1,1,2,0][j%4],e=x.at?Math.max(x.s,r+8):r+x.s;P.push([r,r+Math.min(Math.max(4,(g-(j?A[j-1]:0))/(j?4.2:4.6)),Math.max(4,e-r-4))]);A.push(g);if(j<q.length-1)r=e+(j?1:5);else END=Math.max(P[j][1]+14,e-6)})};
+const flow=t=>{const k=P.findIndex(p=>t>=p[0]&&t<p[1]);if(k<0)return 0;const[a,b]=P[k],g=A[k]-(k?A[k-1]:0);return g/(b-a)*(1+.1*Math.sin((t-a)/(b-a)*Math.PI*6))};
+const weight=t=>{let w=0;P.forEach(([a,b],k)=>{const p=k?A[k-1]:0,x=cl((t-a)/(b-a));w+=(A[k]-p)*(x+.1/(Math.PI*6)*(1-Math.cos(x*Math.PI*6)))});return w};
+/* what the empty cup, jug and brewer weigh in this preview */
+const T0=99,BREWG=520,CUPG=182.4,JUG=412.6;
+let re=false,dip=false,kt=null,temp=22,up=true,hold=0;const under=()=>up?0:Math.max(0,tgt-Math.round(temp)),low=()=>re||under()>1;
+/* water: str = strength wanted, cw = concentrate on the scale, mix = adding distilled water */
+let NEED=235,cw=0,mix=false,wat={g:NEED,s:60},str0=60;const goal=()=>NEED*str/757,at=()=>cw*757/str,full=()=>Math.max(NEED,at()),waterW=t=>Math.min(full()+1,cw+Math.max(0,t-1)*19);
+const exWater=()=>step('TWW','',str+'%','str');
+const best=()=>{const c={};LOG[brw][grd].forEach(b=>{if(b[6]==='Great')c[b[2]]=(c[b[2]]||0)+1});const m=Math.max(0,...Object.values(c));return m?Object.keys(c).filter(g=>c[g]===m).map(Number):[]};
+/* a coffee never brewed with this brewer and grinder starts where the last brew with them stood, whatever the coffee */
+const lastWith=()=>{const o=HB.find(x=>x.b===brw&&x.g===grd)||HB.find(x=>x.g===grd);return o?{n:o.n,from:CF[o.c][0]}:{n:GR[grd].at}};
+let sel=0,dv=16;const now0=()=>LOG[brw][grd][sel]?.[2]??lastWith().n;
+const cells=c=>`<div class="rc${c.length>4?" c5":""}">${c.map(([v,l])=>`<div><b>${v}</b>${l}</div>`).join('')}</div>`,un=x=>`<small>${x}</small>`;
+const det=(b,g)=>cells([[b[1]+un(' g'),'beans'],...(g?[[ode(b[2]),'grind']]:[]),[b[3]+un('%'),'TWW'],[b[4]+un(' °C'),'kettle'],[b[5],'time']]);
+const taste=b=>({tags:b[7]?`<span class="tags">${b[7].split(', ').map(x=>`<span>${esc(x)}</span>`).join('')}</span>`:''});
+/* the start screen (1) and the full page of choices (3) */
+let pg=1,view=0,pick=0,topY=72;const WHAT=['Brewer','Grinder','Profile'],OPT=()=>[SG.brw.map(i=>({n:BRW[i],m:BI[i],i,on:i===brw})),SG.grd.map(i=>({n:GR[i].n,m:GI[i],i,on:i===grd})),SG.pro.map((q,i)=>({n:pname(q),m:ppic(q),i,on:i===pro})).filter(o=>brw<2||!SG.pro[o.i].p.length)];
+const frame=()=>pg===3?`<button class="back" data-p="1">← Back</button><div class="det"><h2>${WHAT[pick]}</h2><div class="pick${pick===2?' wide':''}" id="pick"></div>${pick===2&&SG.pro[pro].p.length?`<button class="b pt" data-edit="1">Edit ${pname(SG.pro[pro])}</button>`:''}</div>`
+ :`<div class="hd sm"><h2>${esc(co)}</h2></div><div id="ring"></div><div id="near"></div><div id="res"></div><div class="eq">${WHAT.map((n,g)=>`<button data-pick="${g}" id="o${g}"></button>`).join('')}</div>${linked()&&SG.dev[0].b<=15?`<p class="low">Scale battery ${SG.dev[0].b}%</p>`:''}<button class="cta" data-k="1">Weigh beans</button>`;
+function home(){const h=$('home'),v='dial'+pg;if(h.dataset.v!==v){h.dataset.v=v;h._v=null}const fresh=h._v!==frame();put('home',frame());
+ if(pg===3){put('pick',OPT()[pick].map(o=>`<button data-a="set${pick}_${o.i}" ${press(o.on)}>${o.m}<span>${o.n}</span></button>`).join(''));return fresh}
+ const L=LOG[brw][grd],b=look===null?L[sel]:undefined;OPT().forEach((l,g)=>{const o=l.find(x=>x.on)||l[0];put('o'+g,`${o.m}<span><span class="vh">${WHAT[g]} </span>${o.n}</span><svg class="ch" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.500 4.500 13 10l-5.500 5.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`)});
+ const e=$('res'),w=lastWith();if(!b&&L.length&&e._h)e.style.minHeight=e._h+'px';
+ put('res',b?`<div class="one"><strong>${b[6]||'Not rated'}</strong>${taste(b).tags}<span class="on">${b[0]}</span></div>`+det(b,false):L.length?'<p class="res">No brews</p>':`<p class="res">${ALL.length?'No brews with these yet':'First brew of this coffee'}${w.from?`<small>${ode(w.n)} was the last grind, for ${esc(w.from)}</small>`:''}</p>`);
+ if(b||!L.length){e.style.minHeight='';if(b&&e._hv!==e._v){e._hv=e._v;e._h=e.offsetHeight}}
+ nearby(L);return fresh}
+/* leave room for the ring under a name of any length */
+const roomFor=()=>{topY=72;const h=$('home'),r=$('ring');if(k||!r)return;topY=Math.max(60,h.querySelector('.hd').offsetTop+h.querySelector('.hd').offsetHeight+38);const q=ds();r.style.height=Math.max(20,topY-r.offsetTop+q*107+35)+'px';/* the dial's tap areas end where the large circles begin */$('dots').style.height=$('near').getBoundingClientRect().top-$('app').getBoundingClientRect().top+h.scrollTop+'px'};
+/* tap areas for the grinds; the circles are drawn by brews() */
+/* look: the setting under the pointer when it has no brews */
+let look=null;const at1=()=>look??LOG[brw][grd][sel]?.[2],perG=()=>{const c={};LOG[brw][grd].forEach((b,i)=>(c[b[2]]??=[]).push(i));return c};
+const dots=()=>Object.entries(perG()).map(([g,l])=>`<button data-g="${g}" class="col" aria-pressed="${+g===at1()}" aria-label="Grind ${ode(+g)}, ${l.length} brews"></button>`).join('');
+/* the room for the large circles stays the same while the dial turns, so nothing below it moves */
+const PERROW=7,nearby=L=>{const c=perG(),l=c[at1()]||[],max=innerHeight>=800?3:innerHeight>=720?2:1,rows=Math.min(max,Math.ceil(Math.max(0,...Object.values(c).map(x=>x.length))/PERROW)),fit=rows*PERROW,more=l.length>fit,e=$('near');
+ e.style.height=rows*46+'px';
+ put('near',(more?l.slice(0,fit-1):l).map(i=>`<button data-a="sel${i}" ${press(i===sel)} aria-label="${L[i][0]}, ${L[i][6]}"></button>`).join('')+(more?`<button data-all="1" aria-label="All brews">+${l.length-fit+1}</button>`:''))};
+/* the inner dial on the heat screen can be grabbed anywhere on its ring; it follows the finger and stops on whole settings */
+const GSTEP=3.6*1.18*Math.PI/180,ringR=()=>W*1.05+7-112*ds(),onGrind=e=>{const o=cv.getBoundingClientRect(),d=Math.hypot(e.clientX-o.left-W/2,e.clientY-o.top-dTop()-W*1.05),R=ringR();return d<R+8&&d>R-125*ds()};
+let drag=null,moved=false,gv=grind;
+/* the start dial moves exactly like the grind dial on the heat screen: it sticks to the finger and, let go, clicks into the nearest setting, with or without brews. A tap turns it to the tapped setting */
+const turnTo=g=>{const l=perG()[g];if(!l)look=+g;else{look=null;if(LOG[brw][grd][sel]?.[2]!==+g)sel=l[0]}},GP=()=>GR[grd].per*Math.PI/180,
+ angle=(e,top)=>{const o=cv.getBoundingClientRect();return Math.atan2(e.clientX-o.left-W/2,top+W*1.05-e.clientY+o.top)},
+ goTo=g=>{goalV=g;turnTo(g);draw(1)},toSet=x=>Math.max(GR[grd].lo,Math.min(GR[grd].hi,Math.round(x)));
+root.addEventListener('pointerdown',e=>{moved=false;if(D!=='dial'||!e.isPrimary)return;
+ if(k===3&&!e.target.closest?.('button')&&onGrind(e))drag={x:e.clientX,a:angle(e,dTop()),v:gv,id:e.pointerId,g:1};
+ else if(k===0&&pg===1&&e.target.id==='ring'){drag={x:e.clientX,a:angle(e,topY),v:dv,to:dv,id:e.pointerId,was:goalV};goalV=null}});
+root.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const a=angle(e,drag.g?dTop():topY),o=GR[grd];
+ if(!moved){if(Math.abs(e.clientX-drag.x)<4)return;moved=true;drag.a=a}
+ if(drag.g){if(k!==3)return drag=null;gv=Math.max(o.lo-.4,Math.min(o.hi+.4,drag.v-(a-drag.a)/GSTEP));grind=Math.max(o.lo,Math.min(o.hi,Math.round(gv)));touch=now;return draw(1)}
+ const v=drag.v-(a-drag.a)/GP();drag.to=Math.max(o.lo-.4,Math.min(o.hi+.4,v))});
+['pointerup','pointercancel'].forEach(n=>root.addEventListener(n,e=>{if(!drag||e.pointerId!==drag.id)return;const w=drag;drag=null;if(w.g){if(moved)touch=now}else if(moved)goTo(toSet(dv=w.to));else goTo(n==='pointerup'?toSet(dv+w.a/GP()):w.was??toSet(dv))}));
+const step=(l,s,v,a)=>`<div class="st"><span>${l}<small>${s}</small></span><b>${v}</b><button class="b" data-a="${a}-" aria-label="${l} down">−</button><button class="b" data-a="${a}+" aria-label="${l} up">+</button></div>`;
+const exHeat=()=>step('Target','',probe?tgt+' °C':'','tgt')+step('Grind',best().length?'best '+best().map(ode).join(', '):'',ode(grind),'gr');
+/* the bags the beans can come from. Frozen ones only join in when the open ones may not be enough */
+const usedOf=j=>srcs.filter(x=>x.j===j).reduce((a,x)=>a+x.g,0)+(j===bag&&!ground?Math.max(0,(purge?peak:bw)-sumS()):0),sumS=()=>srcs.reduce((a,x)=>a+x.g,0),
+ /* no bags to pick from in a brew: the scan has settled it. Only once a second bag has been scanned are both shown, not tappable */
+ /* a second bag is only opened when the first had a small leftover, so the first is finished then. Not if 20 g or more should still be in it */
+ gone=j=>j!==bag&&bagL[j].g-usedOf(j)<20,
+ exBags=()=>{const u=[...new Set([...srcs.filter(x=>x.g>.05).map(x=>x.j),bag])];return u.length<2?'':`<div class="bgs" role="img" aria-label="Beans from ${u.length} bags">${u.map(j=>small(gone(j)?0:Math.max(0,Math.round(bagL[j].g-usedOf(j))),gone(j)?'br gn':'br')).join('')}</div>`},
+ bag2=()=>bagL.findIndex((b,j)=>j!==bag&&!srcs.some(x=>x.j===j)),
+ useBag=j=>{if(j===bag)return;const g=bw-sumS();if(tar&&bag!==null&&g>.4)srcs.push({j:bag,g});bag=j;t=Math.min(t,.5)},
+ /* how far the made-up beans go: a bag that runs out stops them */
+ capB=()=>{let c=sumS();const b=bagL[bag];return b&&b.g>=1?Math.min(15.5,c+Math.max(0,b.g-srcs.filter(x=>x.j===bag).reduce((a,x)=>a+x.g,0))+.3):15.5};
+const exDone=()=>`<div class="rc">${[[doseT()+un(' g'),'beans'],[ode(grind),'grind'],[wat.s+un('%'),'TWW'],[(kt??tgt)+un(' °C'),'kettle']].map(([v,l])=>`<div><b>${v}</b>${l}</div>`).join('')}</div>${A.length?`<div class="tb"><div class="h"><span>Time</span><span>Poured</span><span>Flow</span></div>${A.map((g,i)=>`<div><span>${took(i,P,END,SS)}</span><span>${g}<small> g</small></span><span>${((g-(i?A[i-1]:0))/(P[i][1]-P[i][0])).toFixed(1)}<small> g/s</small></span></div>`).join('')}</div>`:''}${ask.length?`<div class="ask">${small(ask[0].g,'br')}<strong>Is this bag empty?</strong><button class="b" data-emp="1">Yes</button><button class="b" data-emp="0">No</button></div>`:''}`;
+const beans=v=>({v,lo:0,per:25/15,tick:.5,lab:5,seg:[[99,C.bean]]}),ringG=(v,next,marks=T,to=999)=>({v,lo:0,next,per:25/135,tick:5,lab:50,marks,seg:[[to,C.cof],[999,C.hot]]}),ringT=(v,next,marks=[])=>({v,lo:0,next,per:.75,tick:2,lab:20,time:1,marks,seg:[[999,C.time]]});
+function state(k,t){
+ const off=!linked();
+ if(off&&(k===1||k===2||k===7||k===4&&t<0))return{num:'–',len:3,unit:'g',sub:'',w:0,key:SG.dev[0].on===2?'Connecting':'Connect scale',off:SG.dev[0].on===2,dial:[beans(0)]};
+ if(k===0)return{num:'000',len:3,unit:'g',sub:'',dial:pg!==1?[]:[{v:dv,lo:0,per:GR[grd].per,tick:1,lab:1,min:GR[grd].lo,max:GR[grd].hi,fmt:ode,marks:[],seg:[],hot:1}]};
+ if(k===1&&!tar){const v=CUPG*cl((t-.7)/.35);return{num:num1(v),len:5,unit:'g',sub:'',key:dose?`Keep ${doseT()} g`:'Next',off:!dose,tare:1,ex:exBags(),dial:[{...beans(v),seg:[[1e4,'#6b696d']]}]}}
+ if(k===1){const out=purge?peak-bw:0;return{num:num1(bw),len:4,unit:'g',tare:!purge,sub:purge?`purge <b>${out.toFixed(1)}</b> g`:'',key:purge&&out<.05?'Skip purge':'Next',off:bw<1,ex:purge?'':exBags(),dial:[beans(bw)]}}
+ if(k===2&&!mix&&!tar){const v=JUG*cl((t-.7)/.35);return{num:num1(v),len:5,unit:'g',sub:'',key:wdone?`Keep ${wat.g} g`:'Same water',tare:1,ex:exWater(),dial:[{v,lo:0,per:1,tick:1,lab:10,marks:[],seg:[[1e4,'#6b696d']]}]}}
+ if(k===2&&!mix){const c=goal();return{tare:1,num:cw.toFixed(1),len:4,unit:'g',sub:cw-c>=1?past(cw,c,1):`of <b>${c.toFixed(1)}</b> g`,key:cw<.05?'Same water':'Next',ex:exWater(),dial:[{v:cw,lo:0,next:c,per:1,tick:1,lab:10,marks:[c],seg:[[cw-c>=1?c:999,C.conc],[999,C.hot]]}]}}
+ if(k===2){const w=waterW(t),a=at(),lim=full(),ov=w-lim>=4,own=a<NEED*.91;return{num:Math.round(w),len:3,unit:'g',sub:ov?past(w,lim):`of <b>${Math.round(lim)}</b> g`,key:'Next',tf:[['now',String(Math.round(cw/w*757)).padStart(3,' ')+'%'],...(own?[]:[['target',str+'%']])],dial:[{v:w,lo:0,next:lim,per:25/135,tick:10,lab:50,marks:own?[a,NEED]:[lim],tx:own?{[a]:str+'%'}:{},seg:[[cw,C.conc],[ov?lim:9999,C.water],[9999,C.hot]]}]}}
+ if(k===7){const kettle=probe&&!up?[['kettle',Math.round(temp)+' °C'],['target',tgt+' °C']]:null,v=tar?(dose-.1)*cl((t-1)/4)**.9:BREWG*cl((t-.7)/.35);return{num:num1(v),len:tar?4:5,unit:'g',tare:1,sub:tar?`<b>${doseT()}</b> g beans`:'',key:tar?'Next':ground?`Keep ${ground.toFixed(1)} g`:'Skip',tf:kettle,dial:[tar?{...beans(v),seg:[[999,C.grd]]}:{...ringG(v,0),marks:[],seg:[[1e4,'#6b696d']]}]}}
+ if(k===3&&!probe)return{num:tgt,len:2,unit:'°C',sub:'target, no thermometer',key:'Next',ex:exHeat(),p:null,bg:'#1d1d1f',dial:[{v:tgt,lo:0,per:3,tick:1,lab:5,max:100,marks:[tgt],seg:[]},{v:gv,lo:0,per:3.6,tick:1,lab:GR[grd].lb,min:GR[grd].lo,max:GR[grd].hi,fmt:ode,marks:best(),seg:[]}]};
+ if(k===3){const n=Math.round(temp),ok=!up&&n<=tgt&&!low();return{num:n,len:2,unit:'°C',key:'Next',sub:up||re?'heating':ok?'ready':low()?`<b>${under()}°</b> under`:'cooling',ex:exHeat(),p:up?cl((temp-22)/(T0-22)):low()?cl(1-(tgt-temp)/10):cl((temp-tgt)/Math.max(1,T0-tgt)),bg:ok?C.water:'#1d1d1f',dark:ok,dial:[{v:temp,lo:0,next:up||low()?tgt:0,per:3,tick:1,lab:5,max:100,marks:[tgt],seg:[[tgt,C.water],[999,C.hot]]},{v:gv,lo:0,per:3.6,tick:1,lab:GR[grd].lb,min:GR[grd].lo,max:GR[grd].hi,fmt:ode,marks:best(),seg:[]}]}}
+ if(k===5)return{num:mm(END),len:4,unit:'min',sub:`${least?'at least ':''}<b>${A.at(-1)??0}</b> g`,ex:exDone(),key:'Done',dial:innerHeight<730?[]:[ringG(A.at(-1)??0,0,A)]};
+ let i=0;P.forEach((p,j)=>{if(t>=p[0])i=j});
+ /* the scale is gone: the time runs on, the last weight stays, dimmed. Lifting can't be noticed, so there's a button */
+ if(off)return{num:Math.round(lw??0),len:3,unit:'g',dimN:true,sub:'scale lost, connecting',s2:`<b>${mm(Math.max(0,t))}</b>min`,key:'Finish',dial:[{...ringG(lw??0,0,T),per:.45,tick:2,lab:20},ringT(Math.max(0,t),0)]};
+ const E=ends(P,i,SS),end=E[i]??0,w=weight(t),pour=t<P[i][1],d=end-t,tt=Math.max(0,t),last=i>=P.length-1,free=!T.length,ov=!free&&t>0&&w-T[i]>=3,of=ov?past(w,T[i]):`of <b>${T[i]}</b> g`,nx=free?0:last?(pour?T[i]:0):pour?T[i]:T[i+1],fl=['g/s',pour&&t>0?flow(t).toFixed(1):'0.0',1,!pour&&(last||d>0)],
+ due=!pour&&!last&&d<=0,cnt=d>0?Math.ceil(d):Math.floor(t-P[i][0]);
+ return{num:Math.round(w),len:3,unit:'g',sub:t<0?(free?'':`pour to <b>${T[0]}</b> g`):pour?(free?'':of):last?'poured':`next <b>${T[i+1]}</b> g`,dimN:!pour&&!due,tf:last?(pour?[null,fl]:null):[['time',mm(tt)],fl],s2:last?`<b>${mm(tt)}</b>min`:`<b>${String(cnt).padStart(3,' ')}</b>s ${d>0?'to next pour':'so far'}`,dimS:pour||due,dial:[{...ringG(w,nx,T,ov?T[i]:999),per:.45,tick:2,lab:20},ringT(tt,last?0:end,E.map((e,j)=>j<i?P[j+1][0]:e))]}}
+const cv=$('cv'),g=cv.getContext('2d');let W=0,H=0,R=1,vt=0,F=0;
+function size(){R=devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=Math.round(W*R);cv.height=Math.round(H*R)}
+/* 1: a grinder dial turning under a fixed pointer; two rings turn together */
+const ds=()=>Math.max(.68,Math.min(1,(innerHeight-300)/420));
+/* the small circles always stay on the dial. The row below shows the brews of the grind under the pointer and fades in when that changes */
+let row=1,rowG,goalV=null,dialKey='';const snap=()=>{look=null;dv=now0();goalV=null;row=1;rowG=at1()},
+ enter=()=>{const id=k===0&&pg===1&&D==='dial'?brw+'_'+grd:'';if(id!==dialKey){dialKey=id;id?snap():look=null}},
+ /* only the picture, for the frames in which nothing but the dial moves */
+ spin=()=>{g.setTransform(R,0,0,R,0,0);g.clearRect(0,0,W,H);dial(state(0,0));ac=0},
+ turn=dt=>{const o=GR[grd],was=dv,fade=row,id=at1(),held=drag&&!drag.g;
+  if(held){if(moved)dv=drag.to}
+  else if(goalV!==null){dv=still||Math.abs(goalV-dv)<.01?goalV:dv+(goalV-dv)*Math.min(1,dt*14);if(dv===goalV)goalV=null}
+  if(held&&dv!==was)turnTo(toSet(dv));
+  if(rowG!==at1()){rowG=at1();row=still?1:0}else row=Math.min(1,row+dt/.18);
+  if(id!==at1())draw(1);else if(dv!==was||row!==fade)spin()};
+const brews=()=>{const L=LOG[brw][grd],q=ds(),r0=W*1.05,cx=W/2,cy=topY+r0,P=GR[grd].per*Math.PI/180,nb=$('near').getBoundingClientRect(),o=cv.getBoundingClientRect(),fit=Math.round(nb.height/46)*PERROW,cw=nb.width*.1428,c=perG(),fade=rowG===at1()?row:0;
+ const one=(x,y,d,b,v,al,ring)=>{if(al<=0)return;g.globalAlpha=al;const c=v==='Bad'?'#8f8d92':v?'#cf6a34':'#e0b03a',R=d/2;if(!v)g.setLineDash([d*.18,d*.137]);g.fillStyle=c;if(v==='Great'){g.beginPath();g.arc(x,y,R,0,7);g.fill()}else{if(v==='OK'){g.beginPath();g.arc(x,y,R-b/2,0,Math.PI);g.fill()}g.strokeStyle=c;g.lineWidth=b;g.beginPath();g.arc(x,y,R-b/2,0,7);g.stroke()}g.setLineDash([]);if(ring){g.strokeStyle='#fff';g.lineWidth=2.5;g.beginPath();g.arc(x,y,R+4.25,0,7);g.stroke()}g.globalAlpha=1};
+ for(const[G,l]of Object.entries(c)){const a=(+G-dv)*P,far=cl((.58-Math.abs(a))/.1),ns=Math.min(12,l.length);for(let i=0;i<ns;i++){const r=Math.floor(i/6),lx=(i%6-(Math.min(6,ns-r*6)-1)/2)*10,rr=r0+12-107*q-3.75-r*10;one(cx+Math.sin(a)*rr+Math.cos(a)*lx,cy-Math.cos(a)*rr+Math.sin(a)*lx,7.5,1.5,L[l[i]][6],far)}}
+ const l=c[at1()]||[],n=l.length,cells=Math.min(n,fit),rows=Math.ceil(cells/PERROW);for(let i=0;i<(n>fit?fit-1:n);i++){const r=Math.floor(i/PERROW),m=Math.min(PERROW,cells-r*PERROW);one(nb.left-o.left+nb.width/2+(i%PERROW-(m-1)/2)*cw,nb.top-o.top+nb.height/2+(r-(rows-1)/2)*46,31,3,L[l[i]][6],fade,l[i]===sel)}
+ $('near').style.setProperty('--o',fade)};
+const placeDots=()=>{const q=ds(),r0=W*1.05,cy=topY+r0,P=GR[grd].per*Math.PI/180,top=r0+12-62*q,wd=Math.max(44,top*P-3);all('#dots .col',e=>{const a=(+e.dataset.g-dv)*P;e.style.cssText=`width:${wd.toFixed(1)}px;height:${(66*q).toFixed(1)}px;${Math.abs(a)>.5?'display:none;':''};padding-top:${(45*q).toFixed(1)}px;transform-origin:50% ${top.toFixed(1)}px;transform:translate(${(W/2-wd/2).toFixed(1)}px,${(cy-top).toFixed(1)}px) rotate(${a.toFixed(4)}rad);--a:${(-a).toFixed(4)}rad`})};
+/* the number always shows the newest reading; the dial follows it softly, so small jumps between readings don't show */
+let dKey='',dGoal=0,dPos=0,dVel=0;const DSOFT=11,soften=s=>{const o=s.dial[0];if(!k)return;const key=D+k;dGoal=o.v;if(key!==dKey||!run)dKey=key,dPos=dGoal,dVel=0;o.v=dPos},
+ follow=dt=>{const x=dPos-dGoal;if(!k||D!=='dial'||Math.abs(x)<.01&&Math.abs(dVel)<.05)return false;const e=Math.exp(-DSOFT*dt),m=(dVel+DSOFT*x)*dt;dVel=(dVel-DSOFT*m)*e;dPos=dGoal+(x+m)*e;return true},
+ picture=()=>{g.setTransform(R,0,0,R,0,0);g.clearRect(0,0,W,H);dial(state(k,t))};
+function dial(s){if(!s.dial.length)return;soften(s);if(k===0&&pg===1)placeDots();const q=ds(),r0=W*1.05,cx=W/2,top=k?dTop():topY,cy=top+r0,U=-Math.PI/2;g.fillStyle='#151516';g.beginPath();g.arc(cx,cy,r0+12,0,7);g.fill();g.strokeStyle='#38383b';g.lineWidth=1.5;g.stroke();g.textAlign='center';g.textBaseline='middle';
+ s.dial.forEach((o,ix)=>{const r=r0+7-ix*112*q,z=q*(ix?.84:1),lim=Math.asin(Math.min(.985,(W/2+45)/(r-90*z))),k=o.per*Math.PI/180*(ix?1.18:1),An=x=>(x-o.v)*k+U,txt=o.fmt||(x=>o.time?mm(x):String(Math.round(Math.abs(x)))),marks=o.marks||[],tx=o.tx||{},named=marks.filter(m=>tx[m]);
+ if(ix){g.strokeStyle='#38383b';g.lineWidth=1.5;g.beginPath();g.arc(cx,cy,r+6,0,7);g.stroke()}
+ const band=(a,b,c)=>{a=Math.max(An(a),U-lim);b=Math.min(An(b),U+lim);if(b<=a)return;g.strokeStyle=c;g.lineWidth=28*z;g.beginPath();g.arc(cx,cy,r-14*z,a,b);g.stroke()};
+ if(o.next)band(o.v,o.next,'#3d3d41');let from=o.lo;for(const[to,c]of o.seg){const e=Math.min(to,o.v);if(e>from)band(from,e,c);from=Math.max(from,to)}
+ const lo=Math.ceil((o.min||0)/o.tick),n0=Math.max(lo,Math.ceil((o.v-lim/k)/o.tick)),n1=Math.min(Math.floor((o.max||1e4)/o.tick),Math.floor((o.v+lim/k)/o.tick));
+ const line=(x,l,c,w)=>{const a=An(x),p=Math.cos(a),y=Math.sin(a),e=r-36*z;g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(cx+p*e,cy+y*e);g.lineTo(cx+p*(e-l*z),cy+y*(e-l*z));g.stroke();g.lineCap='butt'},text=(x,c,f,v)=>{const a=An(x),e=r-81*z;if(Math.abs(a-U)>lim)return;g.save();g.translate(cx+Math.cos(a)*e,cy+Math.sin(a)*e);g.rotate(a-U);g.fillStyle=c;g.font=f+' "Geist Mono",monospace';g.fillText(v||txt(x),0,0);g.restore()};
+ for(let n=n0;n<=n1;n++){const x=n*o.tick,M=Math.abs(x/o.lab-Math.round(x/o.lab))<1e-6,hit=marks.some(m=>Math.abs(x-m)<1e-6);if(o.neg&&x>0)continue;if(!hit)line(x,M?22:12,M?'#c9c7c4':'#6b696d',M?2.5:1.5);if(M&&!named.some(m=>Math.abs(x-m)*k<(ix?.17:.12)))o.hot&&Math.abs(x-o.v)<.5?text(x,'#fff',`600 ${Math.round(25*Math.max(.85,z))}px`):text(x,'#a3a19e',`500 ${Math.round(18*Math.max(.85,z))}px`)}
+ for(const m of marks)if(Math.abs(An(m)-U)<lim){const past=!o.fmt&&m!==o.next;line(m,25,past?'#a3a19e':'#fff',5);if(tx[m])text(m,'#fff',`600 ${Math.round(22*Math.max(.82,z))}px`,tx[m])}
+ if(ix){g.fillStyle='#fff';g.fillRect(cx-1.5,cy-r-5,3,34*z+5)}});
+ if(k===0&&pg===1)brews();
+ g.fillStyle='#fff';g.beginPath();g.moveTo(cx-9,top-24);g.lineTo(cx+9,top-24);g.lineTo(cx,top-7);g.fill()}
+const dTop=()=>k===5?72:innerHeight<640?72:88;let k=0,t=0,run=true,now=0,purge=false,ready=0,touch=0;const still=matchMedia('(prefers-reduced-motion:reduce)').matches,css=(n,v)=>$('app').style.setProperty(n,v);let tv=34;
+/* the strip at the bottom does what hands and devices would do */
+const pv=(id,l,on)=>`<button data-pv="${id}" ${on===undefined?'':press(on)}>${l}</button>`,
+strip=()=>k===0?pg===3?'':pv('bat','Low battery',SG.dev[0].b<=15):k===5?pv('later',SG.rem?SG.rem+' min later':'Later'):pv('pause',run?'Pause':'Play')+pv('fast','Faster',fast)+(k===3?pv('probe',probe?'No probe':'Probe'):k===1&&!purge&&bag2()>=0?pv('bag2','Scan 2nd bag'):pv('scale',linked()?'Lose scale':'Scale back'));
+function draw(){if(!vis)return;enter();const s=state(k,t),a=$('app');a.dataset.k=k;const v=String(s.num),gh=s.len-v.length,dimmed=!s.off&&/^(Keep|Same|Skip$|Finish)/.test(s.key||'');
+ put('num',`<div>${gh>0?`<i>${(/^\d/.test(v)?'0':' ').repeat(gh)}</i>`:''}<span>${v}</span><em>${s.unit}</em></div>`);const n=$('num').classList;n.toggle('t4',s.len===4&&s.unit!=='min');n.toggle('dim',!!s.dimN);n.toggle('t5',s.unit==='min');n.toggle('t6',s.len===5&&s.unit==='g');
+ $('s2').hidden=!s.s2;$('s2').classList.toggle('dim',!!s.dimS);put('s2',s.s2||'');$('ex').hidden=!s.ex;put('ex',s.ex||'');put('sub',s.sub);put('who',SEQ.includes(k)?steps():'');if(k===0)home();put('dots',k===0&&pg===1?dots():'');
+ $('keys').hidden=!s.key&&!s.tare;$('key').hidden=!s.key;$('key').disabled=!!s.off;$('tare').hidden=!s.tare;$('tare').classList.toggle('first',!!s.tare&&!tar);$('key').classList.toggle('alt',!!s.tare&&!!s.off||dimmed);$('key').classList.toggle('long',!!s.tare&&s.key!=='Next');put('key',s.key||'');
+ $('bk').hidden=k===0?pg!==1:k===5||k===4&&t>0;$('lv').hidden=k===0||k===5;put('sim','<small>Preview</small>'+strip());$('sim').hidden=!strip();
+ $('tf').hidden=!s.tf;put('tf',(s.tf||[]).map(f=>f?`<div class="${f[3]?'off':''}">${f[2]?`<b>${f[1]}</b>${f[0]}`:`${f[0]}<b>${f[1]}</b>`}</div>`:'<div></div>').join(''));
+ if(Math.round(cv.clientHeight*R)!==cv.height||cv.clientWidth!==W)size();g.setTransform(R,0,0,R,0,0);g.clearRect(0,0,W,H);dial(s);
+ for(;tv>14&&($('tf').scrollWidth>$('tf').clientWidth||[...$('tf').children].some(e=>e.scrollWidth>e.clientWidth));tv-=2)css('--tv',tv-2+'px')}
+function fit(){const a=$('app');a.dataset.d=D;a.dataset.k=k;const w=$('tile').clientWidth;css('--dt',Math.round(k===5&&innerHeight<730?52:dTop()+w*.06+ds()*(k===3||k===4?182:98))+'px');const p=$('probe'),ex=[0,3,5].includes(k)||k===2&&!mix,sm=innerHeight<730,box=$('num').clientWidth-(D==='dial'?34:4);if(box<50||k===6)return;const m=(n,u)=>{p.innerHTML=`<div>${'0'.repeat(n)}<em>${u}</em></div>`;const b=p.getBoundingClientRect(),q=Math.min(box/b.width,innerHeight*(D==='dial'&&k===3&&innerHeight<790?(innerHeight<640?.108:innerHeight<730?.117:.127):ex||D==='dial'&&k===4?sm?.125:.15:D==='stack'?sm?.15:.19:.21)/b.height);return[Math.floor(q*100),b.height*q]},x=m(3,'g'),y=m(4,'g'),z=m(4,'min'),f=m(5,'');css('--n6',f[0]+'px');css('--ng',m(5,'g')[0]+'px');css('--n7',m(5,'grind')[0]+'px');css('--n3',x[0]+'px');css('--n4',y[0]+'px');css('--n5',z[0]+'px');css('--nh',x[1].toFixed(1)+'px');p.textContent='';tv=34;css('--tv','34px')}
+const STEPC={1:'#c4875a',2:'#4f86f0',3:'#e0b03a',7:'#a8714b',4:'#d9743d'},mc=document.createElement('canvas').getContext('2d');/* the water step has two parts, each with its own name */
+const nameOf=()=>k===2?mix?'Distilled water':'Concentrate':NAME[k];let rk=0,rd=1,rn='';
+const steps=()=>{const n=SEQ.indexOf(k),w=$('tile').clientWidth,sm=w<400,fs=sm?24:27,is=sm?19:22,top=dTop(),r0=w*1.05,cx=w/2,cy=top+r0,R=r0+(top<80?35:40);const nm=nameOf();/* a new name in the same step doesn't turn the ring */if(k!==rk)rd=n>SEQ.indexOf(rk)?1:-1;else if(nm!==rn)rd=0;rk=k;rn=nm;
+ mc.font=`600 ${fs}px Geist,sans-serif`;const half=(mc.measureText(nm).width+fs+9)/2,first=half+(sm?21:27),room=c=>c>1?Math.min(sm?38:42,(w/2-(sm?13:16)-first)/(c-1)):0;
+ const at=(x,z,j,c)=>`<g transform="rotate(${(x/R*180/Math.PI).toFixed(2)} ${cx} ${cy.toFixed(1)}) translate(${(cx-z/2).toFixed(1)} ${(cy-R-z/2-fs*.34).toFixed(1)})" color="${c}">${IC[j].replace('<svg',`<svg style="width:${z}px;height:${z}px" width="${z}" height="${z}"`)}</g>`;
+ return`<svg class="rg" role="img" aria-label="Step ${n+1} of ${SEQ.length}: ${nm}" viewBox="0 0 ${w} 120"><path id="arc" fill="none" d="M${(cx-R).toFixed(1)} ${cy.toFixed(1)}A${R.toFixed(1)} ${R.toFixed(1)} 0 0 1 ${(cx+R).toFixed(1)} ${cy.toFixed(1)}"/><g class="tn" style="--a:${rd*14}deg;transform-origin:${cx}px ${cy.toFixed(1)}px">${at(-half+fs/2,fs,k,STEPC[k])}<text fill="#f4f3f1" font-size="${fs}" text-anchor="middle"><textPath href="#arc" startOffset="${(Math.PI*R/2+(fs+9)/2).toFixed(1)}">${nm}</textPath></text>${SEQ.map((j,i)=>{if(i===n)return'';const d=Math.abs(i-n);return at((first+(d-1)*room(i<n?n:SEQ.length-1-n))*(i<n?-1:1),is,j,i<n?STEPC[j]:'#77757b')}).join('')}</g></svg>`};
+const refit=()=>{if(!vis)return;fit();draw();roomFor();size();draw()};
+const go1=p=>{pg=p;k=0;refit()};
+/* going to a step. What was measured there before stays until the scale is tared again */
+const jump=i=>{const from=k;k=i;t=i===4?-3:0;purge=false;tar=false;ready=0;
+ if(i===1){bw=0;peak=0}if(i===2){cw=0;mix=false}if(i>1)live=true;
+ if(i===3&&!hot){hot=true;temp=22;up=true;hold=0;re=dip=false}
+ if(i===4){kt=probe&&!up?Math.round(temp):tgt;lw=null;least=false;build((ground||dose||15)/15)}
+ if(i===5)done();else drawRun();refit()},
+prev=()=>{if(k===0)return leave();if(k===1&&purge){purge=false;srcs.pop();bw=peak;t=9;return draw()}if(k===2&&mix)return jump(2);const n=SEQ.indexOf(k);n?jump(SEQ[n-1]):go1(1)},
+/* the brew is over: it goes to the history, and its beans come off their bags */
+srcL=()=>{const m=new Map;srcs.forEach(x=>{if(x.g>.05){const g=(m.get(x.j)||0)+x.g;m.delete(x.j);m.set(x.j,g)}});return[...m].map(([j,g])=>({b:bagL[j],g,e:gone(+j)}))},
+done=()=>{live=false;const n=SG.pro[pro];rec=brewed({co,used:srcL(),w:dose||15,n:grind,b:brw,g:grd,p:pidOf(n),s:wat.s,k:kt,t:Math.floor(END),A,P,SS,END,least});ask=rec.low;drawRun()},
+stopB=used=>{live=false;if(k===1&&!purge&&bw-sumS()>.05)srcs.push({j:bag,g:bw-sumS()});if(used)useBags(co,srcL());drawRun()},
+leave=()=>{cur=co;drawO();go('O')};
+const mem={};const act=a=>{touch=now;if(a.startsWith('sel'))sel=+a.slice(3);else if(a.startsWith('set')){const g=+a[3],i=+a.slice(5);if(g===2)mem[brw]=pro=i;else if(i!==[brw,grd][g]){if(g)grd=i;else{brw=i;const p=HB.find(b=>b.b===i)?.p;pro=mem[i]??Math.max(0,SG.pro.findIndex(q=>i>1?!q.p.length:p!==undefined&&pname(q)===PRO[p]))}sel=0;grind=now0();dv=grind}}
+ else if(a.startsWith('str')){str=Math.max(20,Math.min(200,str+(a[3]==='+'?5:-5)))}else if(a.startsWith('tgt'))tgt=Math.max(80,Math.min(100,tgt+(a[3]==='+'?1:-1)));else if(a.startsWith('gr'))grind=Math.max(GR[grd].lo,Math.min(GR[grd].hi,grind+(a[2]==='+'?1:-1)));draw()};
+/* the button on the right: always on to what comes next */
+const next1=()=>{
+ if(k===5)return leave();
+ if(!linked()){if(k===4&&t>0){const n=P.filter(p=>p[1]<=lt).length;P=P.slice(0,n);A=A.slice(0,n);if(lw>(A.at(-1)||0)+3){A.push(Math.round(lw));P.push([n?ends0[n][0]:0,lt])}END=t;least=true;return jump(5)}if(k!==3){SG.dev[0].on=2;setTimeout(()=>{if(SG.dev[0].on===2)SG.dev[0].on=1;drawAll();draw()},1300);return draw()}}
+ if(k===1){if(!tar)return jump(2);if(!purge){peak=bw;srcs.push({j:bag,g:peak-sumS()});purge=true;t=0;return draw()}dose=+bw.toFixed(1);const m=SG.pro[pro].p.at(-1)?.x||15;NEED=Math.round(dose*m)+SG.ew;wdone=false;return jump(2)}
+ if(k===2){if(mix){const w=waterW(t);wat={g:Math.round(w),s:Math.round(cw/w*757)};wdone=true;return jump(3)}if(cw<.05){if(!wdone)wat={g:NEED,s:str0};wdone=true;return jump(3)}mix=true;t=0;return refit()}
+ if(k===3)return jump(7);
+ if(k===7){if(tar){const w=(dose-.1)*cl((t-1)/4)**.9;ground=w>=1?+w.toFixed(1):null}jump(4)}};
+let lt=0,ends0=[];
+const PV={bag2:()=>useBag(bag2()),pause:()=>run=!run,fast:()=>fast=!fast,bat:()=>{SG.dev[0].b=SG.dev[0].b<=15?80:8;drawAll();refit()},probe:()=>{SG.dev[1].on=probe?0:1;drawAll();probe=!probe;hot=false;jump(3)},scale:()=>{if(linked()){if(k===4&&t>0){lw=weight(t);lt=t;ends0=P.map(p=>[...p])}SG.dev[0].on=0}else SG.dev[0].on=1;drawAll();refit()},later:()=>lockS()};
+root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+ if(b.classList.contains('col'))return goTo(+d.g);if(d.all)return leave();if(d.p)return go1(+d.p);if(d.pick)return pick=+d.pick,go1(3);if(d.edit){hpB=true;hp=pro;drawP();return go('Hp')}if(d.pv){PV[d.pv]();return draw()}
+ if(d.a){act(d.a);if(k===0&&pg===3)go1(1);return}if(d.emp){const x=ask.shift();if(d.emp==='1')emptyBag(co,x);return refit()}
+ if(b.id==='bk')return prev();if(b.id==='lv')return leave();
+ if(b.id==='tare'){tar=true;t=0;if(k===1){bw=0;srcs=[];dose=null}if(k===2){cw=0;wdone=false}if(k===7)ground=null;return draw()}
+ if(b.id==='key')return next1();if(d.k){run=true;jump(+d.k)}});
+addEventListener('resize',refit);
+let last=0,ac=0;const tick=n=>{const dt0=Math.min(.2,(n-last)/1000),dt=dt0*(fast&&k?5:1);last=n;if(vis&&k===0&&pg===1)turn(dt0);if(k!==3)gv=grind;else if(!(drag&&moved)&&gv!==grind){gv=still||Math.abs(grind-gv)<.01?grind:gv+(grind-gv)*Math.min(1,dt0*14);draw()}
+ if(run&&(vis||live)){now+=dt0;const on=linked();if(on||k===3||k===4&&t>0)t+=dt*(k===4&&t>0&&!fast?2:1);
+  if(on&&tar&&k===1&&t>.8){if(purge){if(bw>peak-.5)bw=Math.max(peak-.5,bw-dt*.35)}else if(bw<capB())bw=Math.min(capB(),bw+dt*3)}
+  if(on&&tar&&k===2&&!mix&&t>1){const c=goal()+.2;if(cw<c)cw=Math.min(c,cw+dt*5)}
+  if((k===3||k===7)&&probe){if(up){temp=Math.min(99,temp+dt*9);if(temp>=99&&(hold+=dt)>1.2)up=false,hold=0}else if(re){temp+=dt*1.3;if(temp>=tgt)temp=tgt,re=false}else if(temp>tgt+.2||!dip){temp-=dt*.7;if(temp<=tgt-3)temp=tgt-3,dip=true,hold=0}else if(under()>1&&(hold+=dt)>3)re=true,hold=0}
+  if(k===1&&bw>1)live=true;if(k===4&&on&&t>=END)jump(5);ac+=dt0;if(ac>.03){ac=0;draw();drawRun(1)}}
+ if(vis&&follow(dt0))picture();requestAnimationFrame(tick)};
+document.fonts?.ready.then(refit);requestAnimationFrame(n=>{last=n;tick(n)});
+return{
+ /* a new brew of this coffee, set up like its last one, or like the last brew of any coffee */
+ open(name,bags){co=name;const own=HB.filter(x=>CF[x.c][0]===name),l=own[0]||HB[0];ALL=own.map(x=>[dn(x),x.w.toFixed(1),x.n,x.s??60,x.k??93,mmss(x.t),x.rate,x.words.join(', ').toLowerCase(),x.b,x.g,x.p]);LOG=BRW.map((_,b)=>GR.map((_,g)=>ALL.filter(x=>x[8]===b&&x[9]===g)));
+  bagL=bags;const c=bags.findIndex(b=>b.k===-1);bag=Math.max(0,c);brw=SG.brw.includes(l.b)?l.b:SG.brw[0];grd=SG.grd.includes(l.g)?l.g:SG.grd[0];pro=Math.max(0,SG.pro.findIndex(q=>pname(q)===PRO[l.p]));str=str0=l.s??60;tgt=l.k??93;sel=0;grind=gv=now0();dv=grind;dialKey='';
+  srcs=[];bw=peak=0;dose=ground=null;wdone=hot=false;mix=false;cw=0;rec=null;ask=[];live=false;run=!still;fast=false;pg=1;k=0;t=0},
+ show(){vis=true;if(!SG.pro[pro])pro=0;probe=SG.dev[1].on===1;refit();requestAnimationFrame(refit)},hide(){vis=false},ok:()=>!!co,stop:stopB,resume(){go('Bw')},
+ /* for the strip on the other pages */
+ info:()=>live&&!vis?{co,icon:IC[k||1],c:STEPC[k||1],used:srcs.length||bw>1,l:k===4?`Pour, ${mm(Math.max(0,t))}`:k===3&&probe?`Heat and grind, ${Math.round(temp)} °C`:nameOf()||'Beans'}:null,live:()=>live,
+ test:f=>f(x=>eval(x))}
+})();
+const show=()=>{if(sp&&!sp.off&&!['S','I'].includes(location.hash.slice(1)))sp.off=true;document.querySelectorAll('.scr').forEach(e=>e.classList.toggle('on',e.id===at0()));const k=at0(),t=trail.at(-1);if(t?.s===k){trail.pop();if(k==='O'){cur=t.cur;drawO()}if(k==='V'){vb=t.vb;drawV()}if(scr(k))scr(k).scrollTop=t.y}else if(k==='O')drawO();else if('MRN'.includes(k))trail.length=0;k==='Bw'?BR.show():BR.hide();drawRun()};addEventListener('hashchange',show);addEventListener('resize',()=>drawRun());show();
+</script></body></html>

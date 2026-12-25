@@ -1,0 +1,11 @@
+# access token of the live test page
+docs/mockups/live/token
+# build output
+build/
+.gradle/
+.kotlin/
+local.properties
+*.apk
+*.jks
+*.keystore
+keystore.properties
