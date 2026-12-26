@@ -84,7 +84,7 @@ function draw(){const tea=page!=='scale',steep=page==='steep',bigTime=steep&&!bo
 // ---- dials. Each keeps its own place, so changing from one to the other never spins
 const seen={};
 // no zooming while weighing: the leaves have their own fine scale, everything else shares one
-const weight=()=>{const fine=page==='leaves';return{id:'w',at:Math.max(0,W()),per:fine?.05:.0125,steps:fine?[1,5]:[5,25],unit:' g',col:fine?'#8fb661':page==='scale'?'#d5d2d2':'#4f86f0',max:3000}};
+const weight=()=>{const fine=page==='leaves';return{id:'w',at:Math.max(0,W()),per:fine?.16:.0125,steps:fine?[.2,1]:[5,25],unit:' g',col:fine?'#8fb661':page==='scale'?'#d5d2d2':'#4f86f0',max:3000}};
 const timer=()=>{const l=drag??(run()?Math.max(0,left())/60:mins);return{id:'t',at:l,per:way==='apart'?.5:way==='close'?.64:.5,steps:[1/6,.5],time:true,col:'#c9853a',max:9}};
 let drag=null;
 // flip: the rim is at the bottom and the marker points up at it
@@ -97,7 +97,7 @@ function dials(c,R,flip){const d=devicePixelRatio||1,w=c.clientWidth,h=+c.datase
     s.in=Math.min(1,s.in+dt/250);
     // the turn has a top speed, so a cup put down doesn't make it spin
     const per=s.per,most=8*dt/1000/per;s.at+=drag!=null&&o.id==='t'?o.at-s.at:cl((o.at-s.at)*(1-Math.exp(-dt/65)),-most,most);
-    const r=R0-i*92,A=v=>-Math.PI/2+(v-s.at)*per,p=(a,q)=>[x+Math.cos(a)*q,Y(y+Math.sin(a)*q)],fade=(v,a,b)=>cl((v-a)/(b-a),0,1),text=v=>o.time?clock(Math.round(v*60)):v+o.unit;
+    const r=R0-i*92,A=v=>-Math.PI/2+(v-s.at)*per,p=(a,q)=>[x+Math.cos(a)*q,Y(y+Math.sin(a)*q)],fade=(v,a,b)=>cl((v-a)/(b-a),0,1),text=v=>o.time?clock(Math.round(v*60)):Math.round(v)+o.unit;
     g.fillStyle='#151516';arc(r,0,7);g.fill();if(i){g.strokeStyle='#38383d';g.lineWidth=1.5;g.stroke()}
     const a0=Math.max(A(0),-2.6),a1=-Math.PI/2;if(a1>a0){g.lineWidth=24;g.strokeStyle=o.col;arc(r-17,a0,a1);g.stroke()}
     g.textAlign='center';const V=.75/per,each=(st,fn)=>{for(let k=Math.max(0,Math.ceil((s.at-V)/st)),e=Math.min(Math.round(o.max/st),Math.floor((s.at+V)/st));k<=e;k++)fn(k*st,k)};
