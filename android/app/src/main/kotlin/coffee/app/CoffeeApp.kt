@@ -1,5 +1,6 @@
 package coffee.app
 
+import androidx.core.content.edit
 import android.app.Application
 import android.content.Context
 import android.content.Intent
@@ -26,14 +27,16 @@ class CoffeeApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Channels.create(this)
-        val db = Repo.open(this); repo = Repo(db, scope); reminder = Reminder(this)
+        val kept = getSharedPreferences("server", MODE_PRIVATE)
+        // starting empty it no longer knows the server's copy, so that one isn't replaced without asking
+        val db = Repo.open(this) { kept.edit(commit = true) { remove("rev") } }; repo = Repo(db, scope); reminder = Reminder(this)
         scale = Scale(BleWire(this, scope, "TIMEMORE", Dot.SERVICE, listOf(Dot.NOTIFY), { repo.library.value.settings.scale }) { a -> repo.settings { it.copy(scale = a) } }, scope)
         thermometer = Thermometer(BleWire(this, scope, Thermo.NAME, Thermo.SERVICE, listOf(Thermo.EVENTS, Thermo.TEMPS), { repo.library.value.settings.thermometer }) { a -> repo.settings { it.copy(thermometer = a) } }, scope)
         splitter = Splitter(repo, scale, scope)
         holder = BrewHolder(repo, scale, thermometer, File(filesDir, "brew.json"), scope,
             onSaved = { row -> reminder.plan(row, repo.library.value.coffee(row.coffeeId)?.coffee?.name.orEmpty(), repo.library.value.settings.reminderMin) },
             onReady = { getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 180, 120, 180), -1)) }, onUndone = { reminder.cancel(it) })
-        server = Server(db, repo, getSharedPreferences("server", MODE_PRIVATE), scope, filesDir, { holder.brew.value != null || splitter.state.value != null })
+        server = Server(db, repo, kept, scope, filesDir, { holder.brew.value != null || splitter.state.value != null })
         scope.launch { repo.prepare(); repo.library.first { it.loaded }; holder.resume() }
         scope.launch { holder.brew.map { it?.live == true }.distinctUntilChanged().filter { it }.collect { keepAlive() } }
     }

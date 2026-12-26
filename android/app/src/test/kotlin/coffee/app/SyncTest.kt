@@ -25,7 +25,7 @@ class SyncTest {
         suspend fun connect() { repo.prepare(); repo.library.first { it.loaded }; server.connect("127.0.0.1:${nas.value.address.port}") }
         suspend fun coffees(n: Int) { withTimeout(5000) { repo.library.first { it.coffees.size == n } } }
     }
-    @After fun close() { scope.cancel(); if (nas.isInitialized()) nas.value.stop(0); dbs.forEach { it.close() } }
+    @After fun close() { runBlocking { scope.coroutineContext.job.cancelAndJoin() }; if (nas.isInitialized()) nas.value.stop(0); dbs.forEach { it.close() } }
 
     @Test fun `everything comes back on a new phone`() = runBlocking {
         val a = Phone("a"); a.repo.prepare(); Sample.fill(a.db); a.coffees(5); a.connect(); a.wait(Sync.Done::class.java); assertEquals(5, store.about().coffees)
@@ -51,7 +51,7 @@ class SyncTest {
         val other = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress(0), 0).apply { createContext("/") { x -> val b = "<html>router</html>".toByteArray(); x.sendResponseHeaders(200, b.size.toLong()); x.responseBody.write(b); x.close() }; start() }
         val a = Phone("a"); a.repo.addCoffee(Coffee(name = "One"), 2500, null, null); a.coffees(1); a.server.connect("127.0.0.1:${other.address.port}"); assertEquals("Not a coffee server", a.wait(Sync.Trouble::class.java).text); other.stop(0)
         store.put("""{"format":99,"coffees":[],"brews":[]}""".toByteArray(), ""); a.connect(); a.wait(Sync.Ask::class.java); a.server.takeServer().join(); assertTrue(a.server.state.value is Sync.Trouble); assertEquals(1, a.db.copy().coffees.size)
-        store.put("""{"format":1,"coffees":[{"id":1,"name":"A"}],"bags":[{"id":1,"coffeeId":7,"startTenths":5}],"brews":[],"draws":[],"profiles":[],"settings":[]}""".toByteArray(), store.about().rev); a.server.sync(); a.wait(Sync.Ask::class.java); runCatching { a.server.takeServer().join() }; assertEquals("a broken copy changes nothing", "One", a.db.copy().coffees.single().name)
+        store.put("""{"format":3,"coffees":[{"id":1,"name":"A"}],"bags":[{"id":1,"coffeeId":7,"startTenths":5}],"brews":[],"draws":[],"profiles":[],"words":[],"settings":[]}""".toByteArray(), store.about().rev); a.server.sync(); a.wait(Sync.Ask::class.java); runCatching { a.server.takeServer().join() }; assertEquals("a broken copy changes nothing", "One", a.db.copy().coffees.single().name)
     }
     @Test fun addresses() { mapOf("nas" to "http://nas:8420", " 192.168.1.20 " to "http://192.168.1.20:8420", "nas:9000" to "http://nas:9000", "https://coffee.example/" to "https://coffee.example", "http://nas" to "http://nas", "" to null, "my nas" to null, "ftp://nas" to null, "nas/coffee" to null).forEach { (t, a) -> assertEquals(t, a, Server.address(t)) } }
 }

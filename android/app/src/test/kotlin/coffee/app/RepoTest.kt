@@ -20,7 +20,7 @@ class RepoTest {
     private var day = LocalDate.of(2026, 12, 26)
     private var tick = 0L
     private val repo = Repo(db, scope) { day.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() + tick++ * 1000 }
-    @After fun close() { scope.cancel(); db.close() }
+    @After fun close() { runBlocking { scope.coroutineContext.job.cancelAndJoin() }; db.close() }
 
     private fun run(f: suspend () -> Unit) = runBlocking { repo.prepare(); f() }
     private suspend fun lib(until: (Library) -> Boolean = { true }) = withTimeout(5000) { repo.library.first { it.loaded && until(it) } }
@@ -31,19 +31,13 @@ class RepoTest {
         Brew(c, "Kenya Kiambu", bag, Brewer.V60, Grinder.Ode2, Profile.defaults[0], 16, 60, 93, step = Step.Done, parts = parts, weighed = parts.sumOf { it.tenths }, dose = parts.sumOf { it.tenths } - 5,
             mixed = Mixed(2350, 63), kettleAt = kettle, track = Track(phase = Phase.Ended, t0 = 1, starts = listOf(0.0, 35.0), stops = listOf(9.0, 45.0), totals = listOf(46.0, 90.0), ended = Ended(120.0, 900, false)))
 
-    @Test fun `what an older app saved is still there`() = runBlocking {
-        val c = RuntimeEnvironment.getApplication(); val f = c.getDatabasePath("old.db").apply { parentFile!!.mkdirs() }
-        // built from the description of the first version
-        val v1 = org.json.JSONObject(java.io.File("schemas/coffee.app.data.Db/1.json").readText()).getJSONObject("database"); android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(f, null).use { d ->
-            v1.getJSONArray("entities").let { e -> (0 until e.length()).map(e::getJSONObject) }.forEach { e -> val t = e.getString("tableName"); d.execSQL(e.getString("createSql").replace("\${TABLE_NAME}", t)); e.optJSONArray("indices")?.let { x -> (0 until x.length()).forEach { d.execSQL(x.getJSONObject(it).getString("createSql").replace("\${TABLE_NAME}", t)) } } }
-            v1.getJSONArray("setupQueries").let { q -> (0 until q.length()).forEach { d.execSQL(q.getString(it)) } }; d.version = 1
-            d.execSQL("insert into Coffee(id,name,taste,process,country,region,farm,variety,altitude,harvest,roaster,roastedFor,decaf) values(4,'Kenya','Maliny, czerwone porzeczki','myta','Kenia','Kirinyaga','Kaguyu','SL-28, sl 34','1700–1900 m n.p.m.','październik 2025','HAYB','Przelew',1)"); d.execSQL("insert into Coffee(id,name,taste,process,country,region,farm,variety,altitude,harvest,roaster,roastedFor,decaf) values(5,'Brazil','','','','','','','','','','',0)"); d.execSQL("insert into BagRow(id,coffeeId,startTenths,usedTenths,roasted,lastUsed) values(2,4,2500,300,20000,5)") }
-        val now = Room.databaseBuilder(c, Db::class.java, "old.db").addMigrations(StructuredFacts).allowMainThreadQueries().build(); try { val x = now.copy(); assertEquals(listOf(KENYA, Coffee(5, "Brazil")), x.coffees); assertEquals(6, now.rows().add(Coffee(name = "New", website = "https://a.example/new"))); assertEquals("https://a.example/new", now.rows().coffee(6)!!.website); assertEquals(2200, x.bags.single().bag().leftTenths) } finally { now.close(); c.deleteDatabase("old.db") }
+    @Test fun `what another version saved is gone, and that's told`() = runBlocking {
+        val c = RuntimeEnvironment.getApplication(); android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(c.getDatabasePath("old.db").apply { parentFile!!.mkdirs() }, null).use { it.execSQL("create table Coffee(id integer primary key, name text)"); it.execSQL("insert into Coffee values(1, 'Kenya')"); it.version = 4 }
+        var told = 0; repeat(2) { val now = Repo.open(c, "old.db") { told++ }; try { if (it == 0) assertEquals(0, now.copy().coffees.size) else assertEquals("Brazil", now.copy().coffees.single().name); if (it == 0) now.rows().add(Coffee(name = "Brazil")) } finally { now.close() } }
+        assertEquals("only the first time", 1, told); c.deleteDatabase("old.db"); Unit
     }
-    private val KENYA = Coffee(4, "Kenya", listOf("maliny", "czerwone porzeczki"), "Washed", "Kenya", "Kirinyaga", "Kaguyu", listOf("SL28", "SL34"), 1700, 1900, "Oct 2025", "HAYB", "Filter", true)
-    @Test fun `a copy an older app made can be restored`() = runBlocking {
-        val old = """{"format":1,"coffees":[{"id":4,"name":"Kenya","taste":"Maliny, czerwone porzeczki","process":"myta","country":"Kenia","region":"Kirinyaga","farm":"Kaguyu","variety":"SL-28, sl 34","altitude":"1700–1900 m n.p.m.","harvest":"październik 2025","roaster":"HAYB","roastedFor":"Przelew","decaf":true,"score":""}],"bags":[],"brews":[],"draws":[],"profiles":[],"settings":[]}"""
-        val c = Copy.read(old); assertEquals(listOf(KENYA), c.coffees); assertEquals(Copy.FORMAT, c.format); assertEquals(c, Copy.read(json.encodeToString(Copy.serializer(), c))); listOf("[]", "{}", "{\"format\":1}", "x").forEach { try { Copy.read(it); fail(it) } catch (_: IllegalArgumentException) { } }
+    @Test fun `only a copy from this version is read`() { val c = Copy(coffees = listOf(Coffee(4, "Kenya")), bags = emptyList(), brews = emptyList(), draws = emptyList(), profiles = emptyList(), words = TasteWord.PRESETS, settings = emptyList()); val s = json.encodeToString(Copy.serializer(), c); assertEquals(c, Copy.read(s))
+        listOf("[]", "{}", "{\"format\":1}", "x", s.replace("\"format\":3", "\"format\":2"), s.replace("\"format\":3", "\"format\":4")).forEach { try { Copy.read(it); fail(it) } catch (_: IllegalArgumentException) { } }
     }
     @Test fun `beans from two bags are as old as the older ones`() = run {
         val c = kenya(); val young = bagOf(c); val old = repo.addBag(c, 2500, LocalDate.of(2026, 11, 20), null)
@@ -122,9 +116,12 @@ class RepoTest {
         repo.saveProfile(Profile.defaults[0]); assertEquals(4, lib { it.profiles.size == 4 }.profiles.size)
     }
 
-    @Test fun `settings from before the subtitles have the usual ones`() {
-        val s = json.decodeFromString(Settings.serializer(), """{"words":["Sour","Cherry"]}"""); assertEquals("like lemon", s.hints["Sour"]); assertNull(s.hints["Cherry"])
-        val none = s.copy(hints = emptyMap()); assertEquals(none, json.decodeFromString(Settings.serializer(), json.encodeToString(Settings.serializer(), none)))
+    @Test fun `only what's missing is filled in`() {
+        val c = Coffee(1, "Kenya", process = "Washed", country = "Kenya"); val found = mapOf(coffee.core.Info.Name to "Other", coffee.core.Info.Process to "Natural", coffee.core.Info.Country to "Kenya", coffee.core.Info.Region to "Kirinyaga", coffee.core.Info.Score to "87.5")
+        assertEquals(c.copy(region = "Kirinyaga", score = 87.5), c.filled(found)); assertEquals("a region of another country", c.copy(score = 87.5), c.filled(found + (coffee.core.Info.Country to "Peru"))); assertEquals("Kirinyaga", Coffee(1, "K").filled(found).region)
+    }
+    @Test fun `words are never lost`() = run {
+        assertEquals(TasteWord.PRESETS, lib { it.words.isNotEmpty() }.words); repo.words { l -> l.take(1).map { it.copy(name = "Acidic") } }; assertEquals(listOf("Acidic", "Bitter", "Dry", "Weak", "Strong", "Flat"), lib { it.words[0].name == "Acidic" }.words.map { it.name })
     }
     @Test fun `settings are kept`() = run {
         repo.settings { it.copy(extraG = 20, reminderMin = null, grinders = listOf(Grinder.K6)) }

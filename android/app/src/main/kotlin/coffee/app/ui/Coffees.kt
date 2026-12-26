@@ -198,14 +198,24 @@ private fun CoffeeView.details(today: LocalDate) = (Info.FACTS.map { it.title to
     } }
 }
 
-interface EditActions { fun done(); fun save(c: Coffee, ok: (Boolean) -> Unit); fun roasted(b: Bag, d: LocalDate?); fun empty(b: Bag); fun undo(b: Bag) }
-/** Everything typed counts at once. Marking a bag as empty is rare, so it's at the very end. */
-@Composable fun EditPage(v: CoffeeView, lib: Library, today: LocalDate, inUse: Long?, on: EditActions) {
-    var c by remember { mutableStateOf(v.coffee) }; var taken by remember { mutableStateOf(false) }; val scroll = rememberScrollState(); val context = LocalContext.current; var pick by rememberSaveable { mutableStateOf<Info?>(null) }; fun set(n: Coffee) { c = n; on.save(n) { taken = !it && n.name.isNotBlank() } }
+interface EditActions { fun done(); fun set(c: Coffee); fun roasted(b: Bag, d: LocalDate?); fun empty(b: Bag); fun undo(b: Bag); /** Read what's missing. */ fun scan(); fun web(); fun unfill() }
+/** What was filled in by reading the bag or a website. Null: nothing was read yet. */
+class Filled(val facts: Set<Info> = emptySet(), val website: Boolean = false) { val names get() = facts.sorted().map { it.title } + listOfNotNull("Website".takeIf { website }) }
+/** Everything typed counts at once. [taken]: another coffee has the name. Marking a bag as empty is rare, so it's at the very end. */
+@Composable fun EditPage(v: CoffeeView, c: Coffee, taken: Boolean, lib: Library, today: LocalDate, inUse: Long?, reading: Reading, filled: Filled?, on: EditActions) {
+    val scroll = rememberScrollState(); val context = LocalContext.current; var pick by rememberSaveable { mutableStateOf<Info?>(null) }; val set = on::set
     pick?.let { i -> return PickFact(i, c.fact(i), c.country, lib.had(i, c.country), { set(c.with(i, it)) }) { pick = null } }
     Column(Modifier.fillMaxSize().imePadding()) {
     BackBar(null, "Done", on::done)
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(18.dp, 0.dp, 18.dp, 18.dp)) {
+        if (filled != null || (Info.FACTS + Info.Taste).any { c.fact(it).isEmpty() }) Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), Arrangement.spacedBy(8.dp)) {
+            Tile(Modifier.weight(1f), onClick = on::scan) { Ic(R.drawable.ic_camera, 21, C.soft); T("Scan bag", 17, weight = W5) }; Tile(Modifier.weight(1f), onClick = on::web) { Ic(R.drawable.ic_web, 21, C.soft); T("Website", 17, weight = W5) }
+        }
+        if (reading.on || reading.trouble.isNotEmpty()) ReadingLine(reading, Modifier.padding(bottom = 12.dp))
+        if (filled != null && (filled.names.isNotEmpty() || !reading.on && reading.trouble.isEmpty())) Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { if (filled.names.isEmpty()) T("Nothing new found", 16, C.mut) else { T("Filled in", 14, C.mut); T(filled.names.joinToString(), 16, height = 1.25) } }
+            if (filled.names.isNotEmpty()) Small("Undo", color = C.tile, label = "Undo filling in", onClick = on::unfill)
+        }
         Field("Name", c.name, big = true) { set(c.copy(name = it)) }; if (taken) T("Another coffee has this name", 15, C.warn, modifier = Modifier.padding(top = 5.dp))
         val b = v.main
         if (b != null) Picked("Roasted", b.roasted?.short(today).orEmpty(), Modifier.fillMaxWidth()) { pickDate(context, b.roasted, today) { on.roasted(b, it) } }

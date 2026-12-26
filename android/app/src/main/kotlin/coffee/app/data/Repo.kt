@@ -2,7 +2,9 @@ package coffee.app.data
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.RoomDatabase
 import androidx.room.withTransaction
+import androidx.sqlite.SQLiteConnection
 import coffee.core.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.*
@@ -21,14 +23,15 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     val library: StateFlow<Library> = combine(rows.coffees(), rows.bags(), rows.brews(), rows.profiles(), rows.settings()) { c, g, b, p, s ->
         val bags = g.groupBy { it.coffeeId }; val brews = b.groupBy { it.coffeeId }
         Library(c.map { CoffeeView(it, bags[it.id].orEmpty().map(BagRow::bag), brews[it.id].orEmpty()) }, b,
-            p.map { Profile(it.id, it.pours) }, s.settings(), true)
-    }.stateIn(scope, SharingStarted.Eagerly, Library())
+            p.map { Profile(it.id, it.pours) }, s.settings(), loaded = true)
+    }.combine(rows.words()) { l, w -> l.copy(words = w) }.stateIn(scope, SharingStarted.Eagerly, Library())
 
-    /** The profiles the app starts with. Only on the very first start: deleted ones stay deleted. */
+    /** The profiles and taste words the app starts with. Only on the very first start: deleted ones stay deleted. */
     suspend fun prepare() = db.withTransaction {
         if (rows.profileCount() == 0 && rows.settings().first().isEmpty()) {
             Profile.defaults.forEachIndexed { i, p -> rows.add(ProfileRow(p.id, p.pours, i)) }
             rows.set(SettingRow(SETTINGS, json.encodeToString(Settings.serializer(), Settings())))
+            if (rows.words().first().isEmpty()) rows.set(TasteWord.PRESETS)
         }
     }
 
@@ -114,7 +117,18 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
         }
     }
     suspend fun rate(brewId: Long, r: Rating?) = brew(brewId) { it.copy(rating = r) }
-    suspend fun taste(brewId: Long, words: List<String>, note: String) = brew(brewId) { it.copy(words = words, note = note) }
+    suspend fun taste(brewId: Long, words: List<Long>, note: String) = brew(brewId) { it.copy(words = words, note = note) }
+
+    // taste words
+
+    /** Changes and adds. One that's missing in what [change] gives back stays as it was. */
+    suspend fun words(change: (List<TasteWord>) -> List<TasteWord>) = db.withTransaction { val old = rows.words().first(); rows.set(change(old).filter { it !in old }) }
+    /** A word typed on a brew. It's new, or one there is already, out of the archive again if it was there. */
+    suspend fun word(brewId: Long, name: String) = db.withTransaction { val all = rows.words().first(); val old = all.named(name)
+        val w = when { old == null -> TasteWord((all.maxOfOrNull { it.id } ?: 0) + 1, name.trim(), position = all.next()); old.archived -> old.copy(archived = false, position = all.next()); else -> old }
+        if (w != old) rows.set(listOf(w)); brew(brewId) { if (w.id in it.words) it else it.copy(words = it.words + w.id) }
+    }
+    private fun List<TasteWord>.next() = (maxOfOrNull { it.position } ?: -1) + 1
     private suspend fun brew(id: Long, change: (BrewRow) -> BrewRow) = db.withTransaction { rows.brew(id)?.let { rows.set(change(it)) }; Unit }
 
     // profiles
@@ -129,6 +143,8 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
 
     companion object {
         private const val SETTINGS = "settings"
-        fun open(context: Context) = Room.databaseBuilder(context, Db::class.java, "coffee.db").addMigrations(StructuredFacts).build()
+        /** [reset]: it was made by another version of the app and starts empty. */
+        fun open(context: Context, name: String = "coffee.db", reset: () -> Unit) = Room.databaseBuilder(context, Db::class.java, name).fallbackToDestructiveMigration(true)
+            .addCallback(object : RoomDatabase.Callback() { override fun onDestructiveMigration(connection: SQLiteConnection) = reset() }).build()
     }
 }

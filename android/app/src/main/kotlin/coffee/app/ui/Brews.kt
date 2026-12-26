@@ -54,7 +54,7 @@ private fun Library.hits(f: Filters) = brews.filter { f.fits(it, coffee(it.coffe
     Big(if (n == 0) "No brews" else "Show $n ${if (n == 1) "brew" else "brews"}", Modifier.fillMaxWidth().padding(18.dp, 10.dp, 18.dp, 18.dp), enabled = n > 0, onClick = back)
 }
 
-interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun taste(words: List<String>, note: String); fun newWord(w: String); fun correct(change: (BrewRow) -> BrewRow); fun delete(beansBack: Boolean) }
+interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun taste(words: List<Long>, note: String); /** One that was typed. */ fun word(w: String); fun correct(change: (BrewRow) -> BrewRow); fun delete(beansBack: Boolean) }
 
 /** One brew. Edit changes how it was and what it was made with. What the scale measured stays. An unrated one opens ready to be rated. [beans]: what it took off the bags. */
 @Composable fun BrewPage(b: BrewRow, lib: Library, today: LocalDate, edit0: Boolean, linked0: Boolean, beans: Int, on: BrewPageActions) {
@@ -82,7 +82,7 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
                     T(b.date.dayName(today).replaceFirstChar(Char::uppercase), 17, C.mut, modifier = Modifier.padding(bottom = 14.dp))
                     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(9.dp)) { Rating.entries.forEach { r -> Column(Modifier.weight(1f).background(if (b.rating == r) C.chosen else C.tile, RoundedCornerShape(18.dp)).tap(selected = b.rating == r) { if (!edit) { edit = true; rating = true }; on.rate(r) }.padding(0.dp, 14.dp, 0.dp, 11.dp), Arrangement.spacedBy(7.dp), Alignment.CenterHorizontally) { Circle(r, 34); T(r.name, 18, weight = W6) } } }
                 }
-                if (edit) { Taste(b, lib.settings.words, lib.settings.hints, on); Made(b, on) { focus.clearFocus(); pick = it }
+                if (edit) { Taste(b, lib.words, on); Made(b, on) { focus.clearFocus(); pick = it }
                     Delete("Delete brew", Modifier.onGloballyPositioned { c -> page?.takeIf { it.isAttached }?.let { button = it.localBoundingBoxOf(c) } }) { focus.clearFocus(); ask = true }
                 } else Facts(b, today)
             }
@@ -95,10 +95,12 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
         } }
     }
 }
-@Composable private fun Taste(b: BrewRow, words: List<String>, hints: Map<String, String>, on: BrewPageActions) {
-    Spacer(Modifier.height(12.dp)); Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Pairs((words + b.words).distinct()) { w, m -> val c = w in b.words
-        Column(m.heightIn(50.dp).background(if (c) C.ink else C.tile, RoundedCornerShape(14.dp)).tap(selected = c) { on.taste(if (c) b.words - w else b.words + w, b.note) }.padding(14.dp, 9.dp), Arrangement.Center) { T(w, 17, if (c) C.dark else C.ink, W5, height = 1.15); hints[w]?.let { T(it, 14, if (c) C.edge else C.label, modifier = Modifier.padding(top = 2.dp)) } } } }
-    WordInput("Your own word") { w -> val known = words.find { it.equals(w, true) } ?: w.also(on::newWord); if (known !in b.words) on.taste(b.words + known, b.note) }
+@Composable private fun Taste(b: BrewRow, words: List<TasteWord>, on: BrewPageActions) {
+    // an archived one only where it's on the brew, and it stays when it's tapped off by mistake
+    val had = remember(b.id) { b.words }
+    Spacer(Modifier.height(12.dp)); Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Pairs(words.filter { !it.archived || it.id in b.words || it.id in had }.sortedBy { it.archived }) { w, m -> val c = w.id in b.words
+        Column(m.heightIn(50.dp).background(if (c) C.ink else C.tile, RoundedCornerShape(14.dp)).tap(selected = c) { on.taste(if (c) b.words - w.id else b.words + w.id, b.note) }.padding(14.dp, 9.dp), Arrangement.Center) { T(w.name, 17, if (c) C.dark else C.ink, W5, height = 1.15); if (w.hint.isNotEmpty()) T(w.hint, 14, if (c) C.edge else C.label, modifier = Modifier.padding(top = 2.dp)) } } }
+    WordInput("Your own word", onAdd = on::word)
     Field("Note", b.note, Modifier.padding(top = 4.dp), single = false) { on.taste(b.words, it) }
 }
 /** What was set by hand or can be wrong: gear, grind, water and kettle. */
@@ -119,7 +121,7 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
 @Composable private fun Facts(b: BrewRow, today: LocalDate) {
     if (b.rating != null) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Circle(b.rating, 34); T(b.rating.name, 30, weight = W6, modifier = Modifier.weight(1f)); T(b.date.dayName(today), 17, C.mut) }
-        if (b.words.isNotEmpty()) FlowRow(Modifier.padding(top = 14.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { b.words.forEach { Box(Modifier.background(C.ink, RoundedCornerShape(12.dp)).padding(14.dp, 6.dp)) { T(it, 18, C.dark, W6) } } }
+        val tastes = b.tastes(); if (tastes.isNotEmpty()) FlowRow(Modifier.padding(top = 14.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { tastes.forEach { Box(Modifier.background(C.ink, RoundedCornerShape(12.dp)).padding(14.dp, 6.dp)) { T(it, 18, C.dark, W6) } } }
         if (b.note.isNotEmpty()) T(b.note, 19, height = 1.35, modifier = Modifier.padding(top = 13.dp))
     }
     Column(Modifier.padding(0.dp, 20.dp, 0.dp, 18.dp), Arrangement.spacedBy(9.dp)) {

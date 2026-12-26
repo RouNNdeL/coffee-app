@@ -49,7 +49,7 @@ private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp t
             line("Extra water", { icon(R.drawable.ic_set_water) }, { text("${s.extraG} g") }) { Step2("Extra water", unit("${s.extraG}", "g", 17.sp)) { d -> set { it.copy(extraG = (it.extraG + 5 * d).coerceIn(0, 60)) } } }
             line("Rating reminder", { icon(R.drawable.ic_set_reminder) }, { text(s.reminderMin?.let { "$it min" } ?: "Off") }) { Step2("Rating reminder", s.reminderMin?.let { unit("$it", "min", 17.sp) } ?: AnnotatedString("Off")) { d -> set { x -> x.copy(reminderMin = ((x.reminderMin ?: 0) + 5 * d).coerceIn(0, 60).takeIf { it > 0 }) } } }
             Rule(C.seam)
-            OpensOut("words", C.tile, Modifier.fillMaxWidth().tap(onClick = words)) { SetRow("Taste words", { icon(R.drawable.ic_set_words) }) { text("${s.words.size}"); Ic(R.drawable.ic_right, 20, C.mut) } }
+            OpensOut("words", C.tile, Modifier.fillMaxWidth().tap(onClick = words)) { SetRow("Taste words", { icon(R.drawable.ic_set_words) }) { text("${lib.words.count { !it.archived }}"); Ic(R.drawable.ic_right, 20, C.mut) } }
         }
         head("App"); Column(box) {
             Switch("Animations", R.drawable.ic_set_motion, s.motion) { set { it.copy(motion = !it.motion) } }

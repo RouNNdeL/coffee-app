@@ -81,7 +81,7 @@ private val PANEL = 306.dp
 
 /** Hold the camera at the bag and turn it: what's recognised lights up and fills the list below. [web]: already known from the shop's page. */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun ScanPage(reader: LabelReader, web: Map<Info, String>, today: LocalDate, viewfinder: @Composable ((List<Seen>, String?) -> Unit) -> Unit, back: () -> Unit, open: (String?) -> Unit, next: () -> Unit) {
+@Composable fun ScanPage(reader: LabelReader, web: Map<Info, String>, today: LocalDate, viewfinder: @Composable ((List<Seen>, String?) -> Unit) -> Unit, back: () -> Unit, open: (String?) -> Unit, /** What the button says as long as nothing is known. */ none: String = "Type it in", next: () -> Unit) {
     var lines by remember { mutableStateOf(emptyList<Seen>()) }; var found by remember { mutableStateOf(reader.found) }; var showing by remember { mutableStateOf(emptyList<Hit>()) }; var picked by remember { mutableStateOf<Seen?>(null) }; var code by remember { mutableStateOf<String?>(null) }
     val touch = LocalHapticFeedback.current; var had by remember { mutableIntStateOf(found.size) }
     LaunchedEffect(found.size) { if (found.size > had) touch.performHapticFeedback(HapticFeedbackType.SegmentTick); had = found.size }
@@ -98,18 +98,18 @@ private val PANEL = 306.dp
                 T(p.text, 19, weight = W6, lines = 2)
                 FlowRow(Modifier.weight(1f, false), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { CHOICES.filter { Facts.fix(it, p.text) != null }.forEach { i -> Small(i.title, color = C.tile, size = 16) { reader.fix(i, p.text); found = reader.found; picked = null } } }
                 Big("Cancel", Modifier.fillMaxWidth(), false) { picked = null }
-            } else found.let { reader.over(web) }.let { Known(it, today, if (it.isEmpty()) "Type it in" else "Next", on = next) }
+            } else found.let { reader.over(web) }.let { Known(it, today, if (it.isEmpty()) none else "Next", on = next) }
         }
     }
 }
 
 /** A shop's page, opened like in a browser. Its text goes to [read] once per page, as soon as the page stops growing. */
-@Composable fun ShopPage(url: String, known: Map<Info, String>, today: LocalDate, reading: Reading, page: @Composable (String, (Site) -> Unit) -> Unit, back: () -> Unit, read: (Site) -> Unit, next: () -> Unit) {
+@Composable fun ShopPage(url: String, known: Map<Info, String>, today: LocalDate, reading: Reading, page: @Composable (String, (Site) -> Unit) -> Unit, back: () -> Unit, read: (Site) -> Unit, none: String = "Type it in", next: () -> Unit) {
     var seen by remember { mutableStateOf<Site?>(null) }; val on by rememberUpdatedState(read)
     LaunchedEffect(seen?.url) { var last = -1; for (i in 0..7) { val n = seen?.lines?.size ?: return@LaunchedEffect; if (n > 3 && n == last) break; last = n; delay(1500) }; seen?.let(on) }
     Column(Modifier.fillMaxSize()) {
         BackBar(back)
-        Looking(PANEL, { page(url) { seen = it } }) { Known(known, today, if (known.isEmpty()) "Type it in" else "Next", reading, { seen?.let(on) }, next) }
+        Looking(PANEL, { page(url) { seen = it } }) { Known(known, today, if (known.isEmpty()) none else "Next", reading, { seen?.let(on) }, next) }
     }
 }
 @Composable fun LinkPage(back: () -> Unit, open: (String) -> Unit) = Column(Modifier.fillMaxSize().imePadding()) {

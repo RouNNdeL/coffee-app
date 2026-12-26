@@ -24,20 +24,18 @@ object DaySerializer : KSerializer<LocalDate> {
 }
 /** Everything the app keeps, as one text. The same data always gives the same text. */
 @Serializable data class Copy(
-    val format: Int = FORMAT, val coffees: List<Coffee>, val bags: List<BagRow>, val brews: List<BrewRow>, val draws: List<DrawRow>, val profiles: List<ProfileRow>, val settings: List<SettingRow>,
+    val format: Int = FORMAT, val coffees: List<Coffee>, val bags: List<BagRow>, val brews: List<BrewRow>, val draws: List<DrawRow>, val profiles: List<ProfileRow>, val words: List<TasteWord>, val settings: List<SettingRow>,
 ) { companion object {
-    const val FORMAT = 2
-    /** Also a copy an older app made. */
-    fun read(text: String): Copy { val o = json.parseToJsonElement(text).jsonObject; if (o["format"]?.jsonPrimitive?.intOrNull != 1) return json.decodeFromJsonElement(serializer(), o)
-        return json.decodeFromJsonElement(serializer(), JsonObject(o - "coffees" + ("format" to JsonPrimitive(FORMAT)) + ("coffees" to JsonArray(emptyList())))).copy(coffees = requireNotNull(o["coffees"]).jsonArray.map { x -> val c = x.jsonObject; fun s(k: String): String? { return c[k]?.jsonPrimitive?.contentOrNull }; Coffee.old(requireNotNull(s("id")).toLong(), requireNotNull(s("name")), s("decaf") == "true", ::s) }) }
+    const val FORMAT = 3
+    /** Only what this version of the app wrote. */
+    fun read(text: String): Copy = json.decodeFromString(serializer(), text).also { require(it.format == FORMAT) { "another version" } }
 } }
 
-suspend fun Db.copy(): Copy = withTransaction { val r = rows(); Copy(coffees = r.coffees().first().sortedBy { it.id }, bags = r.bags().first().sortedBy { it.id }, brews = r.brews().first().sortedBy { it.id }, draws = r.draws().sortedWith(compareBy({ it.brewId }, { it.bagId })), profiles = r.profiles().first().sortedBy { it.id }, settings = r.settings().first().sortedBy { it.name }) }
+suspend fun Db.copy(): Copy = withTransaction { val r = rows(); Copy(coffees = r.coffees().first().sortedBy { it.id }, bags = r.bags().first().sortedBy { it.id }, brews = r.brews().first().sortedBy { it.id }, draws = r.draws().sortedWith(compareBy({ it.brewId }, { it.bagId })), profiles = r.profiles().first().sortedBy { it.id }, words = r.words().first().sortedBy { it.id }, settings = r.settings().first().sortedBy { it.name }) }
 /** Replaces everything, or nothing if something's wrong with [c]. */
 suspend fun Db.restore(c: Copy) = withTransaction { val r = rows()
-    require(c.format <= Copy.FORMAT) { "newer" }
-    r.dropDraws(); r.dropBrews(); r.dropBags(); r.dropCoffees(); r.dropProfiles(); r.dropSettings()
-    c.coffees.forEach { r.add(it) }; c.bags.forEach { r.add(it) }; c.brews.forEach { r.add(it) }; r.add(c.draws); c.profiles.forEach { r.add(it) }; c.settings.forEach { r.set(it) }
+    r.dropDraws(); r.dropBrews(); r.dropBags(); r.dropCoffees(); r.dropProfiles(); r.dropWords(); r.dropSettings()
+    c.coffees.forEach { r.add(it) }; c.bags.forEach { r.add(it) }; c.brews.forEach { r.add(it) }; r.add(c.draws); c.profiles.forEach { r.add(it) }; r.set(c.words); c.settings.forEach { r.set(it) }
 }
 
 sealed interface Sync {
@@ -75,7 +73,7 @@ class Server(private val db: Db, private val repo: Repo, private val kept: Share
     fun takeServer() = scope.launch { guarded { val a = state.value as? Sync.Ask ?: return@guarded
         if (busy()) return@guarded
         val (code, body) = call("GET", "/copy"); if (code != 200) throw IOException("$code"); if (withContext(Dispatchers.Default) { hash(body) } != a.there.rev) return@guarded ask(about())
-        val c = try { withContext(Dispatchers.Default) { Copy.read(body) }.also { require(it.format <= Copy.FORMAT) } } catch (_: IllegalArgumentException) { state.value = Sync.Trouble("Update the app to read this copy"); return@guarded }
+        val c = try { withContext(Dispatchers.Default) { Copy.read(body) } } catch (_: IllegalArgumentException) { state.value = Sync.Trouble("This copy is from another version of the app"); return@guarded }
         val my = mine(); withContext(Dispatchers.IO) { File(files, "before-restore.json").writeText(my.text) }
         db.restore(c); done(a.there.rev)
     } }

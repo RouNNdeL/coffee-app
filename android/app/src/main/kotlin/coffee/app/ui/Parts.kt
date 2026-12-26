@@ -144,6 +144,10 @@ sealed interface Line { val key: String
     data class Gear(val brewer: Brewer, val before: Long, val top: Boolean) : Line { override val key get() = "g$before" }
     data class One(val b: BrewRow, val last: Boolean) : Line { override val key get() = "b${b.id}" }
 }
+/** The taste words by their id. */
+val LocalWords = compositionLocalOf<Map<Long, TasteWord>> { emptyMap() }
+/** What it tasted like, in the order it was tapped. */
+@Composable fun BrewRow.tastes(): List<String> { val all = LocalWords.current; return words.mapNotNull { all[it]?.name } }
 /** The brew that's just being deleted: its row folds away. */
 val LocalGone = compositionLocalOf<Long?> { null }
 @Composable private fun Modifier.folds(away: Boolean): Modifier {
@@ -169,11 +173,11 @@ private fun Modifier.thread(up: Boolean, down: Boolean) = drawBehind { val x = 1
     is Line.Gear -> Row(Modifier.fillMaxWidth().padding(top = if (l.top) 8.dp else 0.dp).heightIn(42.dp).thread(!l.top, true), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
         Box(Modifier.width(27.dp).background(C.black), Alignment.Center) { Ic(l.brewer.icon, 29, modifier = Modifier.requiredSize(29.dp)) }; T(l.brewer.title, 15, C.soft)
     }
-    is Line.One -> { val b = l.b
+    is Line.One -> { val b = l.b; val tastes = b.tastes()
         Box(Modifier.folds(LocalGone.current == b.id)) { OpensOut("brew ${b.id}", C.black, Modifier.fillMaxWidth().thread(true, !l.last).tap(onClick = { openBrew(b.id) })) { Row(Modifier.fillMaxWidth().heightIn(60.dp).padding(vertical = 4.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
             Box(Modifier.background(C.black, CircleShape).padding(vertical = 5.dp)) { Circle(b.rating, 27, color = if (b.letGo(today)) C.off else null) }
             Column(Modifier.weight(1f)) {
-                T(buildAnnotatedString { withStyle(SpanStyle(if (b.letGo(today)) C.faint else if (b.rating == null) C.rate else C.ink, fontWeight = W5)) { append(b.rating?.name ?: "Rate") }; if (b.words.isNotEmpty()) append(", " + b.words.joinToString().lowercase()) }, 17, C.soft)
+                T(buildAnnotatedString { withStyle(SpanStyle(if (b.letGo(today)) C.faint else if (b.rating == null) C.rate else C.ink, fontWeight = W5)) { append(b.rating?.name ?: "Rate") }; if (tastes.isNotEmpty()) append(", " + tastes.joinToString().lowercase()) }, 17, C.soft)
                 T(b.date.near(today), 14, C.faint)
             }
             Ic(b.grinder.icon, 38, C.soft)

@@ -240,6 +240,7 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
     - Details fold out below the row: everything recorded, empty ones left out.
     - Brew starts a brew without scanning a tag. It shows whenever there's an open bag. If the coffee is only in the freezer, one frozen bag is shown large with "Take it out" in Brew's place; tapping another small bag shows that one instead (open, shown in the preview). Split only shows if there's an open bag that hasn't been frozen before.
     - Edit changes all details. What's typed counts at once.
+    - Edit can read the bag or a website again, like when adding a coffee (26 Dec, the user). Only what's missing is filled in, what's there already stays. (proposed) "Scan bag" and "Website" are at the top until nothing is missing; Website opens the coffee's own page if it has one. A line says what was filled in, with Undo, which leaves alone what was changed by hand since. The roast date goes to the coffee's main bag if it has none; the name is never changed.
     - "This bag is empty" is at the very end of the edit page, since it's rare: normally the app notices and asks. Then the next bag takes its place, or only the frozen bags stay, or the coffee goes to the archive. The same place undoes it.
     - A tap on the brew in the card opens it.
     - **Several bags outside the freezer** (a second bag bought, or small ones taken out) must work everywhere. One is large, the others are a row of small bags above the frozen ones. The list and the coffee's page show exactly the same bags, none twice (a highlighted row with all of them was tried and rejected). Small bags get wider with the number of digits, so 250 or 1000 fits at the same text size.
@@ -255,7 +256,7 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
   - A corrected brew counts for the next one: brewer, grinder, grind and profile, and "same water". The TWW and temperature a new brew starts with are still the ones that were wanted.
   - **The list of taste words** (26 Dec, the user) gets a page of its own, opened from the settings, because every word has a subtitle ("like lemon"). Word and subtitle can both be changed, own words can have a subtitle too. Picking words on a brew stays as it is.
   - On that page every word is a row with a handle to sort it (the order is the one on a brew). A tap anywhere else on the row folds it out: word, subtitle, Remove. What's typed counts at once; an empty name or one that's already there isn't used. "New word" is at the end. (26 Dec, the user chose variant A of docs/mockups/words.)
-  - (open) Whether a renamed word also changes in old brews. 26 Dec: the user finds it tough and asked for the options. Until it's decided old brews keep the old word.
+  - Brews keep a word's id, not its name (26 Dec, the user): a new name counts on all brews that have it, old ones too. Words can't be removed, only archived. An archived word stays on its brews and isn't offered on others; it's below the list and can be brought back. (proposed) Typing it as an own word on a brew brings it back too, and a name can't be the same as one in the archive.
 - **First screen without a tag** (mockup: `mockups/home/`, chosen 26 Dec as "c1"; it replaces the cards with drawn bags):
   - The coffee brewed last is one large card: name, taste, process and age, then the latest great brew (or the last one if none was great) with rating, brewer, grinder, grind and date, then the grams left with a **Brew** button next to them. Brew starts that coffee without opening its page.
   - If the coffee brewed last is only in the freezer, the button says "Take one out" and opens its page. Nothing is taken out by that alone.
@@ -348,9 +349,10 @@ Not changed: "Take it out" has no undo (asked on 25 Dec, fine for now).
 - Away from home, the phone reaches it through your VPN, so nothing is opened to the internet.
 - Built 26 Dec: the phone sends everything it keeps whenever something changed and the server can be reached, and again when the app is opened. The server holds the newest copy and earlier ones by date (the last 20, one a day for a month, one a month for good).
 - If the server has data this phone doesn't know, nothing is overwritten: Settings, Server asks which one to keep. A new phone restores that way. What was on the phone before is kept in a file.
+- Until version 1.0 nothing is converted (26 Dec, the user): when what's stored changes, the app starts empty and older copies can't be read. The server's copy is never replaced without asking then.
 - One phone writes at a time; two phones aren't merged. (proposed)
 - No password, because it's only reachable at home and through the VPN. (proposed)
-- There's no AI on the server, since reading bags and pages happens on the phone.
+- The server asks the model to read websites and bags; camera and page text are collected on the phone.
 
 ## 8. Later
 

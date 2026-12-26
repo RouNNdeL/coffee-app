@@ -36,7 +36,7 @@ class ShellTest {
     private val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), Db::class.java).build()
     private val repo = Repo(db, scope, now); private val dot = FakeDot(scope, now); private val scale = Scale(dot, scope, now); private val probe = FakeThermo(); private val thermo = Thermometer(probe, scope)
     private lateinit var holder: BrewHolder; private lateinit var nav: Nav; private lateinit var k: Kitchen; private var nfc: Boolean? = true; private var eye: (@Composable ((List<Seen>, String?) -> Unit) -> Unit)? = null; private var look: (List<Seen>, String?) -> Unit = { _, _ -> }; private var opened = ""; private var shop: (Site) -> Unit = {}
-    @After fun close() { scope.cancel(); db.close() }
+    @After fun close() { runBlocking { scope.coroutineContext.job.cancelAndJoin() }; db.close() }
 
     private fun open(vararg p: Page, sample: Boolean = true) {
         runBlocking { repo.prepare(); if (sample) Sample.fill(db); repo.library.first { it.loaded && (!sample || it.brews.size > 20 && it.coffees.size == 5) } }
@@ -144,6 +144,20 @@ class ShellTest {
         tap("Details"); see("Kirinyaga"); assertEquals("not known, not shown", 0, c.onAllNodesWithText("Harvest").fetchSemanticsNodes().size); c.onNodeWithContentDescription("Open northpier.example").performScrollTo(); c.picture("app/44b-website"); press("Open northpier.example"); assertEquals("https://northpier.example/kenya-gakuyuini", org.robolectric.Shadows.shadowOf(c.activity).nextStartedActivity.dataString)
         val id = lib.coffees.last().coffee.id; runBlocking { repo.website(id, "https://northpier.example/harvest-2") }; until("a newer page") { lib.coffee(id)!!.coffee.website.endsWith("harvest-2") }; tap("Edit"); c.onNodeWithContentDescription("Website").performScrollTo(); c.picture("app/44c-edit-website"); c.onNodeWithContentDescription("Website").performTextReplacement(""); until("taken out") { lib.coffee(id)!!.coffee.website.isEmpty() }; tap("Done"); see("Split"); assertEquals(0, c.onAllNodesWithText("Website").fetchSemanticsNodes().size)
     } }
+    @Test fun `editing a coffee, a website and the bag fill in what's missing`() { val gate = java.util.concurrent.CountDownLatch(1); val page = web("https://northpier.example/pitalito", "Colombia Pitalito", "North Pier", "Region", "Huila", "Variety", "Caturra", "Process", "Natural", "Farm", "El Mirador", "Altitude", "1700 m")
+        open(Page.Edit(3)); fun coffee() = lib.coffee(3)!!.coffee
+        val before = coffee(); reads({ gate.await(); mapOf("Name" to "Colombia Pitalito", "Region" to "Huila", "Variety" to "Caturra", "Process" to "Natural", "Farm" to "El Mirador", "Altitude" to "1700", "Roaster" to "North Pier") }) {
+        see("Scan bag"); c.picture("app/50a-edit-read"); tap("Website"); see("Paste"); backKey(); see("Scan bag"); tap("Website"); c.onNodeWithContentDescription("Web address").performTextInput("northpier.example/pitalito"); tap("Open"); assertEquals(page.url, opened); c.runOnIdle { shop(page) }; see("Reading")
+        // going on doesn't wait for the answer
+        tap("Next"); see("Scan bag"); see("Reading"); c.picture("app/50b-edit-reading"); gate.countDown(); until("filled in") { coffee().region == "Huila" }; see("Filled in"); see("Region, Farm or station, Variety, Altitude, Roaster, Website"); c.picture("app/50c-edit-filled")
+        assertEquals(before.copy(region = "Huila", farm = "El Mirador", variety = listOf("Caturra"), altitude = 1700, roaster = "North Pier", website = page.url), coffee())
+        // what's changed by hand afterwards isn't undone
+        c.onNodeWithContentDescription("Roaster").performScrollTo().performTextReplacement("Mine"); until("typed") { coffee().roaster == "Mine" }; press("Undo filling in"); until("undone") { coffee() == before.copy(roaster = "Mine") }; c.onAllNodesWithText("Filled in").assertCountEquals(0)
+        // the bag has the date, and looking without going on changes nothing
+        eye = { s -> look = s; FakeBag(BACK) }; tap("Scan bag"); see("Bag weight"); repeat(6) { c.runOnIdle { look(lines(BACK), null) } }; see("16 Dec"); backKey(); see("Scan bag"); c.waitForIdle(); assertEquals(null, lib.coffee(3)!!.large!!.roasted)
+        tap("Scan bag"); repeat(6) { c.runOnIdle { look(lines(BACK), null) } }; see("16 Dec"); tap("Next"); until("the date") { lib.coffee(3)!!.large!!.roasted == java.time.LocalDate.of(2026, 12, 16) }; see("Roast date"); assertEquals("Colombia Huila", coffee().name); assertEquals("Washed", coffee().process)
+        press("Undo filling in"); until("no date") { lib.coffee(3)!!.large!!.roasted == null }
+    } }
     @Test fun `the answer comes while the form is open, and what's typed stays`() { val gate = java.util.concurrent.CountDownLatch(1); open(); reads({ gate.await(); kenya }) {
         c.runOnIdle { nav.go(Page.New(link = shopPage.url)) }; until("opened") { opened == shopPage.url }; c.runOnIdle { shop(shopPage) }; see("Reading"); tap("Type it in"); see("Save"); see("Reading"); c.picture("app/46-form-reading"); c.onAllNodes(hasSetTextAction()).onFirst().performTextInput("My Kenya")
         gate.countDown(); see("Kirinyaga"); see("My Kenya"); assertTrue(c.onAllNodesWithText("Kenya Gakuyuini").fetchSemanticsNodes().isEmpty()); assertTrue(c.onAllNodesWithText("Reading").fetchSemanticsNodes().isEmpty())
@@ -169,7 +183,7 @@ class ShellTest {
             open(Page.Settings); tap("Server"); see("nas or"); c.picture("app/60-server"); val f = c.onNodeWithContentDescription("nas or 192.168.1.20"); f.performTextInput("not an address"); press("Add"); assertEquals("", server.address.value)
             f.performTextReplacement("127.0.0.1:${nas.address.port}"); press("Add"); see("Saved"); c.picture("app/61-saved"); assertEquals(5, store.about().coffees)
             // another phone wrote to it
-            store.put(coffee.app.data.json.encodeToString(coffee.app.data.Copy.serializer(), coffee.app.data.Copy(coffees = listOf(coffee.app.data.Coffee(1, "Only this one")), bags = emptyList(), brews = emptyList(), draws = emptyList(), profiles = listOf(ProfileRow(1, Profile.defaults[0].pours, 0)), settings = emptyList())).toByteArray(), store.about().rev)
+            store.put(coffee.app.data.json.encodeToString(coffee.app.data.Copy.serializer(), coffee.app.data.Copy(coffees = listOf(coffee.app.data.Coffee(1, "Only this one")), bags = emptyList(), brews = emptyList(), draws = emptyList(), profiles = listOf(ProfileRow(1, Profile.defaults[0].pours, 0)), words = emptyList(), settings = emptyList())).toByteArray(), store.about().rev)
             server.retry(); see("The server's data"); c.picture("app/62-choose"); c.onNodeWithText("The server's data").assertIsDisplayed(); c.onNodeWithText("This phone's data").assertIsDisplayed(); press("Keep The server's data"); until("restored") { lib.coffees.size == 1 }; see("Saved"); tap("Disconnect"); see("nas or"); nav.tab(Page.Coffees); see("Coffees")
         } finally { nas.stop(0); server.disconnect() }
     }
@@ -209,8 +223,8 @@ class ShellTest {
     }
 
     @Test fun `rating later, and settings that stay`() {
-        open(Page.Brew(5)); see("Bad"); tap("Great"); until("rated") { lib.brews.find { it.id == 5L }!!.rating == Rating.Great }; tap("Sour"); until("a word") { "Sour" in lib.brews.find { it.id == 5L }!!.words }; c.onNodeWithContentDescription("Your own word").performScrollTo().performTextInput("Cherry"); press("Add")
-        until("its own word") { "Cherry" in lib.settings.words && "Cherry" in lib.brews.find { it.id == 5L }!!.words }; c.onNodeWithContentDescription("Note").performScrollTo().performTextInput("Finer next time"); until("the note") { lib.brews.find { it.id == 5L }!!.note == "Finer next time" }
+        open(Page.Brew(5)); see("Bad"); tap("Great"); until("rated") { lib.brews.find { it.id == 5L }!!.rating == Rating.Great }; tap("Sour"); until("a word") { "Sour" in on(5) }; c.onNodeWithContentDescription("Your own word").performScrollTo().performTextInput("Cherry"); press("Add")
+        until("its own word") { lib.words.any { it.name == "Cherry" && !it.archived } && "Cherry" in on(5) }; c.onNodeWithContentDescription("Note").performScrollTo().performTextInput("Finer next time"); until("the note") { lib.brews.find { it.id == 5L }!!.note == "Finer next time" }
         nav.tab(Page.Settings); tap("Extra water"); press("Extra water up"); until("more water") { lib.settings.extraG == 15 }; tap("Rating reminder"); repeat(12) { press("Rating reminder down") }; until("off") { lib.settings.reminderMin == null }; tap("Brewers"); press("Remove Cafec Deep 27"); until("removed") { lib.settings.brewers == listOf(Brewer.V60) }; press("Add Aeropress"); until("added") { lib.settings.brewers == listOf(Brewer.V60, Brewer.Aeropress) }
         tap("Pour profiles"); tap("New profile"); until("its page") { nav.page is Page.Pours }; see("Pour 2"); press("Pour 1 target up"); until("saved") { lib.profiles.any { it.pours.firstOrNull()?.times == 3.5 } }; tap("Delete profile"); see("Undo"); assertTrue(lib.profiles.none { it.pours.firstOrNull()?.times == 3.5 }); tap("Undo"); until("back again") { lib.profiles.any { it.pours.firstOrNull()?.times == 3.5 } }
     }
@@ -245,19 +259,34 @@ class ShellTest {
         tap("Great"); until("rated") { b().rating == Rating.Great }; see("Delete brew"); backKey(); assertEquals(Page.Brews, nav.page)
     }
 
+    /** The words on a brew. */
+    private fun on(brew: Long) = lib.brews.first { it.id == brew }.words.map { id -> lib.words.first { it.id == id }.name }
     @Test fun `the list of taste words`() {
         open(Page.Settings); tap("Taste words"); assertEquals(Page.Words, nav.page)
         fun type(field: String, s: String) { c.onNodeWithContentDescription(field).performScrollTo().performTextReplacement(s) }
-        fun words() = lib.settings.words
-        tap("Dry"); type("Subtitle", "like black tea"); until("the subtitle") { lib.settings.hints["Dry"] == "like black tea" }; c.picture("app/19b-word-open"); tap("Dry"); c.onAllNodesWithContentDescription("Subtitle").assertCountEquals(0)
-        tap("Weak"); type("Word", "Thin"); until("renamed in its place") { words() == listOf("Sour", "Bitter", "Dry", "Thin", "Strong", "Flat") && lib.settings.hints["Thin"] == "watery" }
+        fun words() = lib.words.filter { !it.archived }.map { it.name }
+        fun hint(w: String) = lib.words.first { it.name == w }.hint
+        fun away() = lib.words.filter { it.archived }.map { it.name }
+        tap("Dry"); type("Subtitle", "like black tea"); until("the subtitle") { hint("Dry") == "like black tea" }; c.picture("app/19b-word-open"); tap("Dry"); c.onAllNodesWithContentDescription("Subtitle").assertCountEquals(0)
+        tap("Weak"); type("Word", "Thin"); until("renamed in its place") { words() == listOf("Sour", "Bitter", "Dry", "Thin", "Strong", "Flat") && hint("Thin") == "watery" }
         // a name that's taken or empty isn't used
-        type("Word", "sour"); see("already there"); type("Word", ""); assertEquals("Thin", words()[3]); tap("Strong"); see("Thin")
-        tap("Remove"); until("one less") { words() == listOf("Sour", "Bitter", "Dry", "Thin", "Flat") }
-        tap("New word"); type("Word", "Blackcurrant jam and more than fits"); type("Subtitle", "dark"); until("a new one") { words().last() == "Blackcurrant jam and mor" && lib.settings.hints["Blackcurrant jam and mor"] == "dark" }; c.picture("app/19c-word-new")
+        type("Word", "sour"); see("already there"); type("Word", "sweet"); see("in the archive"); type("Word", ""); assertEquals("Thin", words()[3]); tap("Strong"); see("Thin")
+        tap("Archive"); until("one less") { words() == listOf("Sour", "Bitter", "Dry", "Thin", "Flat") && away() == listOf("Strong", "Sweet", "Juicy", "Floral") }
+        tap("New word"); c.onAllNodesWithText("Archive").assertCountEquals(1); type("Word", "Blackcurrant jam and more than fits"); type("Subtitle", "dark"); until("a new one") { words().last() == "Blackcurrant jam and mor" && hint("Blackcurrant jam and mor") == "dark" }; c.picture("app/19c-word-new")
         tap("New word"); tap("Sour"); c.waitForIdle(); assertEquals(6, words().size); tap("Sour"); c.onAllNodesWithText("New word").assertCountEquals(1)
         c.onNodeWithContentDescription("Move Sour").performScrollTo().performTouchInput { down(center); repeat(12) { moveBy(androidx.compose.ui.geometry.Offset(0f, height * .2f)) }; up() }; until("moved down two") { words().take(4) == listOf("Bitter", "Dry", "Sour", "Thin") }
+        c.onNodeWithContentDescription("Bring back Strong").performScrollTo(); c.picture("app/19e-word-archive"); press("Bring back Strong"); until("back at the end") { words().last() == "Strong" && "Strong" !in away() }
         backKey(); assertEquals(Page.Settings, nav.page); c.runOnUiThread { nav.go(Page.Brew(5, true)) }; see("like black tea"); see("dark"); c.picture("app/19d-on-a-brew")
+    }
+    @Test fun `a new name is on the brews that have the word, and an archived one stays on them`() {
+        open(Page.Words); val n = lib.brews.count { "Sour" in on(it.id) }; assertTrue(n > 3)
+        tap("Sour"); c.onNodeWithContentDescription("Word").performTextReplacement("Acidic"); until("renamed") { lib.words.any { it.name == "Acidic" } }; assertEquals(n, lib.brews.count { "Acidic" in on(it.id) })
+        tap("Archive"); until("archived") { lib.words.first { it.name == "Acidic" }.archived }; c.runOnUiThread { nav.go(Page.Brew(2)) }; see("Acidic")
+        // tapped off by mistake it can be tapped on again
+        tap("Edit"); tap("Acidic"); until("off") { on(2).isEmpty() }; tap("Acidic"); until("on") { on(2) == listOf("Acidic") }
+        // it isn't offered on others, but typing it brings it back
+        c.runOnUiThread { nav.go(Page.Brew(1, true)) }; see("Bitter"); c.onAllNodesWithText("Acidic").assertCountEquals(0); c.onNodeWithContentDescription("Your own word").performScrollTo().performTextInput("acidic"); press("Add"); until("back") { "Acidic" in on(1) && !lib.words.first { it.name == "Acidic" }.archived }
+        assertEquals(1, lib.words.count { it.name.equals("acidic", true) })
     }
 
     @Test fun `deleting a brew`() {
@@ -372,7 +401,7 @@ class ShellTest {
     @Test @Config(qualifiers = "w360dp-h616dp-xhdpi") fun `the camera on a small phone`() = camera("app/small")
     @Test @Config(fontScale = 1.3f) fun `the camera with large text`() = camera("app/large")
     @Test @Config(qualifiers = "w360dp-h616dp-xhdpi") fun `a small phone`() {
-        open(); see("Coffees"); c.picture("small/01-coffees"); nav.go(Page.One(1)); see("Split"); c.picture("small/02-coffee"); tap("Brew"); see("Weigh beans"); c.picture("small/03-start"); holder.leave(); nav.tab(Page.Brews); see("December"); c.picture("small/04-brews"); nav.go(Page.Brew(3)); see("Let it cool"); c.picture("small/05-brew"); tap("Edit"); tap("Delete brew"); see("Cancel"); c.picture("small/05b-delete"); val id = made().id; c.runOnUiThread { nav.go(Page.Brew(id)) }; tap("Edit"); tap("Delete brew"); see("Beans used"); c.picture("small/05c-delete"); nav.go(Page.Words); tap("Bitter"); c.picture("small/07-words"); nav.go(Page.One(2)); tap("Split"); c.picture("small/06-split")
+        open(); see("Coffees"); c.picture("small/01-coffees"); nav.go(Page.One(1)); see("Split"); c.picture("small/02-coffee"); tap("Brew"); see("Weigh beans"); c.picture("small/03-start"); holder.leave(); nav.tab(Page.Brews); see("December"); c.picture("small/04-brews"); nav.go(Page.Brew(3)); see("Let it cool"); c.picture("small/05-brew"); tap("Edit"); tap("Delete brew"); see("Cancel"); c.picture("small/05b-delete"); val id = made().id; c.runOnUiThread { nav.go(Page.Brew(id)) }; tap("Edit"); tap("Delete brew"); see("Beans used"); c.picture("small/05c-delete"); nav.go(Page.Words); tap("Bitter"); c.picture("small/07-words"); nav.go(Page.Edit(3)); see("Scan bag"); c.picture("small/08-edit"); nav.go(Page.One(2)); tap("Split"); c.picture("small/06-split")
     }
     @Test @Config(fontScale = 1.3f) fun `large text`() {
         open(); see("Coffees"); c.picture("large/01-coffees"); nav.go(Page.One(1)); see("Split"); c.picture("large/02-coffee"); nav.go(Page.New()); see("Roast date"); c.picture("large/03-new"); nav.tab(Page.Brews); see("December"); c.picture("large/04-brews"); nav.go(Page.Brew(3)); see("Let it cool"); c.picture("large/05-brew"); tap("Edit"); c.picture("large/06-edit"); val id = made().id; c.runOnUiThread { nav.go(Page.Brew(id)) }; tap("Edit"); tap("Delete brew"); see("Beans used"); c.picture("large/06b-delete"); tap("Cancel"); c.picture("large/06c-edit-end"); nav.tab(Page.Settings); see("Gear"); c.picture("large/07-settings"); nav.go(Page.Words); tap("Bitter"); c.picture("large/09-words"); nav.go(Page.Pours(1)); see("Pour 1"); c.picture("large/08-profile")
