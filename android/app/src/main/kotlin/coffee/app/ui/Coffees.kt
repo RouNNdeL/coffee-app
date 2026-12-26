@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
@@ -85,7 +86,7 @@ private fun CoffeeView.about(today: LocalDate, bag: Bag? = large ?: frozen.first
 }
 
 interface CoffeeActions { fun back(); fun edit(); fun brew(); fun split(b: Bag); fun takeOut(b: Bag); fun pick(b: Bag); fun openBrew(id: Long) }
-private fun CoffeeView.details(today: LocalDate) = listOf(Info.Process, Info.Country, Info.Region, Info.Farm, Info.Variety, Info.Altitude, Info.Harvest, Info.Roaster, Info.RoastedFor, Info.Score).map { it.label to Facts.shown(it, coffee.fact(it)) } + listOf("Decaf" to if (coffee.decaf) "Yes" else "", "Roasted" to ((large ?: frozen.firstOrNull() ?: bags.maxByOrNull { it.id })?.roasted?.let { if (it.year == today.year) it.short() else "${it.short()} ${it.year}" } ?: "")).filter { it.second.isNotBlank() }
+private fun CoffeeView.details(today: LocalDate) = (listOf(Info.Process, Info.Country, Info.Region, Info.Farm, Info.Variety, Info.Altitude, Info.Harvest, Info.Roaster, Info.RoastedFor, Info.Score).map { it.label to Facts.shown(it, coffee.fact(it)) } + listOf("Decaf" to if (coffee.decaf) "Yes" else "", "Roasted" to ((large ?: frozen.firstOrNull() ?: bags.maxByOrNull { it.id })?.roasted?.let { if (it.year == today.year) it.short() else "${it.short()} ${it.year}" } ?: ""))).filter { it.second.isNotBlank() }
 
 /** One coffee: its bags, what can be done with them, and all its brews. [look]: a frozen bag that's only looked at. */
 @Composable fun CoffeePage(v: CoffeeView, look0: Long?, today: LocalDate, room: Dp, on: CoffeeActions) {
@@ -100,16 +101,16 @@ private fun CoffeeView.details(today: LocalDate) = listOf(Info.Process, Info.Cou
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp, 0.dp, 18.dp, 18.dp + room)) {
                 item { Title(v.coffee.name) }
                 item { TheCard(v, frozen, today, { look = null; on.pick(it) }, { look = it.id }, on::openBrew) }
-                val facts = v.details(today); val splittable = v.open.filter { !it.wasFrozen && it.leftTenths > 0 }
+                val facts = v.details(today); val web = link(v.coffee.website); val splittable = v.open.filter { !it.wasFrozen && it.leftTenths > 0 }
                 item {
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(9.dp)) {
                         if (frozen != null) Tile(Modifier.weight(1.3f), C.ink, onClick = { on.takeOut(frozen); look = null }) { T("Take it out", 17, C.dark, W6, lines = 1) }
                         else if (v.large != null) Tile(Modifier.weight(1f), C.ink, onClick = on::brew) { T("Brew", 17, C.dark, W6) }
                         if (frozen == null && splittable.isNotEmpty()) Tile(Modifier.weight(1f).onGloballyPositioned { c -> page?.takeIf { it.isAttached }?.let { button = it.localBoundingBoxOf(c) } }, onClick = { if (v.open.count { it.leftTenths > 0 } > 1) ask = true else on.split(splittable[0]) }) { Ic(R.drawable.ic_flake, 21, C.soft); T("Split", 17, weight = W5) }
-                        if (facts.isNotEmpty()) Tile(Modifier.weight(1f), onClick = { details = !details }) { Ic(R.drawable.ic_down, 20, C.soft, Modifier.rotate(if (details) 180f else 0f)); T("Details", 17, weight = W5, lines = 1) }
+                        if (facts.isNotEmpty() || web != null) Tile(Modifier.weight(1f), onClick = { details = !details }) { Ic(R.drawable.ic_down, 20, C.soft, Modifier.rotate(if (details) 180f else 0f)); T("Details", 17, weight = W5, lines = 1) }
                     }
                 }
-                if (details) item { Column(Modifier.padding(2.dp, 18.dp, 2.dp, 0.dp), Arrangement.spacedBy(15.dp)) { Pairs(facts) { (l, x), m -> Column(m) { T(l, 14, Color(0xFFA3A1A5)); T(x, 17, modifier = Modifier.padding(top = 2.dp)) } } } }
+                if (details) item { Column(Modifier.padding(2.dp, 18.dp, 2.dp, 0.dp), Arrangement.spacedBy(15.dp)) { Pairs(facts) { (l, x), m -> Column(m) { T(l, 14, Color(0xFFA3A1A5)); T(x, 17, modifier = Modifier.padding(top = 2.dp)) } }; if (web != null) Website(web) } }
                 item { Row(Modifier.fillMaxWidth().padding(top = 20.dp).heightIn(48.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { T("Brews", 22, weight = W6); if (v.brews.map { it.rating }.distinct().size > 1) Ratings(ratings) { ratings = if (it in ratings) ratings - it else ratings + it } } }
                 if (brews.isEmpty()) item { T("No brews", 19, C.mut, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 60.dp)) }
                 items(brews, { it.key }) { LineView(it, today, {}, on::openBrew) }
@@ -117,6 +118,10 @@ private fun CoffeeView.details(today: LocalDate) = listOf(Info.Process, Info.Cou
         }
         if (ask) WhichBag(v.open.filter { it.leftTenths > 0 }.inOrder(), button, today, { ask = false }) { ask = false; on.split(it) }
     }
+}
+/** Only whose page it is, the whole address is long. */
+@Composable private fun Website(url: String) { val open = LocalUriHandler.current; val host = android.net.Uri.parse(url).host.orEmpty().lowercase().removePrefix("www.")
+    Column(Modifier.tap("Open $host") { runCatching { open.openUri(url) } }) { T("Website", 14, Color(0xFFA3A1A5)); Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { T(host, 17, modifier = Modifier.drawBehind { drawLine(C.dim, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }) } }
 }
 @Composable private fun TheCard(v: CoffeeView, frozen: Bag?, today: LocalDate, pick: (Bag) -> Unit, look: (Bag) -> Unit, openBrew: (Long) -> Unit) {
     val total = if (v.count > 1) "${v.totalG} g in ${v.count} bags" else ""; val best = v.latestGreat
@@ -174,6 +179,7 @@ interface EditActions { fun done(); fun save(c: Coffee, ok: (Boolean) -> Unit); 
         val b = v.large ?: v.frozen.minByOrNull { it.id }
         if (b != null) Dated("Roasted", b.roasted, today, Modifier.fillMaxWidth()) { on.roasted(b, it) }
         FactFields({ c.fact(it) }, { i, x -> set(c.with(i, x)) }) { pick = it }
+        Field("Website", c.website) { set(c.copy(website = it.trim())) }
         Small("Decaf", Modifier.padding(top = 16.dp), chosen = c.decaf, color = C.tile) { set(c.copy(decaf = !c.decaf)) }
         v.large?.let { l -> if (l.id != inUse) Rare(if (v.count > 1) "The bag with ${l.shownLeft} g is empty" else "This bag is empty", Modifier.padding(top = 22.dp)) { on.empty(l) } }
         v.lastEmptied?.let { e -> Rare("The bag isn't empty, ${e.shownLeft} g left") { on.undo(e) } }

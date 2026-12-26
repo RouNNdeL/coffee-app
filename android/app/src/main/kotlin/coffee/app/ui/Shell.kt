@@ -172,7 +172,7 @@ private fun place(depth: Int, p: Page) = "$depth $p"
     var other by remember { mutableStateOf<Pair<Bag, String>?>(null) }; var saving by remember { mutableStateOf(false) }
     fun finish(x: NewBag) { if (saving) return; saving = true; k.scope.launch {
         val d = x.day?.let(LocalDate::ofEpochDay); val same = x.same
-        val id = if (same != null) { k.repo.addBag(same, x.grams * 10, d, x.tag); same } else k.repo.addCoffee(x.toCoffee(), x.grams * 10, d, x.tag)
+        val id = if (same != null) { k.repo.addBag(same, x.grams * 10, d, x.tag); if (x.page.isNotEmpty()) k.repo.website(same, x.page); same } else k.repo.addCoffee(x.toCoffee(), x.grams * 10, d, x.tag)
         if (id == null) { saving = false; set(x.copy(step = "same")) } else { k.repo.library.first { it.coffee(id)?.large != null }; nav.swap(Page.One(id)) }
     } }
     val label = remember { Label(day, lib.coffees.map { it.coffee.name }, lib.coffees.map { it.coffee.roaster }.distinct()) }; val reader = remember { LabelReader(label) }
@@ -183,7 +183,7 @@ private fun place(depth: Int, p: Page) = "$depth $p"
     // The model reads websites, and bags too when there's one to ask. Its answer comes when it comes, also after going on.
     var reading by remember { mutableStateOf(Reading()) }; var asked by remember { mutableStateOf("") }; var site by remember { mutableStateOf<Site?>(null) }; val io = rememberCoroutineScope()
     fun ask(page: Site? = site) {
-        if (page != null && site.let { it != null && it.url != page.url }) set(now().fresh()); site = page
+        if (page != null && site.let { it != null && it.url != page.url }) set(now().fresh()); site = page; if (page != null) set(now().copy(page = kept(page.url)))
         val bag = reader.texts.takeIf { it.size >= 3 }.orEmpty(); val key = "${page?.url} ${bag.isNotEmpty()}"; if (asked == key || page == null && (bag.isEmpty() || k.server.model.value.isEmpty())) return; asked = key
         io.launch {
             reading = Reading(true); val a = k.server.read(Ask.of(day, page, bag)); if (asked != key || saving) return@launch

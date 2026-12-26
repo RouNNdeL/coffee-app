@@ -27,7 +27,7 @@ import coffee.core.*
 import java.time.LocalDate
 
 /** What's known about a new bag so far. */
-@kotlinx.serialization.Serializable data class NewBag(val coffee: Map<String, String> = emptyMap(), val decaf: Boolean = false, val day: Long? = null, val noDay: Boolean = false, val grams: Int = 0, val same: Long? = null, val tag: String? = null, val step: String = "form", val mine: Set<String> = emptySet(), /** From the shop's page. */ val web: Map<Info, String> = emptyMap(), val link: String? = null) {
+@kotlinx.serialization.Serializable data class NewBag(val coffee: Map<String, String> = emptyMap(), val decaf: Boolean = false, val day: Long? = null, val noDay: Boolean = false, val grams: Int = 0, val same: Long? = null, val tag: String? = null, val step: String = "form", val mine: Set<String> = emptySet(), /** From the shop's page. */ val web: Map<Info, String> = emptyMap(), val link: String? = null, /** The page that was opened in the end. */ val page: String = "") {
     fun with(found: Map<Info, String>): NewBag { fun open(k: String) = k !in mine
         return copy(coffee = coffee + found.mapNotNull { (i, v) -> KEYS[i]?.takeIf(::open)?.let { it to v } }, decaf = if (open("decaf")) Info.Decaf in found || decaf else decaf,
             day = if (open("day")) found[Info.Date]?.let { LocalDate.parse(it).toEpochDay() } ?: day else day, grams = if (open("grams")) found[Info.Weight]?.toInt() ?: grams else grams)
@@ -36,7 +36,7 @@ import java.time.LocalDate
     fun fresh() = copy(web = emptyMap(), coffee = coffee.filterKeys { it in mine }, decaf = decaf && "decaf" in mine)
     operator fun get(k: String) = coffee[k].orEmpty()
     val ready get() = this["name"].isNotBlank() && (day != null || noDay) && grams > 0
-    fun toCoffee() = KEYS.entries.fold(Coffee(name = this["name"].trim(), decaf = decaf)) { c, (i, k) -> c.with(i, this[k]) }
+    fun toCoffee() = KEYS.entries.fold(Coffee(name = this["name"].trim(), decaf = decaf, website = page)) { c, (i, k) -> c.with(i, this[k]) }
 }
 // the country first, the region is looked up in its list
 private val KEYS = listOf(Info.Name, Info.Country, Info.Taste, Info.Process, Info.Region, Info.Farm, Info.Variety, Info.Altitude, Info.Harvest, Info.Roaster, Info.RoastedFor, Info.Score).associateWith { i -> i.name.replaceFirstChar(Char::lowercase) }

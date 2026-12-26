@@ -45,6 +45,8 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     suspend fun addBag(coffeeId: Long, startTenths: Int, roasted: LocalDate?, tag: String?): Long = db.withTransaction {
         freeTag(tag); rows.add(BagRow(coffeeId = coffeeId, startTenths = startTenths, roasted = roasted, tag = tag, lastUsed = now()))
     }
+    /** The page a coffee was read from. A newer one takes its place. */
+    suspend fun website(coffeeId: Long, url: String) = db.withTransaction { rows.coffee(coffeeId)?.let { rows.set(it.copy(website = url)) } }
     /** False if another coffee has that name. */
     suspend fun edit(c: Coffee): Boolean = db.withTransaction {
         val other = rows.named(c.name)

@@ -20,7 +20,7 @@ val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     @PrimaryKey(autoGenerate = true) val id: Long = 0, val name: String,
     val taste: List<String> = emptyList(), val process: String = "", val country: String = "", val region: String = "", val farm: String = "",
     val variety: List<String> = emptyList(), val altitude: Int? = null, val altitudeTo: Int? = null, val harvest: String = "", val roaster: String = "", val roastedFor: String = "",
-    val decaf: Boolean = false, val score: Double? = null,
+    val decaf: Boolean = false, val score: Double? = null, /** Where it was read. */ @ColumnInfo(defaultValue = "") val website: String = "",
 ) {
     fun fact(i: Info): String = when (i) { Info.Name -> name; Info.Taste -> taste.joinToString().replaceFirstChar(Char::uppercase); Info.Process -> process; Info.Country -> country; Info.Region -> region; Info.Farm -> farm; Info.Variety -> variety.joinToString()
         Info.Altitude -> listOfNotNull(altitude, altitudeTo).joinToString("-"); Info.Harvest -> harvest; Info.Roaster -> roaster; Info.RoastedFor -> roastedFor; Info.Score -> score?.let(Facts::number).orEmpty(); Info.Decaf -> if (decaf) "Decaf" else ""; Info.Date, Info.Weight -> "" }
@@ -95,6 +95,7 @@ class Converters {
     @Query("select * from BagRow where id = :id") suspend fun bag(id: Long): BagRow?
     @Query("select * from BagRow where tag = :tag") suspend fun tagged(tag: String): BagRow?
     @Query("select * from Coffee where name = :name collate nocase limit 1") suspend fun named(name: String): Coffee?
+    @Query("select * from Coffee where id = :id") suspend fun coffee(id: Long): Coffee?
     @Query("select * from BrewRow where id = :id") suspend fun brew(id: Long): BrewRow?
     @Query("select count(*) from ProfileRow") suspend fun profileCount(): Int
 
@@ -111,7 +112,7 @@ class Converters {
     @Query("delete from ProfileRow where id = :id") suspend fun dropProfile(id: Long)
 }
 
-@Database(entities = [Coffee::class, BagRow::class, BrewRow::class, DrawRow::class, ProfileRow::class, SettingRow::class], version = 3, autoMigrations = [AutoMigration(1, 2)])
+@Database(entities = [Coffee::class, BagRow::class, BrewRow::class, DrawRow::class, ProfileRow::class, SettingRow::class], version = 4, autoMigrations = [AutoMigration(1, 2), AutoMigration(3, 4)])
 @TypeConverters(Converters::class)
 abstract class Db : RoomDatabase() { abstract fun rows(): Rows }
 
