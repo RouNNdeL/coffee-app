@@ -65,10 +65,11 @@ fun unit(value: String, unit: String, small: TextUnit = .62.em, color: Color = C
     Image(painterResource(id), null, modifier.size(size.toFloat().dp, h.toFloat().dp), colorFilter = ColorFilter.tint(color))
 
 /** The main buttons. Loud is the bright one, quiet only an outline. */
-@Composable fun Big(text: String, modifier: Modifier = Modifier, loud: Boolean = true, enabled: Boolean = true, size: Number = 19, height: Dp = 58.dp, onClick: () -> Unit) {
+@Composable fun Big(text: String, modifier: Modifier = Modifier, loud: Boolean = true, enabled: Boolean = true, size: Number = 19, height: Dp = 58.dp, icon: Int? = null, tint: Color = C.ink, onClick: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     Box(modifier.alpha(if (enabled) 1f else .4f).height(height).then(if (loud) Modifier.background(C.ink, shape) else Modifier.border(2.dp, C.ink.copy(alpha = .55f), shape)).tap(enabled = enabled, onClick = onClick).padding(horizontal = 10.dp), Alignment.Center) {
-        T(text, size, if (loud) C.dark else C.ink, W6, align = TextAlign.Center, height = 1.15)
+        val say = @Composable { T(text, size, if (loud) C.dark else C.ink, W6, align = TextAlign.Center, height = 1.15) }
+        if (icon == null) say() else Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) { Ic(icon, 24, tint); say() }
     }
 }
 /** The smaller grey button. */

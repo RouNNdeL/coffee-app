@@ -118,7 +118,7 @@ private class Sizes(w: Float, h: Float, step: Step, mono: Paint, sans: Paint) {
 @Composable private fun paints(): Pair<Paint, Paint> { val c = LocalContext.current; return remember { paint(c, R.font.mono_medium) to paint(c, R.font.geist_medium) } }
 private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = ResourcesCompat.getFont(c, id); textSize = 100f }
 
-@Composable private fun BigNumber(f: Face, w: Float, h: Float, step: Step) {
+@Composable fun BigNumber(f: Face, w: Float, h: Float, step: Step) {
     val (mono, sans) = paints(); val s = remember(w, h, step) { mono.textSize = 100f; Sizes(w, h, step, mono, sans) }
     Canvas(Modifier.fillMaxWidth().height(s.height.dp).semantics { text = AnnotatedString("${f.number} ${f.unit}") }) {
         inDp { c ->
@@ -154,7 +154,7 @@ private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_
     }
 }
 
-@Composable private fun Stepper(label: String, sub: String, value: String, small: Boolean, by: (Int) -> Unit) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+@Composable fun Stepper(label: String, sub: String, value: String, small: Boolean, by: (Int) -> Unit) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) { T(label, 16, height = 1.2); if (sub.isNotEmpty()) T(sub, 14, MUTED, height = 1.2, lines = 1) }
     if (value.isNotEmpty()) T(value, 27, C.ink, W5, font = Mono, spacing = 0.0, lines = 1)
     Bits(label, if (small) 42.dp else 46.dp, by = by)

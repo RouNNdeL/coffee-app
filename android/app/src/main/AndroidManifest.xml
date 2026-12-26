@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- the tea timer: at the top of the screen while it runs, and on the second when it's up -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -34,6 +37,8 @@
             </intent-filter>
         </activity>
         <service android:name=".brew.BrewService" android:exported="false" android:foregroundServiceType="connectedDevice" />
+        <service android:name=".brew.TeaService" android:exported="false" android:foregroundServiceType="connectedDevice" />
+        <receiver android:name=".brew.TeaReceiver" android:exported="false" />
         <receiver android:name=".brew.ReminderReceiver" android:exported="false" />
     </application>
 </manifest>

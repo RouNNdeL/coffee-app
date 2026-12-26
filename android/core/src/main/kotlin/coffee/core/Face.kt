@@ -5,7 +5,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** Colours of the bands on the dial. */
-enum class Tone { Cup, Beans, Grounds, Concentrate, Water, Coffee, Time, Over }
+enum class Tone { Cup, Beans, Grounds, Concentrate, Water, Coffee, Time, Over, Leaf, Tea }
 
 /**
  * One ring of the dial, turning under the pointer. [value] is at the pointer, [per] degrees per unit, a line every [tick], a number every [label].

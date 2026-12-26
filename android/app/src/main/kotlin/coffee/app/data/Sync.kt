@@ -2,6 +2,7 @@
 package coffee.app.data
 
 import android.content.SharedPreferences
+import android.database.SQLException
 import androidx.core.content.edit
 import androidx.room.withTransaction
 import coffee.core.*
@@ -75,7 +76,8 @@ class Server(private val db: Db, private val repo: Repo, private val kept: Share
         val (code, body) = call("GET", "/copy"); if (code != 200) throw IOException("$code"); if (withContext(Dispatchers.Default) { hash(body) } != a.there.rev) return@guarded ask(about())
         val c = try { withContext(Dispatchers.Default) { Copy.read(body) } } catch (_: IllegalArgumentException) { state.value = Sync.Trouble("This copy is from another version of the app"); return@guarded }
         val my = mine(); withContext(Dispatchers.IO) { File(files, "before-restore.json").writeText(my.text) }
-        db.restore(c); done(a.there.rev)
+        try { db.restore(c) } catch (_: SQLException) { state.value = Sync.Trouble("This copy is damaged"); return@guarded }
+        done(a.there.rev)
     } }
 
     private suspend fun guarded(f: suspend () -> Unit) = one.withLock {

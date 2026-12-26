@@ -11,10 +11,13 @@ import androidx.activity.*
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.*
 import coffee.app.brew.*
 import coffee.app.ble.BleWire
 import coffee.app.nfc.TagIo
 import coffee.app.ui.*
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val tags = TagDesk(); private var nav: Nav? = null; private val waiting = mutableListOf<Page>()
@@ -25,8 +28,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
         enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
-        val k = Kitchen(app.repo, app.holder, app.scale, app.thermometer, app.splitter, app.server, app.scope, tags = tags, ready = ::ready, nfc = { adapter?.isEnabled }, turnOnNfc = { startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) }, camera = { camera() }, rated = { app.reminder.cancel(it) })
+        val k = Kitchen(app.repo, app.holder, app.scale, app.thermometer, app.splitter, app.tea, app.server, app.scope, tags = tags, ready = ::ready, nfc = { adapter?.isEnabled }, turnOnNfc = { startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) }, camera = { camera() }, rated = { app.reminder.cancel(it) })
         if (saved == null) read(intent)
+        // a pour that ended while the app wasn't on the screen
+        lifecycleScope.launch { app.tea.tea.map { it?.pouring == true }.distinctUntilChanged().drop(1).collect { if (!it && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) rest() } }
         setContent { val n = rememberSaveable(saver = Nav.Saver) { Nav() }; nav = n; androidx.compose.runtime.LaunchedEffect(n) { waiting.forEach(n::go); waiting.clear() }; Shell(k, n) }
     }
     /** Asks for the camera when a coffee is added. Without it, the coffee is typed in. */
@@ -46,18 +51,20 @@ class MainActivity : ComponentActivity() {
             NfcAdapter.ACTION_NDEF_DISCOVERED -> tags.send(Scan(TagIo.id(i.getParcelableArrayExtra(NfcAdapter.EXTRA_NDEF_MESSAGES, NdefMessage::class.java)?.firstOrNull()), false))
             Intent.ACTION_SEND -> link(i.getStringExtra(Intent.EXTRA_TEXT))?.let { go(Page.New(link = it)) }
             BREW -> if (app.holder.brew.value?.live == true) go(Page.Flow)
+            TEA -> go(Page.Scale)
             RATE -> { app.holder.last.value = null; go(Page.Brew(i.getLongExtra(Reminder.ID, 0), true)) }
         }
     }
 
     override fun onResume() {
-        super.onResume(); app.keepAlive()
+        super.onResume(); app.keepAlive(); app.keepTea()
         // while the app is open it reads tags itself, so Android doesn't open it once more
         adapter?.enableReaderMode(this, { t -> val mine = tags.wanted; tags.send(Scan(if (mine) TagIo.claim(t) else TagIo.read(t), mine)) }, NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or NfcAdapter.FLAG_READER_NFC_F or NfcAdapter.FLAG_READER_NFC_V, null)
     }
     override fun onPause() { super.onPause(); adapter?.disableReaderMode(this) }
     /** Nothing keeps the scale awake when the app isn't in use. */
-    override fun onStop() { super.onStop(); if (!isChangingConfigurations && app.holder.brew.value?.live != true) { app.scale.disconnect(); app.thermometer.disconnect() } }
+    override fun onStop() { super.onStop(); if (!isChangingConfigurations) rest() }
+    private fun rest() { if (app.holder.brew.value?.live != true && app.tea.tea.value?.pouring != true) { app.scale.disconnect(); app.thermometer.disconnect() } }
     override fun onStart() { super.onStart(); app.server.retry(); app.scale.need.resume(); app.thermometer.need.resume() }
 
     private fun ready() {
@@ -68,5 +75,5 @@ class MainActivity : ComponentActivity() {
         if (checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return
         if (getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == false) bluetooth.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)); app.keepAlive()
     }
-    companion object { const val BREW = "coffee.BREW"; const val RATE = "coffee.OPEN_RATING" }
+    companion object { const val BREW = "coffee.BREW"; const val TEA = "coffee.TEA"; const val RATE = "coffee.OPEN_RATING" }
 }

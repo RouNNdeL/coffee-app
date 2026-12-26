@@ -23,6 +23,7 @@ class CoffeeApp : Application() {
     lateinit var reminder: Reminder; private set
     lateinit var splitter: Splitter; private set
     lateinit var server: Server; private set
+    lateinit var tea: TeaHolder; private set
 
     override fun onCreate() {
         super.onCreate()
@@ -38,14 +39,17 @@ class CoffeeApp : Application() {
         holder = BrewHolder(repo, scale, thermometer, File(filesDir, "brew.json"), scope,
             onSaved = { row -> reminder.plan(row, repo.library.value.coffee(row.coffeeId)?.coffee?.name.orEmpty(), repo.library.value.settings.reminderMin) },
             onReady = { getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 180, 120, 180), -1)) }, onUndone = { reminder.cancel(it) })
+        val bell = Bell(this); tea = TeaHolder(scale, thermometer, getSharedPreferences("tea", MODE_PRIVATE), File(filesDir, "tea.json"), scope, alarm = { TeaReceiver.plan(this, it) }, bell = bell::ring)
         server = Server(db, repo, kept, scope, filesDir, { holder.brew.value != null || splitter.state.value != null })
         scope.launch { repo.prepare(); repo.library.first { it.loaded }; holder.resume() }
         scope.launch { holder.brew.map { it?.live == true }.distinctUntilChanged().filter { it }.collect { keepAlive() } }
+        scope.launch { tea.tea.map { it?.start != null }.distinctUntilChanged().filter { it }.collect { keepTea() } }
     }
     /** Android only allows this from an open screen and with the Bluetooth permission, so the activity asks again when it opens. */
     fun keepAlive() {
-        if (holder.brew.value?.live != true || !BleWire.allowed(this)) return
-        try { startForegroundService(Intent(this, BrewService::class.java)) } catch (_: IllegalStateException) { }
+        if (holder.brew.value?.live == true) serve(BrewService::class.java)
     }
+    fun keepTea() { if (tea.tea.value?.start != null) serve(TeaService::class.java) }
+    private fun serve(s: Class<*>) { if (BleWire.allowed(this)) try { startForegroundService(Intent(this, s)) } catch (_: IllegalStateException) { } }
 }
 val Context.app get() = applicationContext as CoffeeApp

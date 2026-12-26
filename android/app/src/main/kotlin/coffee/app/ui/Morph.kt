@@ -28,7 +28,7 @@ const val TIME = 340
 private const val TAB = 180
 private val MOVE = BoundsTransform { _, _ -> tween(TIME, easing = FastOutSlowInEasing) }
 
-private val ORDER = listOf(Page.Coffees, Page.Brews, Page.Settings)
+private val ORDER = listOf(Page.Coffees, Page.Brews, Page.Scale, Page.Settings)
 /** [deep] grows out of something on [from]: a coffee out of its card, a brew out of its row. */
 private fun grows(deep: Page, from: Page) = when (deep) { is Page.One -> from is Page.Coffees || from is Page.Archive; is Page.Brew -> from is Page.Brews || from is Page.One; is Page.Archive -> from is Page.Coffees; is Page.Pours, is Page.Words -> from is Page.Settings; else -> false }
 /** What grows does so over a page that fades. Tabs go sideways in their order. All others come in from the right over the page before, and leave to the right on the way back. */

@@ -30,7 +30,7 @@ fun GrindScale.degrees() = when (this) { GrindScale.C3Esp -> 13.0; GrindScale.KU
 
 private val Tone.argb get() = when (this) {
     Tone.Cup -> 0xFF6B696D; Tone.Beans -> 0xFFB8794A; Tone.Grounds -> 0xFF7D4E30; Tone.Concentrate -> 0xFF2457C5; Tone.Water -> 0xFF79B8FF
-    Tone.Coffee -> 0xFFCF6A34; Tone.Time -> 0xFFF4F3F1; Tone.Over -> 0xFFE5484D
+    Tone.Coffee -> 0xFFCF6A34; Tone.Time -> 0xFFF4F3F1; Tone.Over -> 0xFFE5484D; Tone.Leaf -> 0xFF8FB661; Tone.Tea -> 0xFFC9853A
 }.toInt()
 
 private fun dimmed(c: Int): Int { fun at(s: Int): Int { return ((c shr s and 255) + 0x15) / 2 shl s }; return 0xFF shl 24 or at(16) or at(8) or at(0) }
@@ -92,12 +92,13 @@ class DialPainter(private val medium: Typeface, private val bold: Typeface) {
 /** Draw in dp on Android's own canvas. */
 fun DrawScope.inDp(f: (Canvas) -> Unit) { val c = drawContext.canvas.nativeCanvas; c.save(); c.scale(density, density); f(c); c.restore() }
 
-/** The number is always the newest reading; the dial follows it softly, so small jumps between readings don't show. */
-@Composable fun soften(goal: Double, key: Any): State<Double> {
+/** The number is always the newest reading; the dial follows it softly, so small jumps between readings don't show. [reach]: never further behind than this, or a cup put on a fine dial would make it spin. */
+@Composable fun soften(goal: Double, key: Any, reach: Double = Double.MAX_VALUE): State<Double> {
     val shown = remember(key) { mutableDoubleStateOf(goal) }; val speed = remember(key) { doubleArrayOf(0.0) }; val now by rememberUpdatedState(goal)
     LaunchedEffect(key, goal) {
         var last = withFrameNanos { it }
         while (true) {
+            if (abs(shown.doubleValue - now) > reach) { shown.doubleValue = now + sign(shown.doubleValue - now) * reach; speed[0] = 0.0 }
             val x = shown.doubleValue - now; if (abs(x) < .01 && abs(speed[0]) < .05) { shown.doubleValue = now; speed[0] = 0.0; break }
             val t = withFrameNanos { it }; val dt = min(.2, (t - last) / 1e9); last = t
             val e = exp(-SOFT * dt); val m = (speed[0] + SOFT * x) * dt; speed[0] = (speed[0] - SOFT * m) * e; shown.doubleValue = now + (x + m) * e

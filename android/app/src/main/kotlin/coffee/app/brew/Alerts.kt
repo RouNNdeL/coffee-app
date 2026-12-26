@@ -45,9 +45,11 @@ fun Brew.label(at: Long): String = step.title + when (step) {
 }.orEmpty()
 
 object Channels {
-    const val BREW = "brew"; const val RATE = "rate"
+    const val BREW = "brew"; const val RATE = "rate"; const val TEA = "tea"; const val TEA_UP = "tea up"
     fun create(c: Context) = c.getSystemService(NotificationManager::class.java).run { deleteNotificationChannel("ready"); createNotificationChannels(listOf(
-        NotificationChannel(BREW, "Running brew", NotificationManager.IMPORTANCE_LOW), NotificationChannel(RATE, "How was it?", NotificationManager.IMPORTANCE_DEFAULT))) }
+        NotificationChannel(BREW, "Running brew", NotificationManager.IMPORTANCE_LOW), NotificationChannel(RATE, "How was it?", NotificationManager.IMPORTANCE_DEFAULT),
+        // the bell beeps by itself
+        NotificationChannel(TEA, "Tea timer", NotificationManager.IMPORTANCE_LOW), NotificationChannel(TEA_UP, "Tea is ready", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) })) }
 }
 
 /** "How was it?" some minutes after a brew, with the three ratings as buttons. Only the newest brew has one coming. */

@@ -31,17 +31,18 @@ import java.io.File
 class ShellTest {
     @get:Rule(order = 0) val dir = TemporaryFolder()
     @get:Rule(order = 1) val c = createAndroidComposeRule<androidx.activity.ComponentActivity>()
-    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob()); private val start = System.currentTimeMillis(); private val now = { Sample.now + System.currentTimeMillis() - start }
+    // one thing at a time, like the app's main thread: otherwise a reading can undo a tare that comes with it
+    @OptIn(ExperimentalCoroutinesApi::class) private val scope = CoroutineScope(Dispatchers.Default.limitedParallelism(1) + SupervisorJob()); private val start = System.currentTimeMillis(); private val now = { Sample.now + System.currentTimeMillis() - start }
     private val server by lazy { Server(db, repo, RuntimeEnvironment.getApplication().getSharedPreferences("server", 0), scope, dir.root, { holder.brew.value != null }, now, 50) }
     private val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), Db::class.java).build()
     private val repo = Repo(db, scope, now); private val dot = FakeDot(scope, now); private val scale = Scale(dot, scope, now); private val probe = FakeThermo(); private val thermo = Thermometer(probe, scope)
-    private lateinit var holder: BrewHolder; private lateinit var nav: Nav; private lateinit var k: Kitchen; private var nfc: Boolean? = true; private var eye: (@Composable ((List<Seen>, String?) -> Unit) -> Unit)? = null; private var look: (List<Seen>, String?) -> Unit = { _, _ -> }; private var opened = ""; private var shop: (Site) -> Unit = {}
+    private val tea by lazy { TeaHolder(scale, thermo, RuntimeEnvironment.getApplication().getSharedPreferences("tea", 0), File(dir.root, "tea.json"), scope, now, bell = { ringing = it }) }; private var ringing = false; private lateinit var holder: BrewHolder; private lateinit var nav: Nav; private lateinit var k: Kitchen; private var nfc: Boolean? = true; private var eye: (@Composable ((List<Seen>, String?) -> Unit) -> Unit)? = null; private var look: (List<Seen>, String?) -> Unit = { _, _ -> }; private var opened = ""; private var shop: (Site) -> Unit = {}
     @After fun close() { runBlocking { scope.coroutineContext.job.cancelAndJoin() }; db.close() }
 
     private fun open(vararg p: Page, sample: Boolean = true) {
         runBlocking { repo.prepare(); if (sample) Sample.fill(db); repo.library.first { it.loaded && (!sample || it.brews.size > 20 && it.coffees.size == 5) } }
         holder = BrewHolder(repo, scale, thermo, File(dir.root, "b.json"), scope, now, { }, { })
-        k = Kitchen(repo, holder, scale, thermo, Splitter(repo, scale, scope), server, scope, now, nfc = { nfc }, camera = { eye }, page = { u, f -> opened = u; shop = f; FakeBag(SHOP) }); nav = Nav(listOf(Page.Coffees) + p); c.setContent { Shell(k, nav) }
+        k = Kitchen(repo, holder, scale, thermo, Splitter(repo, scale, scope), tea, server, scope, now, nfc = { nfc }, camera = { eye }, page = { u, f -> opened = u; shop = f; FakeBag(SHOP) }); nav = Nav(listOf(Page.Coffees) + p); c.setContent { Shell(k, nav) }
     }
     private val lib get() = repo.library.value
     private fun until(what: String, f: () -> Boolean) { try { c.waitUntil(4000) { c.waitForIdle(); f() } } catch (e: ComposeTimeoutException) { throw AssertionError("never: $what; now ${nav.page}", e) } }
@@ -70,6 +71,16 @@ class ShellTest {
         c.onNodeWithContentDescription("Grind 4", substring = true).performTouchInput { swipe(center, center.copy(x = center.x - 200), 400) }; until("the dial sets the grind") { holder.brew.value!!.grind > 14 }; val grind = holder.brew.value!!.grind; c.picture("app/27-turned")
         tap("Weigh beans"); assertEquals(grind, holder.brew.value!!.grind); until("the beans") { holder.brew.value!!.step == Step.Beans && scale.link.value == Link.On }; dot.load = 182.0; until("the cup") { scale.weight.value.let { it != null && it.tenths > 1800 } }; holder.tare(); until("tared") { holder.brew.value!!.tared }; dot.load = 197.2; until("beans") { holder.brew.value!!.live && holder.brew.value!!.hold.shown == 152 }; backKey(); assertEquals(Page.One(1), nav.page); see("Peaberry"); c.picture("app/25-strip")
         tap("Brew"); assertEquals(Page.Flow, nav.page); backKey(); press("Stop this brew"); press("No"); see("15.2"); dot.load = 199.2; see("17.2"); dot.load = 197.2; see("15.2"); until("steady") { holder.brew.value!!.hold.held == 152 }; dot.load = 0.0; see("−182.0"); c.picture("app/25b-strip-off"); dot.load = 197.2; see("15.2"); press("Stop this brew"); c.picture("app/26-stop"); tap("Beans used"); until("no brew") { holder.brew.value == null }; until("the beans are off the bag") { lib.bag(1)!!.usedTenths == 1020 + 152 }
+    }
+
+    @Test fun `tea on the scale's own page`() {
+        open(); tap("Scale"); assertEquals(Page.Scale, nav.page); until("connected") { scale.link.value == Link.On }; dot.load = 300.0; see("300.0 g"); c.picture("app/50-scale"); tap("Tea"); until("tared") { tea.hold.value.now == 0 && tea.tea.value != null }; dot.load = 304.2; see("4.2 g"); until("steady") { tea.hold.value.held == 42 }; tap("Next"); until("water") { tea.tea.value!!.step == TeaStep.Water && tea.hold.value.now == 0 }
+        press("Time down"); assertEquals(150, tea.tea.value!!.wanted); tap("Start"); until("runs") { tea.tea.value!!.start != null }; c.onNodeWithText("Finish").assertExists()
+        // elsewhere a strip shows it, and a tap leads back
+        tap("Coffees"); see("2:"); c.picture("app/51-tea-strip"); c.onAllNodes(hasText("Tea") and hasClickAction()).onFirst().performClick(); c.waitForIdle(); assertEquals(Page.Scale, nav.page); tap("Coffees")
+        // coffee can be made meanwhile
+        tap("Brew"); assertEquals(Page.Flow, nav.page); assertEquals(TeaStep.Steep, tea.tea.value!!.step); backKey(); see("Tea"); tap("Finish"); until("over") { tea.tea.value == null }
+        tap("Coffees"); tap("Brew"); tap("Weigh beans"); until("the beans") { holder.brew.value!!.step == Step.Beans }; dot.load = 482.0; until("a cup") { holder.brew.value!!.hold.shown > 1000 }; holder.tare(); until("tared") { holder.brew.value!!.tared }; dot.load = 497.0; until("runs") { holder.brew.value!!.live }; backKey(); tap("Scale"); see("15.0 g"); c.picture("app/52-scale-busy"); tap("Tare"); see("Stop this brew?"); assertTrue(holder.brew.value!!.live)
     }
 
     @Test fun `the bar shows the kettle while it heats`() {

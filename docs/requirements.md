@@ -282,6 +282,19 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
 - **Archive:** coffees that have run out, reached from the end of the coffees screen. Name, process, when it was finished, and its latest ratings, by year, newest first. 
   - When a brew leaves less than about 5 g in a bag, the summary asks "Is this bag empty?". A bag can also be marked empty at any time, at the end of the coffee's edit page.
   - A coffee with no open or frozen bags left moves to the archive by itself. Buying it again brings it back with its brews and ratings.
+- **Scale** (a tab of its own between Brews and Settings, 27 Dec; mockup: `mockups/scale/`, "C1"): plain weighing, and tea on the same page. Nothing of it is kept.
+  - A dial, one large number, and one more reading below it: the kettle's temperature if the thermometer is connected. With the cup lifted, what it weighed stands there instead. Buttons: Tare and Tea.
+  - Tea has three steps, shown at the top: Leaves, Water, Steep. A finished one shows what was weighed. Nothing moves up or down between them.
+  - Tea tares by itself, once the scale is steady. Up to 30 g counts as leaves that are on it already and stays. Next remembers the leaves and tares.
+  - The water starts the clock by itself, counted from when it began. Putting down or lifting a cup doesn't. Start does it by hand. While pouring, the time left stands below the weight; when the water stops, or the cup is lifted, the time is the large number.
+  - Time: half-minute steps from 0:30 to 9:00, the last one used comes back. It can change while it runs, for that cup only.
+  - When time is up it beeps like an alarm, also on silent, until Again (same leaves) or Finish, at most 5 minutes. Then it counts on ("+0:12").
+  - Back goes one step back. The leaves stay known, and water already in the cup doesn't start the clock again.
+  - No target or beep for the water's temperature.
+  - The dial keeps one scale per step: 0.2 g a line for leaves, 5 g otherwise, 10 seconds for the time. Zooming, two dials and the time on the rim were tried and dropped.
+  - While the clock runs, a notification counts down, with Finish. It asks for Android's place at the top of the screen (Samsung's Now Bar). On the other pages the strip above the tabs shows the time.
+  - Coffee goes first: starting a brew or a split ends tea that hasn't got its water yet; a running clock goes on. During a brew the page shows the weight, and Tare asks "Stop this brew?".
+  - (open) Whether a coffee brew also goes to the Now Bar, and with what.
 - **Settings** (content agreed 25 Dec):
   - Gear: brewers and grinders (add, remove, reorder; grinders also show how they count), scale and thermometer (connected or not, battery percent, connect). The last battery level is remembered and shown with its day while they're off (26 Dec, the user).
   - Brewing: pour profiles (pours, targets, times, "Lasts" or "Ends at" for each pour), extra water (10 g), rating reminder (10 minutes, can be off), taste words (the presets plus your own, on a page of their own).
