@@ -1,57 +1,75 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lifting the cup</title>
-<meta name="claude:search" content="A coffee scale screen comparison. Lift a cup off a simulated scale, put it back, add or take out beans, and watch four ways of showing the weight react at the same time. Dark cards, each with a dial and a large number.">
+<meta name="claude:search" content="A coffee scale screen comparison. Lift a cup or jug off a simulated scale, put it back, add or take some out, and watch six variations of the weight display react at the same time. Dark cards, each with a dial, the scale's live number and the weight that was kept.">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark}*{box-sizing:border-box;min-width:0}
-body{margin:0;background:#000;color:#f5f3f0;font:16px/1.4 Geist,system-ui,sans-serif;padding:14px 12px 112px;overflow-x:clip}
+:root{color-scheme:dark;--tone:#c4875a;--low:#5b4637}:root.water{--tone:#4f86f0;--low:#2b4373}*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#000;color:#f5f3f0;font:16px/1.4 Geist,system-ui,sans-serif;padding:14px 12px 124px;overflow-x:clip}
 main{max-width:1000px;margin:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 h1{font-size:24px;line-height:1.1;font-weight:600;margin:2px 4px 12px;max-width:1000px}
-@media(min-width:760px){main{grid-template-columns:repeat(4,minmax(0,1fr))}h1{margin-inline:auto}}
-section{background:#151516;border-radius:18px;overflow:hidden;text-align:center;padding-bottom:12px}
-h2{font-size:15px;font-weight:600;margin:0;padding:10px 8px 6px;background:#000}
+@media(min-width:760px){main{grid-template-columns:repeat(3,minmax(0,1fr))}h1{margin-inline:auto}}
+section{background:#151516;border-radius:18px;overflow:hidden;text-align:center}
+h2{font-size:15px;font-weight:600;margin:0;padding:10px 6px 6px;background:#000;white-space:nowrap}
 canvas{display:block;width:100%;height:84px}
-.n{font:500 clamp(34px,10.4vw,44px)/1 "Geist Mono",monospace;letter-spacing:-.05em;white-space:nowrap}.n small{font:400 19px Geist;letter-spacing:0;color:#a3a1a5;margin-left:6px}
-.s{height:24px;margin-top:7px;font-size:15px;color:#a3a1a5;white-space:nowrap}.s b{color:#f5f3f0;font-weight:500}.dim{color:#6f6d72}
+.r{height:98px;white-space:nowrap}
+.n,.k,.t b{font-family:"Geist Mono",monospace;font-weight:500;letter-spacing:-.05em}
+.n{font-size:clamp(34px,10.4vw,44px);line-height:1}small{font:400 19px Geist;letter-spacing:0;color:#a3a1a5;margin-left:6px}
+.s{margin-top:9px;font-size:15px;line-height:24px;color:#a3a1a5}.s b{color:#f5f3f0;font-weight:500}
+.k{margin-top:7px;font-size:27px;line-height:1.1;color:#f5f3f0}.k small{font-size:15px;margin-left:4px}.k svg{width:22px;height:22px;margin-right:7px;vertical-align:-2px;fill:var(--tone)}
+.dim{color:#77757a}.cold{color:#78b8ff}
+.t{display:grid;grid-template-columns:auto auto;justify-content:center;gap:5px 8px;align-items:baseline;font-size:15px;color:#a3a1a5;padding-top:2px}
+.t b{font-size:clamp(20px,6vw,25px);line-height:1.15;text-align:right;color:#f5f3f0}.t b.dim{color:#77757a}.t span{text-align:left}.t small{font-size:14px;margin-left:3px}
 nav{position:fixed;inset:auto 0 0;background:#1d1d1f;padding:9px 12px 12px}
-nav div{max-width:560px;margin:auto;display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px}
-nav p{max-width:560px;margin:0 auto 7px;font:14px "Geist Mono",monospace;color:#a3a1a5;text-align:center}
-button{font:600 16px Geist,system-ui;min-height:50px;border:0;border-radius:15px;background:#38383d;color:#f5f3f0;cursor:pointer}#lift{background:#f5f3f0;color:#111}
+nav div{max-width:560px;margin:auto;display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:8px}
+nav .top{grid-template-columns:auto auto 1fr;margin-bottom:8px;align-items:center}
+#raw{font:14px "Geist Mono",monospace;color:#a3a1a5;text-align:right;white-space:pre}
+button{font:600 15px/1.15 Geist,system-ui;min-height:50px;border:0;border-radius:15px;background:#38383d;color:#f5f3f0;cursor:pointer;padding:0 10px}#lift{background:#f5f3f0;color:#111}
+.top button{min-height:44px;background:none;color:#a3a1a5}.top [aria-pressed=true]{background:#38383d;color:#f5f3f0}
 button:disabled{color:#77757a}button:focus-visible{outline:3px solid #78b8ff;outline-offset:2px}
 </style></head><body>
 <h1>Lifting the cup off the scale</h1><main id="m"></main>
-<nav><p id="raw"></p><div><button id="lift">Lift the cup</button><button id="add">Add beans</button><button id="out">Take some out</button></div></nav>
+<nav><div class="top"><button id="beans">Beans</button><button id="conc">Concentrate</button><span id="raw"></span></div><div><button id="lift"></button><button id="add">Add</button><button id="out">Take out</button></div></nav>
 <script>{
-const CUP=182, $=i=>document.getElementById(i), f=v=>(v<-.05?'−':'')+Math.abs(v).toFixed(1);
-let beans=15.2, on=true, load=0, last=[], held=15.2, up=9;
-// every number is the scale's reading of this moment, never held back; below -1 g the cup is off
+const $=i=>document.getElementById(i), f=v=>(v<-.05?'−':'')+Math.abs(v).toFixed(1);
+const steps={beans:{cup:182,name:'cup',v:15.2,by:3},conc:{cup:412.6,name:'jug',v:12.1,by:4,want:18.6}};
+const bean='<svg viewBox="0 0 28 28" aria-hidden="true"><path transform="rotate(38 14 14)" d="M14.9 1.6C20 2 22 8 22 14s-2 11.700-6.700 12.300c-2.700-3.600-1.900-6.600-.6-10.300 1.500-4.200 2.900-9 .2-14.400zM12.700 1.700C15.300 6.500 14 10.900 12.600 15c-1.300 3.700-2.200 7.400.2 11.300C8 25.900 6 20 6 14S8 2.300 12.700 1.700z"/></svg>';
+const drop='<svg viewBox="0 0 28 28" aria-hidden="true"><path d="M14 2C9.500 8.500 5 13 5 18a9 9 0 0 0 18 0c0-5-4.500-9.500-9-16z"/></svg>';
+let step=steps.beans, on=true, load=step.v, last=[], held=step.v, up=9;
+// the large number is always the scale's reading of this moment; below -1 g the cup is off and these take over
+const num=(r,c='dim')=>`<div class="n ${c}">${f(r)}<small>g</small></div>`, line=h=>`<div class="s">weighed <b>${f(h)}</b> g</div>`;
 const ways=[
- ['Today', r=>({v:r<-1?held:r})],
- ['1  What the scale says', r=>({v:r})],
- ['4  Scale, weighed below', r=>r<-1?{v:r,dim:true,s:`weighed <b>${f(held)}</b> g`}:{v:r}],
- ['5  Empty until it’s back', r=>r<-1?{v:null,s:`weighed <b>${f(held)}</b> g`,at:held}:{v:r}]];
-$('m').innerHTML=ways.map(w=>`<section><h2>${w[0]}</h2><canvas></canvas><div class="n"></div><div class="s"></div></section>`).join('');
-const cards=[...document.querySelectorAll('section')].map((e,i)=>({w:ways[i][1],c:e.querySelector('canvas'),n:e.querySelector('.n'),s:e.querySelector('.s'),at:15.2,to:15.2,dim:false}));
-function read(){ load+=((on?beans:-CUP)-load)*(on?.45:[.02,.04,.09,.25][up]??.5); up++; // a hand lifts slowly at first
+ ['4a  Small line', (r,h)=>({h:num(r)+line(h),dial:0})],
+ ['4b  Icon, larger', (r,h)=>({h:num(r)+`<div class="k">${step.want?drop:bean}${f(h)}<small>g</small></div>`,dial:0})],
+ ['4c  Dial stays', (r,h)=>({h:num(r)+line(h),dial:h,dim:1})],
+ ['4d  Band on the dial', (r,h)=>({h:num(r)+line(h),dial:0,band:h})],
+ ['4e  Blue number', (r,h)=>({h:num(r,'cold')+line(h),dial:0})],
+ ['4f  Two equal rows', (r,h)=>({h:`<div class="t"><span>scale</span><b class="dim">${f(r)}<small>g</small></b><span>weighed</span><b>${f(h)}<small>g</small></b></div>`,dial:0})]];
+$('m').innerHTML=ways.map(w=>`<section><h2>${w[0]}</h2><canvas></canvas><div class="r"></div></section>`).join('');
+const cards=[...document.querySelectorAll('section')].map((e,i)=>({w:ways[i][1],c:e.querySelector('canvas'),r:e.querySelector('.r'),at:step.v,to:step.v}));
+function read(){ load+=((on?step.v:-step.cup)-load)*(on?.45:[.02,.04,.09,.25][up]??.5); up++; // a hand lifts slowly at first
   const r=Math.round(load*10)/10; last=[...last,r].slice(-5);
-  const calm=n=>last.length>=n&&Math.max(...last.slice(-n))-Math.min(...last.slice(-n))<=.3;
-  if(calm(5)&&r>-1)held=r;
-  $('raw').textContent=`scale ${f(r).padStart(6,'\u00a0')} g`;
-  for(const c of cards){const x=c.w(r); c.n.innerHTML=(x.v===null?'–':f(x.v))+'<small>g</small>'; c.n.className='n'+(x.dim||x.v===null?' dim':''); c.s.innerHTML=x.s||''; c.to=Math.max(0,x.at??x.v); c.dim=!!x.dim||x.v===null}}
+  if(last.length===5&&Math.max(...last)-Math.min(...last)<=.3&&r>-1)held=r;
+  $('raw').textContent=`scale ${f(r).padStart(6)} g`;
+  for(const c of cards){const x=r<-1?c.w(r,held):{h:num(r,'')+(step.want?`<div class="s">of <b>${f(step.want)}</b> g</div>`:''),dial:Math.max(0,r)};
+    c.r.innerHTML=x.h;c.to=x.dial;c.dim=x.dim;c.band=x.band??(step.want&&r>=-1?step.want:0);c.mark=x.band}}
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n);
 function draw(c){const d=devicePixelRatio||1,w=c.c.clientWidth,h=84; if(c.c.width!==Math.round(w*d)){c.c.width=Math.round(w*d);c.c.height=h*d} const g=c.c.getContext('2d'); g.setTransform(d,0,0,d,0,0);
-  g.fillStyle='#000';g.fillRect(0,0,w,h); const R=w*.95,x=w/2,y=14+R,A=v=>-Math.PI/2+(v-c.at)*.05;
+  g.fillStyle='#000';g.fillRect(0,0,w,h); const R=w*.95,x=w/2,y=14+R,A=v=>-Math.PI/2+(v-c.at)*.05, arc=(a,b,s)=>{if(b<=a)return;g.lineWidth=13;g.strokeStyle=s;g.beginPath();g.arc(x,y,R-10,a,b);g.stroke()};
   g.fillStyle='#151516';g.beginPath();g.arc(x,y,R,0,7);g.fill();
-  g.lineWidth=13;g.strokeStyle=c.dim?'#5b4637':'#c4875a';g.beginPath();g.arc(x,y,R-10,A(0),-Math.PI/2);g.stroke();
+  arc(A(0),-Math.PI/2,css(c.dim?'--low':'--tone')); if(c.band)arc(-Math.PI/2,A(c.band),c.mark?css('--low'):'#38383d');
+  const p=(a,q)=>[x+Math.cos(a)*q,y+Math.sin(a)*q],tick=(a,q,W,s)=>{g.lineWidth=W;g.strokeStyle=s;g.beginPath();g.moveTo(...p(a,R-20));g.lineTo(...p(a,R-q));g.stroke()};
   g.textAlign='center';g.font='13px "Geist Mono",monospace';
-  for(let v=0;v<=40;v++){const a=A(v);if(Math.abs(a+Math.PI/2)>.75)continue;const L=v%5===0,p=q=>[x+Math.cos(a)*q,y+Math.sin(a)*q];g.lineWidth=L?2:1;g.strokeStyle=L?'#d5d2d2':'#77757a';g.beginPath();g.moveTo(...p(R-22));g.lineTo(...p(R-(L?34:29)));g.stroke();
-    if(L){g.save();g.translate(...p(R-49));g.rotate(a+Math.PI/2);g.fillStyle='#a3a1a5';g.fillText(v,0,4);g.restore()}}
+  for(let v=0;v<=60;v++){const a=A(v);if(Math.abs(a+Math.PI/2)>.75)continue;const L=v%5===0;tick(a,L?34:29,L?2:1,L?'#d5d2d2':'#77757a');
+    if(L){g.save();g.translate(...p(a,R-49));g.rotate(a+Math.PI/2);g.fillStyle='#a3a1a5';g.fillText(v,0,4);g.restore()}}
+  if(c.band)tick(A(c.band),36,4,'#fff');
   g.fillStyle='#fff';g.beginPath();g.moveTo(x-7,3);g.lineTo(x+7,3);g.lineTo(x,15);g.fill()}
 const still=matchMedia('(prefers-reduced-motion: reduce)');
 function frame(){for(const c of cards){c.at+=still.matches?c.to-c.at:(c.to-c.at)*.22;draw(c)}requestAnimationFrame(frame)}
-function sync(){$('lift').textContent=on?'Lift the cup':'Put it back';$('out').disabled=beans<1}
+function sync(){$('lift').textContent=(on?'Lift the ':'Put back the ')+step.name;$('out').disabled=step.v<step.by;$('add').disabled=step.v>40;for(const k in steps)$(k).setAttribute('aria-pressed',steps[k]===step);document.documentElement.classList.toggle('water',!!step.want)}
+for(const k in steps)$(k).onclick=()=>{step=steps[k];on=true;load=held=step.v;last=[];read();sync()};
 $('lift').onclick=()=>{on=!on;up=0;sync()};
-$('add').onclick=()=>{beans=Math.min(38,beans+1.3);sync()};
-$('out').onclick=()=>{beans=Math.max(0,beans-3);sync()};
-load=beans;read();sync();setInterval(read,100);frame();
+$('add').onclick=()=>{step.v+=1.3;sync()};
+$('out').onclick=()=>{step.v=Math.max(0,step.v-step.by);sync()};
+read();sync();setInterval(read,100);frame();
 }</script></body></html>
