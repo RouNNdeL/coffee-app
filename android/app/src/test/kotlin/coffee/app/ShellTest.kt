@@ -92,22 +92,45 @@ class ShellTest {
         tap("Next"); see("Roast date"); see("14 Dec"); see("Heirloom"); c.picture("app/39b-form"); c.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Guji Shakiso"); backKey(); see("Next"); tap("Next"); see("Save"); see("Guji Shakiso"); assertEquals(0, c.onAllNodesWithText("Ethiopia Guji Shakiso").fetchSemanticsNodes().size)
         tap("Save"); see("Scan tag"); tap("No tag"); until("its page") { nav.page is Page.One }; lib.coffees.last().run { assertEquals("Guji Shakiso", coffee.name); assertEquals("North Pier", coffee.roaster); assertEquals("Washed", coffee.process); assertEquals(java.time.LocalDate.of(2026, 12, 14), large!!.roasted); assertEquals(2500, large!!.startTenths) }
     }
-    @Test fun `from the shop's page, then the bag for its date`() {
-        eye = { s -> look = s; FakeBag(BACK) }; open(); tap("New"); see("Type it in"); tap("Link"); see("Paste"); c.picture("app/40-link")
+    /** The real server, with somebody else answering for Google: what it's asked, and what it says to each. */
+    private fun reads(say: (String) -> Map<String, String>?, test: () -> Unit) {
+        val google = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0).apply { executor = java.util.concurrent.Executors.newCachedThreadPool(); createContext("/") { x ->
+            val told = say(x.requestBody.readBytes().decodeToString()); val a = (if (told == null) "{}" else kotlinx.serialization.json.buildJsonObject { put("steps", kotlinx.serialization.json.buildJsonArray { add(kotlinx.serialization.json.buildJsonObject { put("type", kotlinx.serialization.json.JsonPrimitive("model_output")); put("content", kotlinx.serialization.json.buildJsonArray { add(kotlinx.serialization.json.buildJsonObject { put("type", kotlinx.serialization.json.JsonPrimitive("text")); put("text", kotlinx.serialization.json.JsonPrimitive(kotlinx.serialization.json.JsonObject(told.mapValues { kotlinx.serialization.json.JsonPrimitive(it.value) }).toString())) }) }) }) }) }.toString()).toByteArray()
+            x.sendResponseHeaders(if (told == null) 401 else 200, a.size.toLong()); x.responseBody.use { it.write(a) } }; start() }
+        val nas = coffee.server.serve(coffee.server.Store(dir.newFolder("nas")), 0, coffee.server.Gemini({ "key" }, url = "http://127.0.0.1:${google.address.port}/")); server.connect("127.0.0.1:${nas.address.port}"); until("the server") { server.model.value.isNotEmpty() }
+        try { test() } finally { server.disconnect(); nas.stop(0); google.stop(0) }
+    }
+    private val kenya = mapOf("Name" to "Kenya Gakuyuini", "Region" to "Kirinyaga", "Variety" to "SL28, SL34", "Process" to "Washed", "Roaster" to "North Pier", "Score" to "87.5", "Taste" to "Blackcurrant, rhubarb, brown sugar")
+    private fun web(u: String, vararg l: String) = Site(u, u.substringAfter("//").substringBefore("/"), l.first(), "", l.toList())
+    private val shopPage = web("https://northpier.example/kenya-gakuyuini", "Kenya Gakuyuini", "North Pier", "Blackcurrant, rhubarb, brown sugar", "Region", "Kirinyaga", "Variety", "SL28, SL34", "Process", "Washed", "Roasted every Tuesday", "SCA score 87.5")
+
+    @Test fun `from the shop's page, then the bag for its date`() { val gate = java.util.concurrent.CountDownLatch(1); open(); reads({ gate.await(); kenya }) {
+        eye = { s -> look = s; FakeBag(BACK) }; tap("New"); see("Type it in"); tap("Link"); see("Paste"); c.picture("app/40-link")
         c.onNodeWithContentDescription("Web address").performTextInput("northpier.example/kenya-gakuyuini"); tap("Open"); assertEquals("https://northpier.example/kenya-gakuyuini", opened); see("Type it in"); c.picture("app/41-page-loading")
-        repeat(2) { c.runOnIdle { shop(Site("Kenya Gakuyuini 250g | North Pier", "North Pier", "", "", lines(SHOP))) } }; see("Kirinyaga"); see("North Pier"); c.picture("app/42-page"); tap("Next")
+        c.runOnIdle { shop(shopPage) }; see("Gemini is reading"); c.picture("app/42-reading"); gate.countDown(); see("Kirinyaga"); see("North Pier"); c.picture("app/42-page"); tap("Next")
         // the page is kept while the bag gives its date and weight
         see("Kirinyaga"); assertTrue(c.onAllNodesWithText("16 Dec").fetchSemanticsNodes().isEmpty()); repeat(6) { c.runOnIdle { look(lines(BACK), null) } }; see("16 Dec"); see("250 g"); c.picture("app/43-then-the-bag"); tap("Next"); see("Save"); see("Kenya Gakuyuini"); see("16 Dec"); see("87.5"); c.picture("app/44-form")
         tap("Save"); see("Scan tag"); tap("No tag"); until("its page") { nav.page is Page.One }; lib.coffees.last().run { assertEquals("Kenya Gakuyuini", coffee.name); assertEquals("North Pier", coffee.roaster); assertEquals("Kirinyaga", coffee.region); assertEquals("SL28, SL34", coffee.variety); assertEquals("87.5", coffee.score); assertEquals(java.time.LocalDate.of(2026, 12, 16), large!!.roasted) }
-    }
-    @Test fun `a code on the bag, a shared page, and no camera`() {
+    } }
+    @Test fun `the answer comes while the form is open, and what's typed stays`() { val gate = java.util.concurrent.CountDownLatch(1); open(); reads({ gate.await(); kenya }) {
+        c.runOnIdle { nav.go(Page.New(link = shopPage.url)) }; until("opened") { opened == shopPage.url }; c.runOnIdle { shop(shopPage) }; see("Gemini is reading"); tap("Type it in"); see("Save"); see("Gemini is reading"); c.picture("app/46-form-reading"); c.onAllNodes(hasSetTextAction()).onFirst().performTextInput("My Kenya")
+        gate.countDown(); see("Kirinyaga"); see("My Kenya"); assertTrue(c.onAllNodesWithText("Kenya Gakuyuini").fetchSemanticsNodes().isEmpty()); assertTrue(c.onAllNodesWithText("Gemini is reading").fetchSemanticsNodes().isEmpty())
+    } }
+    @Test fun `another page in the same shop starts over, and trouble can be tried again`() { var works = false; val asked = java.util.concurrent.atomic.AtomicInteger(); open(); reads({ q -> asked.incrementAndGet(); if (!works) null else if ("Peru" in q) mapOf("Name" to "Peru Cajamarca") else kenya }) {
+        c.runOnIdle { nav.go(Page.New(link = shopPage.url)) }; until("opened") { opened == shopPage.url }; c.runOnIdle { shop(shopPage) }; see("The key doesn't work"); c.picture("app/47-trouble"); assertEquals("not again by itself", 1, asked.get()); works = true; tap("Try again"); see("Kirinyaga")
+        c.runOnIdle { shop(web("https://northpier.example/peru", "Peru Cajamarca", "North Pier", "Region", "Cajamarca")) }; see("Peru Cajamarca"); assertTrue(c.onAllNodesWithText("Kirinyaga").fetchSemanticsNodes().isEmpty()); tap("Next"); see("Save"); see("Peru Cajamarca"); assertEquals(3, asked.get())
+    } }
+    @Test fun `the model reads the bag along with the camera`() { var q = ""; open(); reads({ q = it; mapOf("Name" to "Ethiopia Guji Shakiso", "Farm" to "Shakiso washing station", "Harvest" to "2026") }) {
+        eye = { s -> look = s; FakeBag(LABEL) }; tap("New"); repeat(6) { c.runOnIdle { look(lines(LABEL), null) } }; see("14 Dec"); tap("Next"); see("Harvest"); until("its answer") { c.onAllNodesWithText("2026").fetchSemanticsNodes().isNotEmpty() }; see("14 Dec"); see("Heirloom"); assertTrue(q, "NORTH PIER" in q)
+    } }
+    @Test fun `a code on the bag, a shared page, and no camera or server`() {
         eye = { s -> look = s; FakeBag(BACK) }; open(); tap("New"); see("Type it in"); c.runOnIdle { look(lines(BACK), "https://www.northpier.example/k") }; see("Open northpier.example"); c.picture("app/45-code"); tap("Open northpier.example"); assertEquals("https://www.northpier.example/k", opened); backKey(); see("Type it in"); backKey(); see("Coffees")
         c.runOnIdle { nav.go(Page.New(link = "https://shop.example/x")) }; until("opened") { opened == "https://shop.example/x" }; nav.tab(Page.Coffees)
-        eye = null; c.runOnIdle { nav.go(Page.New(link = "https://shop.example/y")) }; until("opened") { opened == "https://shop.example/y" }; c.runOnIdle { shop(Site("Peru Cajamarca", lines = lines(SHOP))) }; see("Peru Cajamarca"); tap("Next"); see("Save"); see("Peru Cajamarca")
+        eye = null; c.runOnIdle { nav.go(Page.New(link = "https://shop.example/y")) }; until("opened") { opened == "https://shop.example/y" }; c.runOnIdle { shop(shopPage) }; see("Add it in Settings"); c.picture("app/48-no-server"); tap("Type it in"); see("Save")
     }
     @Test fun `finding the address in a shared text`() {
         assertEquals("https://a.example/b?c=1", link("Look at this: https://a.example/b?c=1")); assertEquals("https://a.example/b", link("http://a.example/b")); assertEquals("https://a.example/b", link("a.example/b")); assertEquals("https://a.example", link(" a.example ")); org.junit.Assert.assertNull(link("Good coffee. Try it")); org.junit.Assert.assertNull(link("")); org.junit.Assert.assertNull(link(null)); org.junit.Assert.assertNull(link("250 g")); assertEquals("a.example", host("https://www.a.example/b"))
-        assertEquals(Site("Kenya", "Shop", "", "", listOf(Seen("250 g", 1f, 2f, 3f, 4f))), site("\"{\\\"title\\\":\\\"Kenya\\\",\\\"name\\\":\\\"Shop\\\",\\\"brand\\\":\\\"\\\",\\\"about\\\":\\\"\\\",\\\"lines\\\":[[\\\"250 g\\\",1,2,3,4]]}\"")); org.junit.Assert.assertNull(site("null")); org.junit.Assert.assertNull(site("\"{}\""))
+        assertEquals(Site("https://a.example/k", "a.example", "Kenya", "Shop", listOf("250 g")), site("\"{\\\"url\\\":\\\"https://a.example/k\\\",\\\"host\\\":\\\"a.example\\\",\\\"title\\\":\\\"Kenya\\\",\\\"about\\\":\\\"Shop\\\",\\\"lines\\\":[\\\"250 g\\\"]}\"")); org.junit.Assert.assertNull(site("null")); org.junit.Assert.assertNull(site("\"{}\""))
     }
     @Test fun `the server in the settings`() {
         val store = coffee.server.Store(dir.newFolder("nas")); val nas = coffee.server.serve(store, 0); try {
@@ -160,7 +183,7 @@ class ShellTest {
 // a drawn bag in place of the camera's picture
 
 private val LABEL = listOf(Triple(90f, 58f, "NORTH PIER"), Triple(250f, 74f, "Ethiopia"), Triple(330f, 74f, "Guji Shakiso"), Triple(460f, 32f, "Station: Shakiso Washing Station"), Triple(510f, 32f, "Process: Washed"), Triple(560f, 32f, "Variety: Heirloom"), Triple(610f, 32f, "1950 - 2100 masl"), Triple(680f, 34f, "Strawberry, jasmine, milk chocolate"), Triple(790f, 30f, "Roasted on 14.12.2026"), Triple(840f, 30f, "250 g"))
-private val SHOP = listOf(Triple(60f, 26f, "Home / Filter coffee"), Triple(130f, 54f, "Kenya Gakuyuini"), Triple(230f, 28f, "Blackcurrant, rhubarb, brown sugar"), Triple(310f, 24f, "Region"), Triple(345f, 30f, "Kirinyaga"), Triple(410f, 24f, "Variety"), Triple(445f, 30f, "SL28, SL34"), Triple(510f, 24f, "Process"), Triple(545f, 30f, "Washed"), Triple(620f, 30f, "Roasted every Tuesday"), Triple(680f, 30f, "SCA score 87.5"))
+private val SHOP = listOf(Triple(60f, 26f, "Home / Filter coffee"), Triple(130f, 54f, "Kenya Gakuyuini"), Triple(230f, 28f, "Blackcurrant, rhubarb, brown sugar"), Triple(310f, 24f, "Region"), Triple(345f, 30f, "Kirinyaga"), Triple(410f, 24f, "Variety"), Triple(445f, 30f, "SL28, SL34"), Triple(510f, 24f, "Process"), Triple(545f, 30f, "Washed"), Triple(620f, 30f, "Roasted every Tuesday"))
 private val BACK = listOf(Triple(120f, 30f, "Roasted 16.12.2026"), Triple(170f, 30f, "250 g"))
 private fun paint(h: Float) = android.graphics.Paint().apply { textSize = h; color = 0xFF2A1D14.toInt(); isAntiAlias = true; typeface = android.graphics.Typeface.DEFAULT_BOLD }
 private fun lines(b: List<Triple<Float, Float, String>>) = b.map { (y, h, t) -> Seen(t, 130f, y, 130f + paint(h).measureText(t), y + h) }

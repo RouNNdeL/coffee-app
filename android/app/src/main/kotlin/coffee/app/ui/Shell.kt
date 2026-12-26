@@ -81,8 +81,8 @@ private class Notice(val text: String, val action: String, val run: () -> Unit)
                 Page.Archive -> ArchivePage(lib, nav::back, room) { nav.go(Page.One(it)) }
                 Page.Brews -> BrewsPage(lib, filters, day, room, { filters = it }, { nav.go(Page.Filter) }, { nav.go(Page.One(it)) }) { nav.go(Page.Brew(it)) }
                 Page.Filter -> FilterPage(lib, filters, { filters = it }, nav::back)
-                Page.Settings -> { val sb by k.scale.battery.collectAsState(); val tb by k.thermometer.battery.collectAsState(); val tl by k.thermometer.link.collectAsState(); val sync by k.server.state.collectAsState(); val at by k.server.address.collectAsState()
-                    SettingsPage(lib, Device("Timemore Dot", link, sb) { if (it) { k.ready(); k.scale.connect() } else k.scale.disconnect() }, Device("Deiss TMWR1516U", tl, tb) { if (it) { k.ready(); k.thermometer.connect() } else k.thermometer.disconnect() }, ServerLine(at, sync, day, running != null, k.server::connect, k.server::disconnect, { k.server.keepPhone() }, { k.server.takeServer() }, { k.server.retry() }), room, { f -> launch { k.repo.settings(f) } }, { nav.go(Page.Pours(it)) }) { launch { nav.go(Page.Pours(k.repo.saveProfile(Profile(0, listOf(Pour(3.0, 30), Pour(15.0, 90)))))) } } }
+                Page.Settings -> { val sb by k.scale.battery.collectAsState(); val tb by k.thermometer.battery.collectAsState(); val tl by k.thermometer.link.collectAsState(); val sync by k.server.state.collectAsState(); val at by k.server.address.collectAsState(); val model by k.server.model.collectAsState()
+                    SettingsPage(lib, Device("Timemore Dot", link, sb) { if (it) { k.ready(); k.scale.connect() } else k.scale.disconnect() }, Device("Deiss TMWR1516U", tl, tb) { if (it) { k.ready(); k.thermometer.connect() } else k.thermometer.disconnect() }, ServerLine(at, model, sync, day, running != null, k.server::connect, k.server::disconnect, { k.server.keepPhone() }, { k.server.takeServer() }, { k.server.retry() }), room, { f -> launch { k.repo.settings(f) } }, { nav.go(Page.Pours(it)) }) { launch { nav.go(Page.Pours(k.repo.saveProfile(Profile(0, listOf(Pour(3.0, 30), Pour(15.0, 90)))))) } } }
                 is Page.Pours -> lib.profiles.find { it.id == page.id }?.let { p -> ProfilePage(p, lib.profiles.size == 1, nav::back, { launch { k.repo.saveProfile(it) } }) { launch { if (k.repo.deleteProfile(p.id)) { nav.back(); notice = Notice("Deleted ${p.name}", "Undo") { launch { k.repo.saveProfile(p) } } } } } }
                 is Page.One -> lib.coffee(page.id)?.let { v -> CoffeePage(v, page.look, day, room, object : CoffeeActions {
                     override fun back() = nav.back(); override fun edit() = nav.go(Page.Edit(page.id)); override fun brew() = brewNow(page.id)
@@ -173,15 +173,26 @@ private class Notice(val text: String, val action: String, val run: () -> Unit)
     // what's typed at this moment, even if it isn't drawn yet
     fun now() = json.decodeFromString<NewBag>(s)
     fun goto(step: String) { set(now().copy(step = step)) }
-    fun open(u: String?) = set(now().copy(step = if (u == null) "link" else "web", link = u ?: n.link))
+    fun open(u: String?) = set(now().let { if (u != null && u != it.link) it.fresh() else it }.let { it.copy(step = if (u == null) "link" else "web", link = u ?: it.link) })
+    // The model reads websites, and bags too when there's one to ask. Its answer comes when it comes, also after going on.
+    var reading by remember { mutableStateOf(Reading()) }; var asked by remember { mutableStateOf("") }; var site by remember { mutableStateOf<Site?>(null) }; val io = rememberCoroutineScope()
+    fun ask(page: Site? = site) {
+        if (page != null && site.let { it != null && it.url != page.url }) set(now().fresh()); site = page
+        val bag = reader.texts.takeIf { it.size >= 3 }.orEmpty(); val key = "${page?.url} ${bag.isNotEmpty()}"; if (asked == key || page == null && (bag.isEmpty() || k.server.model.value.isEmpty())) return; asked = key
+        io.launch {
+            reading = Reading(true); val a = k.server.read(Ask.of(day, page, bag)); if (asked != key || saving) return@launch
+            reading = Reading(trouble = if (a == null) "Reading websites needs your server. Add it in Settings." else a.trouble.ifEmpty { if (a.found.isEmpty() && page != null) "Nothing found on this page" else "" }); if (reading.trouble.isNotEmpty()) asked = ""
+            if (a != null && a.found.isNotEmpty()) { val x = now().let { it.copy(web = it.web + a.found) }; set(if (x.step in setOf("form", "weight", "tag") && x.same == null) x.with(reader.over(x.web)) else x) }
+        }
+    }
     if (n.step == "link") { BackHandler { goto("scan") }; return LinkPage({ goto("scan") }) { open(it) } }
     val url = n.link
     if (n.step == "web" && url != null) { KeepOn(); BackHandler { goto("scan") }
         // roast date and weight are only on the bag, so the camera is next, unless it has been used already
-        return ShopPage(url, label, reader.found, day, k.page, { goto("scan") }) { w -> val x = n.copy(web = w); set(if (camera != null && reader.found.isEmpty()) x.copy(step = "scan") else x.with(w + reader.found).copy(step = "form")) } }
-    if (n.step == "scan" && camera != null) { KeepOn(); return ScanPage(reader, n.web, day, camera, nav::back, ::open) { set(n.with(n.web + reader.found).copy(step = "form")) } }
+        return ShopPage(url, reader.over(n.web), day, reading, k.page, { goto("scan") }, ::ask) { val x = now(); set(if (camera != null && reader.found.isEmpty()) x.copy(step = "scan") else x.with(reader.over(x.web)).copy(step = "form")) } }
+    if (n.step == "scan" && camera != null) { KeepOn(); return ScanPage(reader, n.web, day, camera, nav::back, ::open) { set(n.with(reader.over(n.web)).copy(step = "form")); ask() } }
     val failed = WantTag(k, n.step == "tag" && other == null, { b, id -> other = b to id }) { finish(n.copy(tag = it)) }
-    NewPage(n, ::set, lib, day, k.nfc(), failed, other?.first, { yes -> val (b, id) = other!!; other = null; if (yes) k.scope.launch { k.repo.empty(b.id); finish(n.copy(tag = id)) } }, object : NewActions {
+    NewPage(n, ::set, lib, day, k.nfc(), failed, other?.first, reading, { yes -> val (b, id) = other!!; other = null; if (yes) k.scope.launch { k.repo.empty(b.id); finish(n.copy(tag = id)) } }, object : NewActions {
         override fun link() = open(null); override fun back() { if (camera != null && n.step == "form" && n.same == null) goto("scan") else nav.back() }; override fun finish(n: NewBag) = finish(n); override fun turnOnNfc() = k.turnOnNfc(); override fun known(name: String, then: (CoffeeView?) -> Unit) { k.scope.launch { then(k.repo.named(name)?.let { lib.coffee(it.id) }) } }
     })
 }

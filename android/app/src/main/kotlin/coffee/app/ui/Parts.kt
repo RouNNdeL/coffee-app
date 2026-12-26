@@ -90,9 +90,9 @@ fun List<Bag>.inOrder() = sortedWith(compareByDescending<Bag> { it.startTenths }
 /** A line of text to fill in. What's typed counts at once. */
 @Composable fun Field(label: String, value: String, modifier: Modifier = Modifier, big: Boolean = false, single: Boolean = true, onChange: (String) -> Unit) = Column(modifier.padding(top = 9.dp)) {
     T(label, 14, C.mut); val style = TextStyle(C.ink, (if (big) 26 else 18).sp, W6, fontFamily = Geist, lineHeight = 1.2.em)
-    // the field keeps its own text, so a slow save can't make letters jump
-    var t by remember { mutableStateOf(value) }
-    BasicTextField(t, { x -> t = if (single) x.replace('\n', ' ') else x; onChange(t.trim()) }, Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 9.dp).semantics { contentDescription = label }, textStyle = style, cursorBrush = SolidColor(C.ink), singleLine = false,
+    // once typed in, the field keeps its own text, so a slow save can't make letters jump
+    var own by remember { mutableStateOf<String?>(null) }; val t = own ?: value
+    BasicTextField(t, { x -> val t = if (single) x.replace('\n', ' ') else x; if (own != null || t != value) { own = t; onChange(t.trim()) } }, Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 9.dp).semantics { contentDescription = label }, textStyle = style, cursorBrush = SolidColor(C.ink), singleLine = false,
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = if (single) ImeAction.Next else ImeAction.Default)) { inner -> Box(Modifier.heightIn(if (big) 32.dp else 23.dp)) { if (t.isEmpty()) BasicText("Add", style = style.copy(C.off)); inner() } }
     Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
 }

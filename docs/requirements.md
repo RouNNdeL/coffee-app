@@ -45,10 +45,12 @@ Track how good or bad a coffee was when brewed a certain way, with as little eff
 - A small bag taken out of the freezer is never refrozen. It's used straight away or over a couple of days.
 - Coffees are created with the camera, from the roaster's website, or by typing (26 Dec).
   - The camera reads all the time while it's held at the bag. What it recognises lights up on the picture and is listed below. Tapping any text says what it is. (asked for by the user)
-  - The website matters as much, since some roasters only have the data there: paste a link, share the page from the browser, or scan the code on the bag. The page opens in the app and is read the same way. Roast date and weight then come from the bag.
-  - Reading happens on the phone with word lists and patterns, without AI. The name and the taste are its weakest guesses.
+  - The website matters as much, since some roasters only have the data there: paste a link, share the page from the browser, or scan the code on the bag. The page opens in the app. Roast date and weight then come from the bag.
+  - Websites are read by an LLM only (26 Dec, the user: "I'd remove the rules that scrape the web from that app completely"). The phone collects the page's text, the server asks the model. Without the server, or without a key on it, the page only opens and you type.
+  - The model is Gemini 3 Flash to start with (26 Dec, the user). It's a setting on the server. The key stays on the server.
+  - The camera keeps its own word lists and patterns on the phone, since it lights up text live. (proposed) After Next, the model also reads the bag's text and fills in what's missing.
+  - (proposed) What you typed or tapped always stays, and so do roast date and weight read from the bag. Answers that don't stand in the text are dropped.
   - You check the result before saving, and anything not found stays blank.
-  - 26 Dec: the user expects an LLM to be needed after all. On four websites it had never seen, one was read well, one lost region, farm and most of the taste, one lost most facts, and one link was dead. Which provider and model: (open)
 - (open, shown in the preview) Adding a coffee: any number of photos and a link, together or on their own, or typing. Photos and link are collected first and then read together. Going back to add another photo or the link keeps what was corrected by hand. The details fill in while they are read, and each can be tapped and changed. Roast date and bag weight are marked yellow while missing. Roast date opens the system date picker, with "No date on the bag" below it. Weight has its own page with common sizes and any other weight. If the bag and the website disagree, the bag counts. A coffee you've had before is recognised and then only asks for roast date and weight. Last step is the tag, or "No tag". Taste from the label is an optional detail.
 - Roast date is recorded.
   - Needed: name, roast date and bag weight.

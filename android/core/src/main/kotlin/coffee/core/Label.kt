@@ -11,9 +11,6 @@ enum class Info { Name, Date, Weight, Taste, Process, Country, Region, Farm, Var
 /** [value]: a date as 2026-12-14, a weight in grams, otherwise text. */
 data class Hit(val info: Info, val value: String, val at: Seen)
 
-/** What an opened web page shows. [brand] is who made it, if the page says so. */
-data class Site(val title: String, val name: String = "", val brand: String = "", val about: String = "", val lines: List<Seen> = emptyList(), val host: String = "", val category: String = "")
-
 /** Lowercase without accents: "Nariño" and "NARINO" are the same. */
 fun plain(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").replace('ł', 'l').replace('Ł', 'L').replace('’', '\'').lowercase()
 
@@ -88,37 +85,6 @@ class Label(private val today: LocalDate, names: List<String> = emptyList(), roa
         return tidy(all.joinToString(" ") { it.text }) to Seen(top.text, all.minOf { it.left }, all.minOf { it.top }, all.maxOf { it.right }, all.maxOf { it.bottom })
     }
 
-    /** A shop's page. Its title is the name, and who made it is the roaster. A page knows no roast date, and its weights are all sizes on offer. */
-    fun site(page: Site): List<Hit> { val s = page.copy(title = page.title.replace('\u00a0', ' '), about = page.about.replace('\u00a0', ' '))
-        val lines = s.lines.flatMap { l -> INLINE.split(l.text).filter { it.isNotBlank() }.map { l.copy(text = it.trim()) } }
-        val at = lines.filter { l -> l.text.isNotBlank() && plain(s.title).contains(plain(l.text)) }.maxByOrNull { it.height } ?: Seen(s.title, 0f, 0f, 0f, 0f)
-        val hits = read(lines.filter { it.text.length < 200 }).filter { it.info != Info.Name && it.info != Info.Date && it.info != Info.Weight && it.info != Info.Roaster && it.info != Info.Decaf }.toMutableList()
-        fun add(i: Info, v: String?, l: Seen = at) { if (!v.isNullOrBlank() && hits.none { it.info == i }) hits += Hit(i, v, l) }
-        // what the title says is surer than what stands somewhere on the page
-        country(s.title)?.let { c -> hits.removeAll { it.info == Info.Country }; add(Info.Country, c) }
-        process(s.title)?.let { p -> val h = hits.find { it.info == Info.Process }; if (h == null) add(Info.Process, p) }
-        val by = s.brand.ifBlank { shop(s) }.replace(Regex("(?i)\\s*(online)?\\s*(shop|store|sklep)$"), ""); add(Info.Roaster, by.takeIf { it.length in 2..40 }?.let(::tidy)); add(Info.Weight, (weight(s.title) ?: lines.filter { ONLY_WEIGHT.matches(it.text.trim()) }.mapNotNull { weight(it.text) }.distinct().singleOrNull())?.toString())
-        if (hits.none { it.info == Info.RoastedFor }) add(Info.RoastedFor, words(s.title + " " + s.category).let { w -> val f = w.any { it == "filter" || it == "filtr" || it.startsWith("przelew") }; val e = "espresso" in w; if (f && e || "omni" in w) "Filter and espresso" else if (f) "Filter" else if (e) "Espresso" else null })
-        if (DECAF.containsMatchIn(plain(s.title))) add(Info.Decaf, "Decaf")
-        val text = listOf(s.about) + lines.map { it.text }
-        // the one that names most
-        text.mapNotNull { t -> OF.find(t)?.groupValues?.get(1)?.split(CLAUSE)?.first()?.takeIf { x -> words(x).any(::flavour) && x.length <= 90 }?.let { t to it } }.maxByOrNull { (_, x) -> words(x).count(::flavour) }?.let { (t, x) -> add(Info.Taste, tidyList(x), lines.find { it.text == t } ?: at) }
-        if (hits.none { it.info == Info.Country }) text.firstNotNullOfOrNull { t -> country(t)?.let { c -> add(Info.Country, c, lines.find { it.text == t } ?: at) } }
-        if (hits.none { it.info == Info.Process }) add(Info.Process, process(s.about))
-        val name = s.title.split(Regex("\\s+[|–—•-]\\s+|\\s*\\|\\s*")).filter { x -> x.isNotBlank() && listOf(s.name, s.brand).none { b -> b.isNotBlank() && plain(b).let { plain(x) == it || plain(x) in it } } && !Regex("^\\d[\\w-]*$").matches(x.trim()) }.maxByOrNull { x -> words(x).size * (if (country(x) != null) 3 else 1) } ?: s.title
-        add(Info.Name, clean(name, s.brand)); return hits
-    }
-    /** Long shop names carry more than the roaster's name: the part that's also in the address is it. */
-    private fun shop(s: Site): String { val w = s.name.split(' ').filter { it.isNotBlank() }; val host = plain(s.host).removePrefix("www.").substringBefore('.').filter { it.isLetterOrDigit() }
-        if (w.size < 4) return s.name; for (i in w.indices) for (j in w.size downTo i + 1) if (w.subList(i, j).joinToString("") { plain(it).filter(Char::isLetterOrDigit) } == host) return w.subList(i, j).joinToString(" ")
-        return s.name.replace(Regex("(?i)^palarnia( kawy)?\\s+"), "") }
-    /** Without the weight, the brand and words like "coffee beans". */
-    private fun clean(s: String, brand: String): String {
-        var t = s.replace(Regex("(?i)\\b\\d+(?:[.,]\\d+)?\\s?(?:g|gr|kg|oz|grams?)\\b"), " "); if (brand.isNotBlank()) t = t.replace(Regex("(?i)^\\s*" + Regex.escape(brand) + "\\b"), " ")
-        t = t.replace(Regex("(?i)\\b(coffee beans|whole beans?|whole coffee beans|specialty coffee|kawa ziarnista|^kawa|kaffeebohnen|filter coffee|for filter|filter roast|espresso roast|filter|espresso|omniroast|przelew)\\b"), " ").replace(Regex("\\(\\s*\\)"), " ").replace(Regex("\\s+"), " ")
-        return tidy(t.trim(' ', ',', '-', '–', '|')).ifBlank { s.trim() }
-    }
-
     fun date(s: String): LocalDate? {
         val t = digits(plain(s)); val found = mutableListOf<LocalDate>()
         fun add(y: Int, m: Int, d: Int) { runCatching { LocalDate.of(if (y < 100) 2000 + y else y, m, d) }.getOrNull()?.let { if (it <= today && it > today.minusYears(2)) found += it } }
@@ -173,11 +139,6 @@ class Label(private val today: LocalDate, names: List<String> = emptyList(), roa
             Info.Altitude to "altitude,elevation,growing altitude,wysokosc,wysokosc uprawy,hohe,anbauhohe,altura", Info.Harvest to "harvest,crop,crop year,harvested,zbiory,zbior,ernte,cosecha", Info.Roaster to "roaster,roasted by,palarnia,rosterei", Info.RoastedFor to "roast profile,roast type,roasted for,roast for,brew method,best for",
         ).flatMap { (i, l) -> l.split(',').map { it to i } }.toMap()
         private val LABEL = Regex("^\\W*(" + LABELS.keys.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) } + ")(?![a-z])\\s*([:|–-]?)")
-        /** Several facts in one paragraph. */
-        private val INLINE = Regex("(?i)(?<=[\\s.,;|•·])(?=(?:" + LABELS.keys.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) } + ")\\s*:)|\\n")
-        private val CLAUSE = Regex("(?i),?\\s+(?:które|który|która|which|that|die|der)\\s")
-        private val ONLY_WEIGHT = Regex("(?i)\\d+(?:[.,]\\d+)? ?(?:g|kg)")
-        private val OF = Regex("(?i)(?:(?:notes?|hints?|flavou?rs?|tastes?|aromas?|reminds) of|nutami|nuty|aromen von) ([^.;!\\n]+)")
         /** Without a colon only these count, "Farm fresh" isn't a farm. */
         private val LISTED = setOf(Info.Score, Info.Date, Info.Weight, Info.Process, Info.Country, Info.Altitude, Info.Variety, Info.Region, Info.RoastedFor)
         private val BEST_BEFORE = Regex("best before|best by|\\bbb\\b|\\bbbe\\b|expir|use by|najlepiej|termin|spozyc|mindestens|haltbar|mhd|harvest|crop")
@@ -210,10 +171,15 @@ class LabelReader(private val label: Label) {
     var found = emptyMap<Info, String>(); private set
     /** What's on the picture right now; it stays a moment when a frame misses it. */
     var showing = emptyList<Hit>(); private set
+    private val lines = LinkedHashMap<String, Int>()
+    /** Everything read more than once, the most often first: misread lines are mostly seen once. */
+    val texts get() = lines.filterValues { it >= 2 }.entries.sortedByDescending { it.value }.map { it.key }.take(100)
+    /** What counts when a page or the model says something too: what was tapped, and the date and weight on the bag. Of the rest, [other]. */
+    fun over(other: Map<Info, String>) = found + other + found.filterKeys { it in fixed || it == Info.Date || it == Info.Weight }
     private fun key(i: Info, v: String) = "$i " + if (i in TEXT) Label.words(v).joinToString(" ") else v
 
     fun frame(lines: List<Seen>) {
-        val hits = label.read(lines)
+        val hits = label.read(lines); if (this.lines.size < 2000) lines.forEach { l -> if (l.text.count(Char::isLetterOrDigit) > 1) this.lines.merge(l.text.trim(), 1, Int::plus) }
         for (h in hits) {
             // on the back of the bag the largest text is something else
             if (h.info == Info.Name && (h.info in found || lines.size < 3)) continue

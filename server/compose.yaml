@@ -6,12 +6,16 @@ services:
     command: ["java", "-Xmx256m", "-jar", "/coffee-server.jar"]
     environment:
       DATA: /data
+      # the key for Gemini stands in gemini.key, alone in the file; without one, bags and pages are read by the phone only
+      KEY_FILE: /gemini.key
+      MODEL: gemini-3-flash-preview
       TZ: Poland
     ports:
       - "8420:8420"
     volumes:
       - ./coffee-server.jar:/coffee-server.jar:ro
       - ./data:/data
+      - ./gemini.key:/gemini.key:ro
     read_only: true
     tmpfs:
       - /tmp

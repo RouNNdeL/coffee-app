@@ -1,10 +1,11 @@
 package coffee.app.ui
 
 import android.graphics.Paint
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,6 +32,8 @@ import java.time.LocalDate
         return copy(coffee = coffee + found.mapNotNull { (i, v) -> KEYS[i]?.takeIf(::open)?.let { it to v } }, decaf = if (open("decaf")) Info.Decaf in found || decaf else decaf,
             day = if (open("day")) found[Info.Date]?.let { LocalDate.parse(it).toEpochDay() } ?: day else day, grams = if (open("grams")) found[Info.Weight]?.toInt() ?: grams else grams)
     }
+    /** For another page: only what was typed stays. */
+    fun fresh() = copy(web = emptyMap(), coffee = coffee.filterKeys { it in mine }, decaf = decaf && "decaf" in mine)
     operator fun get(k: String) = coffee[k].orEmpty()
     val ready get() = this["name"].isNotBlank() && (day != null || noDay) && grams > 0
     fun toCoffee() = Coffee(name = this["name"], taste = this["taste"], process = this["process"], variety = this["variety"], country = this["country"], region = this["region"], farm = this["farm"], altitude = this["altitude"], harvest = this["harvest"], roaster = this["roaster"], roastedFor = this["roastedFor"], score = this["score"], decaf = decaf)
@@ -39,9 +42,20 @@ private val KEYS = mapOf(Info.Name to "name", Info.Taste to "taste", Info.Proces
 private val DETAILS = listOf("process" to "Process", "variety" to "Variety", "country" to "Country", "region" to "Region", "farm" to "Farm or station", "altitude" to "Altitude", "harvest" to "Harvest", "roaster" to "Roaster", "roastedFor" to "Roasted for", "score" to "Q score")
 private val WEIGHTS = listOf(100, 125, 200, 250, 340, 350, 500, 1000)
 
+/** What the model is doing with this coffee. */
+data class Reading(val on: Boolean = false, val trouble: String = "")
+@Composable fun ReadingLine(r: Reading, modifier: Modifier = Modifier, again: (() -> Unit)? = null) {
+    if (!r.on && r.trouble.isEmpty()) return
+    Row(modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        val a = if (r.on) rememberInfiniteTransition().animateFloat(1f, .25f, infiniteRepeatable(tween(700), RepeatMode.Reverse)) else null
+        Box(Modifier.size(9.dp).graphicsLayer { alpha = a?.value ?: 1f }.background(if (r.on) C.ink else C.rate, CircleShape))
+        T(if (r.on) "Gemini is reading" else r.trouble, 16, if (r.on) C.mut else C.ink, height = 1.25, modifier = Modifier.weight(1f)); if (!r.on && again != null) Small("Try again", onClick = again)
+    }
+}
+
 interface NewActions { fun link(); fun back(); fun known(name: String, then: (CoffeeView?) -> Unit); fun finish(n: NewBag); fun turnOnNfc() }
 /** Adding a bag: details from the camera or typed, weight, then its tag. [other]: the scanned tag is still on a bag with coffee in it. */
-@Composable fun NewPage(n: NewBag, set: (NewBag) -> Unit, lib: Library, today: LocalDate, nfc: Boolean?, failed: Boolean, other: Bag?, reuse: (Boolean) -> Unit, on: NewActions) {
+@Composable fun NewPage(n: NewBag, set: (NewBag) -> Unit, lib: Library, today: LocalDate, nfc: Boolean?, failed: Boolean, other: Bag?, reading: Reading, reuse: (Boolean) -> Unit, on: NewActions) {
     val c = LocalContext.current; var same by remember { mutableStateOf<CoffeeView?>(null) }; val back = { if (n.step in setOf("form", "scan", "web")) on.back() else set(n.copy(step = "form")) }
     androidx.activity.compose.BackHandler(onBack = back)
     if (other != null) return NotEmpty(other, lib.coffee(other.coffeeId)?.coffee?.name.orEmpty(), reuse)
@@ -52,6 +66,7 @@ interface NewActions { fun link(); fun back(); fun known(name: String, then: (Co
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
                     // one closure per field sees the newest state
                     val now by rememberUpdatedState(n); val put2 by rememberUpdatedState<(String, String) -> Unit> { k, v -> set(now.copy(coffee = now.coffee + (k to v), mine = now.mine + k)) }
+                    ReadingLine(reading, Modifier.padding(bottom = 10.dp))
                     if (n.same != null) Title(n["name"], 27) else Field("Name", n["name"], big = true) { put2("name", it) }
                     Row(Modifier.fillMaxWidth().padding(top = 14.dp).height(IntrinsicSize.Max), Arrangement.spacedBy(10.dp)) {
                         val d = n.day?.let(LocalDate::ofEpochDay)

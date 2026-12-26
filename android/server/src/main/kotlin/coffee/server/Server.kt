@@ -2,7 +2,7 @@ package coffee.server
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
-import coffee.core.About
+import coffee.core.*
 import kotlinx.serialization.json.*
 import java.io.File
 import java.net.InetSocketAddress
@@ -47,10 +47,10 @@ class Store(private val dir: File, private val now: () -> Instant = Instant::now
     }
 }
 
-/** GET /about, GET and PUT /copy, and a small page for people. */
-fun serve(store: Store, port: Int): HttpServer = HttpServer.create(InetSocketAddress(port), 0).apply {
+/** GET /about, GET and PUT /copy, POST /read, and a small page for people. */
+fun serve(store: Store, port: Int, gemini: Gemini = Gemini({ null })): HttpServer = HttpServer.create(InetSocketAddress(port), 0).apply {
     executor = Executors.newVirtualThreadPerTaskExecutor()
-    createContext("/") { x -> val t = System.nanoTime(); try { answer(store, x) } catch (e: Exception) { System.err.println("${x.requestMethod} ${x.requestURI.path}: $e"); runCatching { x.send(500, "text/plain", "Something went wrong, see the log\n") } } finally { x.close(); println(line(store, x, (System.nanoTime() - t) / 1_000_000)) } }
+    createContext("/") { x -> val t = System.nanoTime(); var note = ""; try { answer(store, gemini, x) { note = ", $it" } } catch (e: Exception) { System.err.println("${x.requestMethod} ${x.requestURI.path}: $e"); runCatching { x.send(500, "text/plain", "Something went wrong, see the log\n") } } finally { x.close(); println(line(store, x, (System.nanoTime() - t) / 1_000_000) + note) } }
     start()
 }
 /** Who asked for what, and how it went. A refused copy also says what each side has. */
@@ -58,14 +58,18 @@ private fun line(store: Store, x: HttpExchange, ms: Long): String { val put = x.
     val path = x.requestURI.path.filter { !it.isISOControl() }.take(80); val on = x.requestHeaders.getFirst("Based-On").orEmpty().filter { it.isLetterOrDigit() }.take(8)
     return "${x.remoteAddress.address.hostAddress} ${x.requestMethod} $path ${x.responseCode} ${ms}ms" + if (a != null) ", has ${a.coffees} coffees, ${a.brews} brews, ${a.rev.take(8)}" + (if (x.responseCode == 409) ", phone knew ${on.ifEmpty { "none" }}" else "") else "" }
 private const val LIMIT = 100L shl 20
-private fun answer(store: Store, x: HttpExchange) {
-    val path = x.requestURI.path; val m = x.requestMethod; val about = { Json.encodeToString(About.serializer(), store.about()) }
+private fun answer(store: Store, gemini: Gemini, x: HttpExchange, note: (String) -> Unit) {
+    val path = x.requestURI.path; val m = x.requestMethod; val about = { Json.encodeToString(About.serializer(), store.about().copy(model = if (gemini.ready) gemini.model else "")) }
     when {
         m == "GET" && path == "/about" -> x.send(200, "application/json", about())
         m == "GET" && path == "/copy" -> store.copy()?.let { x.send(200, "application/json", it) } ?: x.send(404, "text/plain", "Nothing here yet\n")
         m == "PUT" && path == "/copy" -> {
             val body = x.requestBody.readNBytes((LIMIT + 1).toInt())
             when (if (body.size > LIMIT) null else store.put(body, x.requestHeaders.getFirst("Based-On").orEmpty())) { true -> x.send(200, "application/json", about()); false -> x.send(409, "application/json", about()); null -> x.send(400, "text/plain", "That isn't a copy\n") }
+        }
+        m == "POST" && path == "/read" -> {
+            val ask = x.requestBody.readNBytes(400_001).takeIf { it.size <= 400_000 }?.let { b -> runCatching { Json.decodeFromString<Ask>(b.decodeToString()).also { java.time.LocalDate.parse(it.today) } }.getOrNull() }?.takeIf { it.text.length < 90_000 }
+            if (ask == null) x.send(400, "text/plain", "That isn't a page\n") else { val (a, n) = gemini.read(ask); note(n); x.send(200, "application/json", Json.encodeToString(Answer.serializer(), a)) }
         }
         m == "GET" && path.startsWith("/older/") -> store.older().find { it.name == path.removePrefix("/older/") }?.let { x.send(200, "application/json", it.readBytes()) } ?: x.send(404, "text/plain", "Not here\n")
         m == "GET" && path == "/" -> x.send(200, "text/html; charset=utf-8", page(store))
@@ -82,5 +86,6 @@ private fun page(store: Store): String { val a = store.about(); val zone = ZoneI
 fun main() {
     val dir = File(System.getenv("DATA") ?: "data"); val port = System.getenv("PORT")?.toInt() ?: 8420
     if (!dir.isDirectory && !dir.mkdirs() || !dir.canWrite()) { System.err.println("Can't write to ${dir.absolutePath}"); kotlin.system.exitProcess(1) }
-    val s = serve(Store(dir), port); Runtime.getRuntime().addShutdownHook(Thread { s.stop(2) }); println("Coffee server on port $port, data in ${dir.absolutePath}")
+    val gemini = Gemini(Gemini.fromFile(File(System.getenv("KEY_FILE") ?: "gemini.key")), System.getenv("MODEL")?.ifBlank { null } ?: Gemini.MODEL)
+    val s = serve(Store(dir), port, gemini); Runtime.getRuntime().addShutdownHook(Thread { s.stop(2) }); println("Coffee server on port $port, data in ${dir.absolutePath}, ${if (gemini.ready) gemini.model else "no Gemini key yet"}")
 }

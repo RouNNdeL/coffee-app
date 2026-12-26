@@ -3,7 +3,7 @@
 Keeps a copy of everything in the app. The phone works without it and sends its data whenever something changed and the server can be reached.
 
 1. Put `compose.yaml` and `coffee-server.jar` in one folder on the NAS.
-2. `docker compose up -d`
+2. `touch gemini.key && chmod 600 gemini.key`, and put the key from https://aistudio.google.com/api-keys in it if you want Gemini to read pages and bags. Then `docker compose up -d`
 3. Open `http://<nas>:8420` in a browser: it says "Nothing here yet".
 4. In the app: Settings, Server, enter `<nas>:8420`.
 

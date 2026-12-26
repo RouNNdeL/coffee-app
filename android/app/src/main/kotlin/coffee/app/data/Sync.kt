@@ -4,7 +4,7 @@ package coffee.app.data
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import androidx.room.withTransaction
-import coffee.core.About
+import coffee.core.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.*
@@ -51,11 +51,13 @@ sealed interface Sync {
 class Server(private val db: Db, private val repo: Repo, private val kept: SharedPreferences, private val scope: CoroutineScope, private val files: File, private val busy: () -> Boolean = { false }, private val now: () -> Long = System::currentTimeMillis, quiet: Long = 3000) {
     val address = MutableStateFlow(kept.getString("address", "").orEmpty())
     val state = MutableStateFlow<Sync>(if (address.value.isEmpty()) Sync.Off else Sync.Away(kept.getLong("at", 0)))
+    /** The model the server asks, empty for none. */
+    val model = MutableStateFlow(kept.getString("model", "").orEmpty())
     private val one = Mutex(); private var rev get() = kept.getString("rev", "").orEmpty(); set(v) = kept.edit(commit = true) { putString("rev", v); putLong("at", now()) }
     init { scope.launch { repo.library.filter { it.loaded }.debounce(quiet).collect { sync() } } }
 
     fun connect(text: String) { val a = address(text) ?: return; kept.edit(commit = true) { clear(); putString("address", a) }; address.value = a; state.value = Sync.Looking; scope.launch { sync() } }
-    fun disconnect() { kept.edit(commit = true) { clear() }; address.value = ""; state.value = Sync.Off }
+    fun disconnect() { kept.edit(commit = true) { clear() }; address.value = ""; model.value = ""; state.value = Sync.Off }
 
     suspend fun sync() = guarded {
         val text = mine(); val there = about(); val hash = hash(text)
@@ -81,12 +83,15 @@ class Server(private val db: Db, private val repo: Repo, private val kept: Share
     private suspend fun mine() = json.encodeToString(Copy.serializer(), db.copy())
     private fun done(r: String) { rev = r; state.value = Sync.Done(kept.getLong("at", 0)) }
     private fun ask(there: About) { val l = repo.library.value; state.value = Sync.Ask(there, l.coffees.size, l.brews.size) }
-    private suspend fun about(): About { val (code, body) = call("GET", "/about"); if (code != 200) throw SerializationException(); return json.decodeFromString<About>(body) }
+    private suspend fun about(): About { val (code, body) = call("GET", "/about"); if (code != 200) throw SerializationException(); return json.decodeFromString<About>(body).also { a -> model.value = a.model; kept.edit { putString("model", a.model) } } }
+    /** Lets the server's model read it. Null: there's no server to ask. */
+    suspend fun read(ask: Ask): Answer? { if (address.value.isEmpty()) return null
+        return try { val (code, body) = call("POST", "/read", json.encodeToString(Ask.serializer(), ask), wait = 90_000); if (code == 200) json.decodeFromString<Answer>(body) else Answer(trouble = "The server has a problem") } catch (_: IOException) { Answer(trouble = "Can't reach the server") } catch (_: SerializationException) { Answer(trouble = "The server has a problem") } }
     private suspend fun put(text: String, on: String) { val (code, body) = call("PUT", "/copy", text, on); when (code) { 200 -> done(hash(text)); 409 -> ask(json.decodeFromString<About>(body)); else -> throw IOException("$code") } }
-    private suspend fun call(method: String, path: String, body: String? = null, on: String = ""): Pair<Int, String> = withContext(Dispatchers.IO) {
+    private suspend fun call(method: String, path: String, body: String? = null, on: String = "", wait: Int = 20_000): Pair<Int, String> = withContext(Dispatchers.IO) {
         val c = (try { URI(address.value + path).toURL() } catch (e: Exception) { throw IOException(e) }).openConnection() as HttpURLConnection
         try {
-            c.requestMethod = method; c.connectTimeout = 5000; c.readTimeout = 20_000; c.useCaches = false; c.instanceFollowRedirects = false
+            c.requestMethod = method; c.connectTimeout = 5000; c.readTimeout = wait; c.useCaches = false; c.instanceFollowRedirects = false
             if (body != null) { val b = body.toByteArray(); c.doOutput = true; c.setRequestProperty("Based-On", on); c.setRequestProperty("Content-Type", "application/json"); c.setFixedLengthStreamingMode(b.size); c.outputStream.use { it.write(b) } }
             val code = c.responseCode; code to ((if (code < 400) c.inputStream else c.errorStream)?.use { it.readBytes().decodeToString() }.orEmpty())
         } finally { c.disconnect() }

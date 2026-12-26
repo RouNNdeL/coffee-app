@@ -11,3 +11,4 @@ local.properties
 keystore.properties
 # browser test leftovers
 .playwright-mcp/
+gemini.key
