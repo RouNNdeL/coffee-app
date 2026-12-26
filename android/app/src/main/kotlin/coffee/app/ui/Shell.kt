@@ -89,7 +89,7 @@ private class Notice(val text: String, val action: String, val run: () -> Unit)
                     override fun split(b: Bag) { if (running != null) stop = true else { k.ready(); k.splitter.start(b); nav.go(Page.Split) } }
                     override fun takeOut(b: Bag) = launch { k.repo.takeOut(b.id) }; override fun pick(b: Bag) = launch { k.repo.pick(b.id) }; override fun openBrew(id: Long) = nav.go(Page.Brew(id))
                 }) }
-                is Page.Edit -> lib.coffee(page.id)?.let { v -> EditPage(v, day, running?.bagId, object : EditActions {
+                is Page.Edit -> lib.coffee(page.id)?.let { v -> EditPage(v, lib, day, running?.bagId, object : EditActions {
                     override fun done() = nav.back(); override fun save(c: Coffee, ok: (Boolean) -> Unit) = launch { ok(k.repo.edit(c)) }; override fun roasted(b: Bag, d: LocalDate?) = launch { k.repo.roasted(b.id, d) }
                     override fun empty(b: Bag) { launch { k.repo.empty(b.id) }; nav.back() }; override fun undo(b: Bag) { launch { k.repo.undoEmpty(b.id) }; nav.back() }
                 }) }

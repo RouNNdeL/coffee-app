@@ -8,6 +8,7 @@ import coffee.core.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.*
+import kotlinx.serialization.json.*
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
 import kotlinx.serialization.encoding.*
@@ -25,7 +26,12 @@ object DaySerializer : KSerializer<LocalDate> {
 /** Everything the app keeps, as one text. The same data always gives the same text. */
 @Serializable data class Copy(
     val format: Int = FORMAT, val coffees: List<Coffee>, val bags: List<BagRow>, val brews: List<BrewRow>, val draws: List<DrawRow>, val profiles: List<ProfileRow>, val settings: List<SettingRow>,
-) { companion object { const val FORMAT = 1 } }
+) { companion object {
+    const val FORMAT = 2
+    /** Also a copy an older app made. */
+    fun read(text: String): Copy { val o = json.parseToJsonElement(text).jsonObject; if (o["format"]?.jsonPrimitive?.intOrNull != 1) return json.decodeFromJsonElement(serializer(), o)
+        return json.decodeFromJsonElement(serializer(), JsonObject(o - "coffees" + ("format" to JsonPrimitive(FORMAT)) + ("coffees" to JsonArray(emptyList())))).copy(coffees = requireNotNull(o["coffees"]).jsonArray.map { x -> val c = x.jsonObject; fun s(k: String): String? { return c[k]?.jsonPrimitive?.contentOrNull }; Coffee.old(requireNotNull(s("id")).toLong(), requireNotNull(s("name")), s("decaf") == "true", ::s) }) }
+} }
 
 suspend fun Db.copy(): Copy = withTransaction { val r = rows(); Copy(coffees = r.coffees().first().sortedBy { it.id }, bags = r.bags().first().sortedBy { it.id }, brews = r.brews().first().sortedBy { it.id }, draws = r.draws().sortedWith(compareBy({ it.brewId }, { it.bagId })), profiles = r.profiles().first().sortedBy { it.id }, settings = r.settings().first().sortedBy { it.name }) }
 /** Replaces everything, or nothing if something's wrong with [c]. */
@@ -70,7 +76,7 @@ class Server(private val db: Db, private val repo: Repo, private val kept: Share
     fun takeServer() = scope.launch { guarded { val a = state.value as? Sync.Ask ?: return@guarded
         if (busy()) return@guarded
         val (code, body) = call("GET", "/copy"); if (code != 200) throw IOException("$code"); if (hash(body) != a.there.rev) return@guarded ask(about())
-        val c = try { json.decodeFromString<Copy>(body).also { require(it.format <= Copy.FORMAT) } } catch (_: IllegalArgumentException) { state.value = Sync.Trouble("Update the app to read this copy"); return@guarded }
+        val c = try { Copy.read(body).also { require(it.format <= Copy.FORMAT) } } catch (_: IllegalArgumentException) { state.value = Sync.Trouble("Update the app to read this copy"); return@guarded }
         withContext(Dispatchers.IO) { File(files, "before-restore.json").writeText(mine()) }
         db.restore(c); done(a.there.rev)
     } }

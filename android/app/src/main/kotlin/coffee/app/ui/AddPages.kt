@@ -36,10 +36,10 @@ import java.time.LocalDate
     fun fresh() = copy(web = emptyMap(), coffee = coffee.filterKeys { it in mine }, decaf = decaf && "decaf" in mine)
     operator fun get(k: String) = coffee[k].orEmpty()
     val ready get() = this["name"].isNotBlank() && (day != null || noDay) && grams > 0
-    fun toCoffee() = Coffee(name = this["name"], taste = this["taste"], process = this["process"], variety = this["variety"], country = this["country"], region = this["region"], farm = this["farm"], altitude = this["altitude"], harvest = this["harvest"], roaster = this["roaster"], roastedFor = this["roastedFor"], score = this["score"], decaf = decaf)
+    fun toCoffee() = KEYS.entries.fold(Coffee(name = this["name"].trim(), decaf = decaf)) { c, (i, k) -> c.with(i, this[k]) }
 }
-private val KEYS = mapOf(Info.Name to "name", Info.Taste to "taste", Info.Process to "process", Info.Country to "country", Info.Region to "region", Info.Farm to "farm", Info.Variety to "variety", Info.Altitude to "altitude", Info.Harvest to "harvest", Info.Roaster to "roaster", Info.RoastedFor to "roastedFor", Info.Score to "score")
-private val DETAILS = listOf("process" to "Process", "variety" to "Variety", "country" to "Country", "region" to "Region", "farm" to "Farm or station", "altitude" to "Altitude", "harvest" to "Harvest", "roaster" to "Roaster", "roastedFor" to "Roasted for", "score" to "Q score")
+// the country first, the region is looked up in its list
+private val KEYS = listOf(Info.Name, Info.Country, Info.Taste, Info.Process, Info.Region, Info.Farm, Info.Variety, Info.Altitude, Info.Harvest, Info.Roaster, Info.RoastedFor, Info.Score).associateWith { i -> i.name.replaceFirstChar(Char::lowercase) }
 private val WEIGHTS = listOf(100, 125, 200, 250, 340, 350, 500, 1000)
 
 /** What the model is doing with this coffee. */
@@ -59,11 +59,13 @@ interface NewActions { fun link(); fun back(); fun known(name: String, then: (Co
     val c = LocalContext.current; var same by remember { mutableStateOf<CoffeeView?>(null) }; val back = { if (n.step in setOf("form", "scan", "web")) on.back() else set(n.copy(step = "form")) }
     androidx.activity.compose.BackHandler(onBack = back)
     if (other != null) return NotEmpty(other, lib.coffee(other.coffeeId)?.coffee?.name.orEmpty(), reuse)
+    val scroll = rememberScrollState(); var pick by rememberSaveable { mutableStateOf<Info?>(null) }
+    pick?.takeIf { n.step in setOf("form", "scan", "web") }?.let { i -> val k = KEYS.getValue(i); return PickFact(i, n[k], n["country"], lib.had(i, n["country"]), { set(n.copy(coffee = n.coffee + (k to it), mine = n.mine + k)) }) { pick = null } }
     Column(Modifier.fillMaxSize().imePadding()) {
         BackBar(back, if (n.step in setOf("form", "scan", "web") && n.same == null) "Link" else null, on::link)
         when (n.step) {
             "form", "scan", "web" -> {
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
+                Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 18.dp)) {
                     // one closure per field sees the newest state
                     val now by rememberUpdatedState(n); val put2 by rememberUpdatedState<(String, String) -> Unit> { k, v -> set(now.copy(coffee = now.coffee + (k to v), mine = now.mine + k)) }
                     ReadingLine(reading, Modifier.padding(bottom = 10.dp))
@@ -75,8 +77,7 @@ interface NewActions { fun link(); fun back(); fun known(name: String, then: (Co
                     }
                     if (n.day == null && !n.noDay) Rare("No date on the bag") { set(n.copy(noDay = true, mine = n.mine + "day")) }
                     if (n.same == null) {
-                        Field("Taste", n["taste"]) { put2("taste", it) }
-                        Pairs(DETAILS) { (k, l), m -> Field(l, n[k], m) { put2(k, it) } }
+                        FactFields({ n[KEYS.getValue(it)] }, { i, v -> put2(KEYS.getValue(i), v) }) { pick = it }
                         Small("Decaf", Modifier.padding(top = 16.dp, bottom = 10.dp), chosen = n.decaf, color = C.tile) { set(n.copy(decaf = !n.decaf, mine = n.mine + "decaf")) }
                     }
                 }

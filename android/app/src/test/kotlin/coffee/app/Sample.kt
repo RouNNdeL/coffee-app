@@ -10,10 +10,10 @@ object Sample {
     val now = today.atTime(15, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     private val p = Profile.defaults[0].copy(id = 1)
     suspend fun fill(db: Db) { val r = db.rows()
-        val kenya = r.add(Coffee(name = "Kenya Kiambu Gititu Peaberry", taste = "Blackcurrant, grapefruit, brown sugar", process = "Washed", country = "Kenya", region = "Kiambu", farm = "Gititu factory", variety = "SL28, Ruiru 11", altitude = "1,700–1,900 m", harvest = "October 2025", roaster = "A roaster", roastedFor = "Filter"))
-        val ethiopia = r.add(Coffee(name = "Ethiopia Guji Shakiso Natural Anaerobic", taste = "Strawberry, jasmine", process = "Anaerobic natural", country = "Ethiopia"))
+        val kenya = r.add(Coffee(name = "Kenya Kiambu Gititu Peaberry", taste = listOf("blackcurrant", "grapefruit", "brown sugar"), process = "Washed", country = "Kenya", region = "Kiambu", farm = "Gititu factory", variety = listOf("SL28", "Ruiru 11"), altitude = 1700, altitudeTo = 1900, harvest = "Oct 2025", score = 87.5, roaster = "A roaster", roastedFor = "Filter"))
+        val ethiopia = r.add(Coffee(name = "Ethiopia Guji Shakiso Natural Anaerobic", taste = listOf("strawberry", "jasmine"), process = "Anaerobic natural", country = "Ethiopia"))
         val colombia = r.add(Coffee(name = "Colombia Huila", process = "Washed", country = "Colombia", decaf = true))
-        val brazil = r.add(Coffee(name = "Brazil Fazenda Santa Inês Yellow Bourbon", taste = "Hazelnut, milk chocolate", process = "Pulped natural", country = "Brazil"))
+        val brazil = r.add(Coffee(name = "Brazil Fazenda Santa Inês Yellow Bourbon", taste = listOf("hazelnut", "milk chocolate"), process = "Pulped natural", country = "Brazil"))
         val rwanda = r.add(Coffee(name = "Rwanda Nyamasheke", process = "Washed", country = "Rwanda"))
         fun d(back: Long) = today.minusDays(back)
         r.add(BagRow(1, kenya, 2500, 1020, d(14), tag = "KENYAAAA", lastUsed = 90)); r.add(BagRow(2, kenya, 500, 310, d(40), d(30), d(3), lastUsed = 50)); listOf(503, 498, 511).forEachIndexed { i, g -> r.add(BagRow(3L + i, kenya, g, 0, d(14), d(6), tag = if (i == 0) "FROZENAA" else null)) }

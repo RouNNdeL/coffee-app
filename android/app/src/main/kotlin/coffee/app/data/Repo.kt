@@ -110,6 +110,6 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
 
     companion object {
         private const val SETTINGS = "settings"
-        fun open(context: Context) = Room.databaseBuilder(context, Db::class.java, "coffee.db").build()
+        fun open(context: Context) = Room.databaseBuilder(context, Db::class.java, "coffee.db").addMigrations(StructuredFacts).build()
     }
 }

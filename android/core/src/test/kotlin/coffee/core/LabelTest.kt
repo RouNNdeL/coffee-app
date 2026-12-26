@@ -11,9 +11,9 @@ class LabelTest {
     private fun bag(vararg t: Pair<Int, String>): List<Seen> { var y = 0f; return t.flatMap { (h, s) -> val r = s.split("|"); var x = 100f; r.map { c -> Seen(c.trim(), x, y, x + c.trim().length * h * .55f, y + h).also { x += 300 } }.also { y += h * 1.5f } } }
     private fun read(vararg t: Pair<Int, String>) = l.read(bag(*t)).associate { it.info to it.value }
 
-    @Test fun `labels with a colon`() = assertEquals(mapOf(Roaster to "North Pier Coffee Roasters", Name to "Ethiopia Guji Shakiso", Region to "Guji, Oromia", Farm to "Shakiso washing station", Process to "Anaerobic natural", Variety to "74110, Kurume", Altitude to "1,950–2,100 m", Taste to "Strawberry, jasmine, milk chocolate", Date to "2026-12-14", Weight to "250", Country to "Ethiopia"),
+    @Test fun `labels with a colon`() = assertEquals(mapOf(Roaster to "North Pier Coffee Roasters", Name to "Ethiopia Guji Shakiso", Region to "Guji", Farm to "Shakiso washing station", Process to "Anaerobic natural", Variety to "74110, Kurume", Altitude to "1950-2100", Taste to "Strawberry, jasmine, milk chocolate", Date to "2026-12-14", Weight to "250", Country to "Ethiopia"),
         read(30 to "NORTH PIER COFFEE ROASTERS", 70 to "ETHIOPIA", 70 to "GUJI SHAKISO", 22 to "Region: Guji, Oromia", 22 to "Station: Shakiso washing station", 22 to "Process: Natural Anaerobic", 22 to "Varieties: 74110 / Kurume", 22 to "Altitude: 1950 - 2100 masl", 22 to "Notes: Strawberry, jasmine & milk chocolate", 22 to "Roasted on: 14.12.2026", 22 to "Net weight: 250g / 8.8oz"))
-    @Test fun `small headings with the value below or beside`() = assertEquals(mapOf(Name to "La Palma y El Tucán", Country to "Colombia", Process to "Washed", Variety to "Gesha", Harvest to "June 2026", Taste to "Bergamot, peach, honey"),
+    @Test fun `small headings with the value below or beside`() = assertEquals(mapOf(Name to "La Palma y El Tucán", Country to "Colombia", Process to "Washed", Variety to "Gesha", Harvest to "Jun 2026", Taste to "Bergamot, peach, honey"),
         read(60 to "La Palma y El Tucán", 14 to "ORIGIN | PROCESS", 24 to "Colombia | Washed", 14 to "VARIETY | HARVEST", 24 to "Gesha | June 2026", 20 to "Bergamot, Peach, Honey"))
     @Test fun `no labels at all`() = assertEquals(mapOf(Name to "Brazil Santa Inês", Country to "Brazil", Process to "Pulped natural", RoastedFor to "Espresso", Taste to "Hazelnut, milk chocolate, caramel", Weight to "1000"),
         read(50 to "Brazil Santa Inês", 20 to "PULPED NATURAL", 20 to "ESPRESSO", 20 to "Hazelnut • Milk chocolate • Caramel", 18 to "1 kg", 18 to "Whole bean coffee"))
@@ -33,7 +33,7 @@ class LabelTest {
     @Test fun `facts side by side, in Polish`() {
         fun at(x: Int, y: Int, s: String): Seen { return Seen(s, x.toFloat(), y.toFloat(), x + s.length * 8f, y + 18f) }
         val strip = listOf("Kraj pochodzenia" to "Kenia", "Region" to "Kirinyaga", "Wysokość uprawy" to "1600 m n.p.m.", "Odmiana botaniczna" to "SL28, SL34", "Obróbka" to "Washed", "Punktacja (Q Score)" to "86.75").flatMapIndexed { i, (k, v) -> listOf(at(50 + i * 180, 160, k), at(80 + i * 180, 180, v)) }
-        assertEquals(mapOf(Country to "Kenya", Region to "Kirinyaga", Altitude to "1,600 m", Variety to "SL28, SL34", Process to "Washed", Score to "86.75"), l.read(strip).associate { it.info to it.value })
+        assertEquals(mapOf(Country to "Kenya", Region to "Kirinyaga", Altitude to "1600", Variety to "SL28, SL34", Process to "Washed", Score to "86.75"), l.read(strip).associate { it.info to it.value })
         // a heading over two lines reaches down to the row of values
         val wrapped = strip.map { if (it.text == "Odmiana botaniczna") it.copy(right = it.left + 79, bottom = it.bottom + 14) else if (it.text == "SL28, SL34") it.copy(top = 194f, bottom = 215f) else it }
         assertEquals(listOf("SL28, SL34", "Washed"), l.read(wrapped).associate { it.info to it.value }.let { listOf(it[Variety], it[Process]) })

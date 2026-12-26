@@ -14,21 +14,21 @@ class GeminiTest {
     private val answers = ArrayDeque<Pair<Int, String>>(); private val got = mutableListOf<JsonObject>(); private val keys = mutableListOf<String?>()
     private val google = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply { createContext("/") { x -> keys += x.requestHeaders.getFirst("x-goog-api-key"); got += Json.parseToJsonElement(x.requestBody.readBytes().decodeToString()).jsonObject; val (c, b) = answers.removeFirst(); val a = b.toByteArray(); x.sendResponseHeaders(c, a.size.toLong()); x.responseBody.use { it.write(a) } }; start() }
     private var time = 0L; private val url = "http://127.0.0.1:${google.address.port}/"; private var key: String? = "secret\n"; private val g = Gemini({ key }, url = url, pause = 1, now = { time })
-    private val ask = Ask.of(LocalDate.of(2026, 12, 26), Site("https://a.example/k", "a.example", "Kenya Kaguyu", "HAYB Coffee", listOf("Region", "Kirinyaga")), listOf("Roasted 14.12.2026"))
+    private val ask = Ask.of(LocalDate.of(2026, 12, 26), Site("https://a.example/k", "a.example", "Kenya Kaguyu", "HAYB Coffee", listOf("Region", "Kirinyaga", "SL28, Kaguyu Dwarf")), listOf("Roasted 14.12.2026"))
     @After fun close() = google.stop(0)
-    private fun fine(vararg t: Pair<String, String>) = 200 to buildJsonObject { put("status", "completed"); putJsonArray("steps") { addJsonObject { put("type", "thought") }; addJsonObject { put("type", "model_output"); putJsonArray("content") { addJsonObject { put("type", "text"); put("text", "${JsonObject(mapOf(*t).mapValues { JsonPrimitive(it.value) })}") } } } }; putJsonObject("usage") { put("total_input_tokens", 900) } }.toString()
+    private fun fine(vararg t: Pair<String, String>) = 200 to buildJsonObject { put("status", "completed"); putJsonArray("steps") { addJsonObject { put("type", "thought") }; addJsonObject { put("type", "model_output"); putJsonArray("content") { addJsonObject { put("type", "text"); put("text", "${JsonObject(mapOf(*t).mapValues { JsonObject(mapOf("quote" to JsonPrimitive(it.value), "value" to JsonPrimitive(it.value))) })}") } } } }; putJsonObject("usage") { put("total_input_tokens", 900) } }.toString()
     private fun wrong(status: Int, code: String) = status to """{"error":{"code":"$code","message":"No"}}"""
 
     @Test fun `asks once and keeps what's in the text`() {
-        answers += fine("Name" to "Kenya Kaguyu", "Region" to "Kirinyaga", "Farm" to "Somewhere else", "Taste" to "", "Date" to "2026-12-14", "Extra" to "x"); val (a, note) = g.read(ask)
-        assertEquals(mapOf(Info.Name to "Kenya Kaguyu", Info.Region to "Kirinyaga", Info.Date to "2026-12-14"), a.found); assertEquals("", a.trouble); assertTrue(note, "Farm" in note && "900" in note && "secret" !in note)
+        answers += fine("Name" to "Kenya Kaguyu", "Region" to "Kirinyaga", "Farm" to "Somewhere else", "Taste" to "", "Variety" to "SL28, Kaguyu Dwarf", "Extra" to "x"); val (a, note) = g.read(ask)
+        assertEquals(mapOf(Info.Name to "Kenya Kaguyu", Info.Region to "Kirinyaga", Info.Variety to "SL28"), a.found); assertEquals("", a.trouble); assertTrue(note, "Farm Somewhere" in note && "900" in note && "not on the list: Kaguyu Dwarf" in note && "secret" !in note)
         val b = got.single(); assertEquals("secret", keys.single()); assertEquals("gemini-3-flash-preview", b["model"]!!.jsonPrimitive.content); assertEquals("nothing is kept at Google's for later", false, b["store"]!!.jsonPrimitive.boolean); assertTrue(b["input"]!!.jsonPrimitive.content.let { "Kirinyaga" in it && "Roasted 14.12.2026" in it && "HAYB Coffee" in it })
         assertEquals(Info.entries.map { it.name }.toSet(), b["response_format"]!!.jsonObject["schema"]!!.jsonObject["properties"]!!.jsonObject.keys)
     }
     @Test fun `tries again when Google is busy, but not when the day's limit is used up`() {
         answers += wrong(503, "service_unavailable"); answers += fine("Name" to "Kenya Kaguyu"); assertEquals(1, g.read(ask).first.found.size); assertEquals(2, got.size)
         answers += wrong(429, "quota_exceeded"); assertEquals("Today's free limit is used up", g.read(ask).first.trouble); assertEquals(3, got.size)
-        answers += wrong(429, "rate_limit_exceeded"); answers += wrong(429, "rate_limit_exceeded"); assertEquals("Too many at once", g.read(ask).first.trouble)
+        answers += 429 to """{"error":{"code":"too_many_requests","message":"Rate limit exceeded. Please retry in 38s or upgrade"}}"""; assertEquals("Free limit reached, try again in 38 s", g.read(ask).first.trouble); answers += wrong(429, "rate_limit_exceeded"); assertEquals("Free limit reached, try again in a minute", g.read(ask).first.trouble); assertEquals("asking again would only use it up", 5, got.size)
         answers += wrong(401, "authentication"); assertEquals("The key doesn't work", g.read(ask).first.trouble); answers += 200 to """{"status":"incomplete","steps":[]}"""; assertEquals("Gemini has a problem", g.read(ask).first.trouble)
     }
     @Test fun `without a key nothing is sent, and the key can't be used up`() {

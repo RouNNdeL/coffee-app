@@ -53,7 +53,7 @@ import java.time.LocalDate
 }
 
 val Info.title get() = when (this) { Info.Date -> "Roast date"; Info.Weight -> "Bag weight"; Info.Farm -> "Farm or station"; Info.RoastedFor -> "Roasted for"; Info.Score -> "Q score"; else -> name }
-private fun shown(i: Info, v: String, today: LocalDate) = when (i) { Info.Date -> LocalDate.parse(v).let { if (it.year == today.year) it.short() else "${it.short()} ${it.year}" }; Info.Weight -> "$v g"; else -> v }
+private fun shown(i: Info, v: String, today: LocalDate) = when (i) { Info.Altitude -> Facts.shown(i, v); Info.Date -> LocalDate.parse(v).let { if (it.year == today.year) it.short() else "${it.short()} ${it.year}" }; Info.Weight -> "$v g"; else -> v }
 /** What a tapped line can be; the rest is recognised by its form. */
 private val CHOICES = listOf(Info.Name, Info.Taste, Info.Roaster, Info.Region, Info.Farm, Info.Variety, Info.Process, Info.Harvest, Info.Score)
 
@@ -73,7 +73,7 @@ fun host(link: String) = link.substringAfter("://").substringBefore('/').removeP
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) { listOf(Info.Date, Info.Weight).forEach { i -> val v = found[i]
             Column(Modifier.weight(1f).background(C.tile, RoundedCornerShape(14.dp)).padding(13.dp, 9.dp)) { T(i.title, 14, C.mut); T(v?.let { shown(i, it, today) } ?: "–", 21, if (v == null) C.off else C.ink, W5, lines = 1) } } }
         val rest = found.filterKeys { it != Info.Name && it != Info.Date && it != Info.Weight }
-        if (rest.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { rest.forEach { (i, v) -> Column { if (i != Info.Decaf) T(i.title, 14, C.mut); T(v, 17) } } }
+        if (rest.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { rest.forEach { (i, v) -> Column { if (i != Info.Decaf) T(i.title, 14, C.mut); T(shown(i, v, today), 17) } } }
     }
     Big(next, Modifier.fillMaxWidth(), found.isNotEmpty(), onClick = on)
 }
@@ -96,7 +96,7 @@ private val PANEL = 306.dp
         }) {
             if (p != null) {
                 T(p.text, 19, weight = W6, lines = 2)
-                FlowRow(Modifier.weight(1f, false), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { CHOICES.forEach { i -> Small(i.title, color = C.tile, size = 16) { reader.fix(i, p.text); found = reader.found; picked = null } } }
+                FlowRow(Modifier.weight(1f, false), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { CHOICES.filter { Facts.fix(it, p.text) != null }.forEach { i -> Small(i.title, color = C.tile, size = 16) { reader.fix(i, p.text); found = reader.found; picked = null } } }
                 Big("Cancel", Modifier.fillMaxWidth(), false) { picked = null }
             } else found.let { reader.over(web) }.let { Known(it, today, if (it.isEmpty()) "Type it in" else "Next", on = next) }
         }

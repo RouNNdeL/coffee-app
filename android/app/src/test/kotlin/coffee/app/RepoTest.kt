@@ -37,8 +37,13 @@ class RepoTest {
         val v1 = org.json.JSONObject(java.io.File("schemas/coffee.app.data.Db/1.json").readText()).getJSONObject("database"); android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(f, null).use { d ->
             v1.getJSONArray("entities").let { e -> (0 until e.length()).map(e::getJSONObject) }.forEach { e -> val t = e.getString("tableName"); d.execSQL(e.getString("createSql").replace("\${TABLE_NAME}", t)); e.optJSONArray("indices")?.let { x -> (0 until x.length()).forEach { d.execSQL(x.getJSONObject(it).getString("createSql").replace("\${TABLE_NAME}", t)) } } }
             v1.getJSONArray("setupQueries").let { q -> (0 until q.length()).forEach { d.execSQL(q.getString(it)) } }; d.version = 1
-            d.execSQL("insert into Coffee(id,name,taste,process,country,region,farm,variety,altitude,harvest,roaster,roastedFor,decaf) values(4,'Kenya','','Washed','','','','','','','','',0)"); d.execSQL("insert into BagRow(id,coffeeId,startTenths,usedTenths,roasted,lastUsed) values(2,4,2500,300,20000,5)") }
-        val now = Room.databaseBuilder(c, Db::class.java, "old.db").allowMainThreadQueries().build(); try { val x = now.copy(); assertEquals(Coffee(4, "Kenya", process = "Washed"), x.coffees.single()); assertEquals(2200, x.bags.single().bag().leftTenths) } finally { now.close(); c.deleteDatabase("old.db") }
+            d.execSQL("insert into Coffee(id,name,taste,process,country,region,farm,variety,altitude,harvest,roaster,roastedFor,decaf) values(4,'Kenya','Maliny, czerwone porzeczki','myta','Kenia','Kirinyaga','Kaguyu','SL-28, sl 34','1700–1900 m n.p.m.','październik 2025','HAYB','Przelew',1)"); d.execSQL("insert into Coffee(id,name,taste,process,country,region,farm,variety,altitude,harvest,roaster,roastedFor,decaf) values(5,'Brazil','','','','','','','','','','',0)"); d.execSQL("insert into BagRow(id,coffeeId,startTenths,usedTenths,roasted,lastUsed) values(2,4,2500,300,20000,5)") }
+        val now = Room.databaseBuilder(c, Db::class.java, "old.db").addMigrations(StructuredFacts).allowMainThreadQueries().build(); try { val x = now.copy(); assertEquals(listOf(KENYA, Coffee(5, "Brazil")), x.coffees); assertEquals(6, now.rows().add(Coffee(name = "New"))); assertEquals(2200, x.bags.single().bag().leftTenths) } finally { now.close(); c.deleteDatabase("old.db") }
+    }
+    private val KENYA = Coffee(4, "Kenya", listOf("maliny", "czerwone porzeczki"), "Washed", "Kenya", "Kirinyaga", "Kaguyu", listOf("SL28", "SL34"), 1700, 1900, "Oct 2025", "HAYB", "Filter", true)
+    @Test fun `a copy an older app made can be restored`() = runBlocking {
+        val old = """{"format":1,"coffees":[{"id":4,"name":"Kenya","taste":"Maliny, czerwone porzeczki","process":"myta","country":"Kenia","region":"Kirinyaga","farm":"Kaguyu","variety":"SL-28, sl 34","altitude":"1700–1900 m n.p.m.","harvest":"październik 2025","roaster":"HAYB","roastedFor":"Przelew","decaf":true,"score":""}],"bags":[],"brews":[],"draws":[],"profiles":[],"settings":[]}"""
+        val c = Copy.read(old); assertEquals(listOf(KENYA), c.coffees); assertEquals(Copy.FORMAT, c.format); assertEquals(c, Copy.read(json.encodeToString(Copy.serializer(), c))); listOf("[]", "{}", "{\"format\":1}", "x").forEach { try { Copy.read(it); fail(it) } catch (_: IllegalArgumentException) { } }
     }
     @Test fun `beans from two bags are as old as the older ones`() = run {
         val c = kenya(); val young = bagOf(c); val old = repo.addBag(c, 2500, LocalDate.of(2026, 11, 20), null)
@@ -88,7 +93,7 @@ class RepoTest {
     @Test fun `names are only used once`() = run {
         val c = kenya(); assertNull(repo.addCoffee(Coffee(name = "kenya kiambu"), 2500, day, null))
         val d = repo.addCoffee(Coffee(name = "Brazil"), 2500, day, null)!!
-        assertFalse(repo.edit(Coffee(d, "Kenya Kiambu"))); assertFalse(repo.edit(Coffee(d, " "))); assertTrue(repo.edit(Coffee(c, "Kenya Kiambu", taste = "Plum")))
+        assertFalse(repo.edit(Coffee(d, "Kenya Kiambu"))); assertFalse(repo.edit(Coffee(d, " "))); assertTrue(repo.edit(Coffee(c, "Kenya Kiambu", taste = listOf("plum"))))
     }
 
     @Test fun `deleting a profile leaves old brews as they were`() = run {

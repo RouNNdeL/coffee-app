@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.Offset
@@ -33,7 +34,7 @@ private fun CoffeeView.about(today: LocalDate, bag: Bag? = large ?: frozen.first
                 val b = v.large!!
                 Row(Modifier.fillMaxWidth().padding(12.dp, 12.dp, 14.dp, 12.dp), Arrangement.spacedBy(13.dp)) {
                     BagPicture(b.shownLeft, g(b.startTenths))
-                    Column(Modifier.weight(1f)) { T(v.coffee.name, 17, weight = W6, height = 1.18); About(v.about(today, b), v.coffee.taste); LastRatings(v, today) }
+                    Column(Modifier.weight(1f)) { T(v.coffee.name, 17, weight = W6, height = 1.18); About(v.about(today, b), v.coffee.fact(Info.Taste)); LastRatings(v, today) }
                 }
                 if (v.others.isNotEmpty()) BagRowView(R.drawable.ic_bag, Color(0xFF29292D), Color(0xFFB9A898), v.others.inOrder(), false)
                 if (show && v.frozen.isNotEmpty()) BagRowView(R.drawable.ic_flake, C.iceTile, C.ice, v.frozen.sortedBy { it.id }, true)
@@ -84,8 +85,7 @@ private fun CoffeeView.about(today: LocalDate, bag: Bag? = large ?: frozen.first
 }
 
 interface CoffeeActions { fun back(); fun edit(); fun brew(); fun split(b: Bag); fun takeOut(b: Bag); fun pick(b: Bag); fun openBrew(id: Long) }
-private fun CoffeeView.details(today: LocalDate) = listOf("Process" to coffee.process, "Country" to coffee.country, "Region" to coffee.region, "Farm or station" to coffee.farm, "Variety" to coffee.variety, "Altitude" to coffee.altitude, "Harvest" to coffee.harvest,
-    "Roaster" to coffee.roaster, "Roasted for" to coffee.roastedFor, "Q score" to coffee.score, "Decaf" to if (coffee.decaf) "Yes" else "", "Roasted" to ((large ?: frozen.firstOrNull() ?: bags.maxByOrNull { it.id })?.roasted?.let { if (it.year == today.year) it.short() else "${it.short()} ${it.year}" } ?: "")).filter { it.second.isNotBlank() }
+private fun CoffeeView.details(today: LocalDate) = listOf(Info.Process, Info.Country, Info.Region, Info.Farm, Info.Variety, Info.Altitude, Info.Harvest, Info.Roaster, Info.RoastedFor, Info.Score).map { it.label to Facts.shown(it, coffee.fact(it)) } + listOf("Decaf" to if (coffee.decaf) "Yes" else "", "Roasted" to ((large ?: frozen.firstOrNull() ?: bags.maxByOrNull { it.id })?.roasted?.let { if (it.year == today.year) it.short() else "${it.short()} ${it.year}" } ?: "")).filter { it.second.isNotBlank() }
 
 /** One coffee: its bags, what can be done with them, and all its brews. [look]: a frozen bag that's only looked at. */
 @Composable fun CoffeePage(v: CoffeeView, look0: Long?, today: LocalDate, room: Dp, on: CoffeeActions) {
@@ -121,7 +121,7 @@ private fun CoffeeView.details(today: LocalDate) = listOf("Process" to coffee.pr
 @Composable private fun TheCard(v: CoffeeView, frozen: Bag?, today: LocalDate, pick: (Bag) -> Unit, look: (Bag) -> Unit, openBrew: (Long) -> Unit) {
     val total = if (v.count > 1) "${v.totalG} g in ${v.count} bags" else ""; val best = v.latestGreat
     if (frozen == null && v.large == null) Column(Modifier.padding(bottom = if (best != null) 12.dp else 0.dp)) {
-        val end = v.bags.mapNotNull { it.emptied }.maxOrNull()?.let { "finished ${it.short()}" }; T(listOfNotNull(v.coffee.process.ifBlank { null }, end).joinToString().replaceFirstChar(Char::uppercase), 17, C.soft); if (v.coffee.taste.isNotEmpty()) T(v.coffee.taste, 17, C.soft)
+        val end = v.bags.mapNotNull { it.emptied }.maxOrNull()?.let { "finished ${it.short()}" }; T(listOfNotNull(v.coffee.process.ifBlank { null }, end).joinToString().replaceFirstChar(Char::uppercase), 17, C.soft); if (v.coffee.taste.isNotEmpty()) T(v.coffee.fact(Info.Taste), 17, C.soft)
     }
     if (frozen == null && v.large == null && best == null) return
     Column(Modifier.fillMaxWidth().clip(CARD).background(C.card)) {
@@ -130,7 +130,7 @@ private fun CoffeeView.details(today: LocalDate) = listOf("Process" to coffee.pr
             BagPicture(b.shownLeft, g(b.startTenths), frozen != null); val c = if (frozen != null) Color(0xFF9FB3C8) else Color(0xFFA3A1A5)
             Column(Modifier.weight(1f)) {
                 if (frozen != null) Row(Modifier.padding(bottom = 1.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { Ic(R.drawable.ic_flake, 19, C.ice); T("Frozen", 17, C.ice, W6) }
-                About(v.about(today, b), v.coffee.taste, c); if (total.isNotEmpty()) T(total, 14, c, modifier = Modifier.padding(top = 6.dp))
+                About(v.about(today, b), v.coffee.fact(Info.Taste), c); if (total.isNotEmpty()) T(total, 14, c, modifier = Modifier.padding(top = 6.dp))
             }
         }
         val outside = if (frozen != null) v.open else v.others; val cold = v.frozen.filter { it.id != frozen?.id }.sortedBy { it.id }
@@ -164,19 +164,20 @@ private fun CoffeeView.details(today: LocalDate) = listOf("Process" to coffee.pr
 
 interface EditActions { fun done(); fun save(c: Coffee, ok: (Boolean) -> Unit); fun roasted(b: Bag, d: LocalDate?); fun empty(b: Bag); fun undo(b: Bag) }
 /** Everything typed counts at once. Marking a bag as empty is rare, so it's at the very end. */
-@Composable fun EditPage(v: CoffeeView, today: LocalDate, inUse: Long?, on: EditActions) = Column(Modifier.fillMaxSize().imePadding()) {
+@Composable fun EditPage(v: CoffeeView, lib: Library, today: LocalDate, inUse: Long?, on: EditActions) {
+    var c by remember { mutableStateOf(v.coffee) }; var taken by remember { mutableStateOf(false) }; val scroll = rememberScrollState(); var pick by rememberSaveable { mutableStateOf<Info?>(null) }; fun set(n: Coffee) { c = n; on.save(n) { taken = !it && n.name.isNotBlank() } }
+    pick?.let { i -> return PickFact(i, c.fact(i), c.country, lib.had(i, c.country), { set(c.with(i, it)) }) { pick = null } }
+    Column(Modifier.fillMaxSize().imePadding()) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), Arrangement.End) { Box(Modifier.height(58.dp).widthIn(70.dp).tap(onClick = on::done), Alignment.CenterEnd) { T("Done", 17, weight = W5) } }
-    var c by remember { mutableStateOf(v.coffee) }; var taken by remember { mutableStateOf(false) }; fun set(n: Coffee) { c = n; on.save(n) { taken = !it && n.name.isNotBlank() } }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 18.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(18.dp, 0.dp, 18.dp, 18.dp)) {
         Field("Name", c.name, big = true) { set(c.copy(name = it)) }; if (taken) T("Another coffee has this name", 15, C.warn, modifier = Modifier.padding(top = 5.dp))
         val b = v.large ?: v.frozen.minByOrNull { it.id }
         if (b != null) Dated("Roasted", b.roasted, today, Modifier.fillMaxWidth()) { on.roasted(b, it) }
-        Field("Taste", c.taste) { set(c.copy(taste = it)) }; Field("Process", c.process) { set(c.copy(process = it)) }; Field("Country", c.country) { set(c.copy(country = it)) }; Field("Region", c.region) { set(c.copy(region = it)) }
-        Field("Farm or station", c.farm) { set(c.copy(farm = it)) }; Field("Variety", c.variety) { set(c.copy(variety = it)) }; Field("Altitude", c.altitude) { set(c.copy(altitude = it)) }; Field("Harvest", c.harvest) { set(c.copy(harvest = it)) }
-        Field("Roaster", c.roaster) { set(c.copy(roaster = it)) }; Field("Roasted for", c.roastedFor) { set(c.copy(roastedFor = it)) }; Field("Q score", c.score) { set(c.copy(score = it)) }
+        FactFields({ c.fact(it) }, { i, x -> set(c.with(i, x)) }) { pick = it }
         Small("Decaf", Modifier.padding(top = 16.dp), chosen = c.decaf, color = C.tile) { set(c.copy(decaf = !c.decaf)) }
         v.large?.let { l -> if (l.id != inUse) Rare(if (v.count > 1) "The bag with ${l.shownLeft} g is empty" else "This bag is empty", Modifier.padding(top = 22.dp)) { on.empty(l) } }
         v.lastEmptied?.let { e -> Rare("The bag isn't empty, ${e.shownLeft} g left") { on.undo(e) } }
+    }
     }
 }
 @Composable private fun Dated(label: String, d: LocalDate?, today: LocalDate, modifier: Modifier, set: (LocalDate?) -> Unit) { val c = LocalContext.current

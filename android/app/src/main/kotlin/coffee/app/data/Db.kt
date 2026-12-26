@@ -2,6 +2,8 @@
 package coffee.app.data
 
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import coffee.core.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
@@ -13,13 +15,25 @@ import java.time.LocalDate
 
 val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-/** What a coffee is, whatever the bag. Roast date and weight belong to the bags. */
+/** What a coffee is, whatever the bag. Roast date and weight belong to the bags. Written as [Facts] does. [altitude] in metres, up to [altitudeTo] if it's a range. */
 @Serializable @Entity data class Coffee(
     @PrimaryKey(autoGenerate = true) val id: Long = 0, val name: String,
-    val taste: String = "", val process: String = "", val country: String = "", val region: String = "", val farm: String = "",
-    val variety: String = "", val altitude: String = "", val harvest: String = "", val roaster: String = "", val roastedFor: String = "",
-    val decaf: Boolean = false, @ColumnInfo(defaultValue = "") val score: String = "",
-)
+    val taste: List<String> = emptyList(), val process: String = "", val country: String = "", val region: String = "", val farm: String = "",
+    val variety: List<String> = emptyList(), val altitude: Int? = null, val altitudeTo: Int? = null, val harvest: String = "", val roaster: String = "", val roastedFor: String = "",
+    val decaf: Boolean = false, val score: Double? = null,
+) {
+    fun fact(i: Info): String = when (i) { Info.Name -> name; Info.Taste -> taste.joinToString().replaceFirstChar(Char::uppercase); Info.Process -> process; Info.Country -> country; Info.Region -> region; Info.Farm -> farm; Info.Variety -> variety.joinToString()
+        Info.Altitude -> listOfNotNull(altitude, altitudeTo).joinToString("-"); Info.Harvest -> harvest; Info.Roaster -> roaster; Info.RoastedFor -> roastedFor; Info.Score -> score?.let(Facts::number).orEmpty(); Info.Decaf -> if (decaf) "Decaf" else ""; Info.Date, Info.Weight -> "" }
+    /** [v] as it was typed or read. What can't be the fact leaves it empty. */
+    fun with(i: Info, v: String): Coffee { val x = Facts.fix(i, v, country).orEmpty(); fun parts(s: String) = s.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        return when (i) { Info.Name -> copy(name = v.trim()); Info.Taste -> copy(taste = parts(v).map { it.replaceFirstChar(Char::lowercase) }.distinct()); Info.Process -> copy(process = x); Info.Country -> copy(country = x); Info.Region -> copy(region = x); Info.Farm -> copy(farm = v.trim()); Info.Variety -> copy(variety = parts(x))
+            Info.Altitude -> Facts.metres(v).let { copy(altitude = it.firstOrNull(), altitudeTo = it.getOrNull(1)) }; Info.Harvest -> copy(harvest = x.ifEmpty { v.trim() }); Info.Roaster -> copy(roaster = v.trim()); Info.RoastedFor -> copy(roastedFor = x); Info.Score -> copy(score = x.toDoubleOrNull()); Info.Decaf -> copy(decaf = x.isNotEmpty()); Info.Date, Info.Weight -> this } }
+    companion object {
+        private val OLD = mapOf(Info.Country to "country", Info.Taste to "taste", Info.Process to "process", Info.Region to "region", Info.Farm to "farm", Info.Variety to "variety", Info.Altitude to "altitude", Info.Harvest to "harvest", Info.Roaster to "roaster", Info.RoastedFor to "roastedFor", Info.Score to "score")
+        /** Until version 2 every fact was text, in any language. */
+        fun old(id: Long, name: String, decaf: Boolean, text: (String) -> String?) = OLD.entries.fold(Coffee(id, name, decaf = decaf)) { c, (i, k) -> c.with(i, text(k).orEmpty()) }
+    }
+}
 
 @Serializable @Entity(indices = [Index("coffeeId"), Index("tag", unique = true)],
     foreignKeys = [ForeignKey(Coffee::class, ["id"], ["coffeeId"], onDelete = ForeignKey.CASCADE)])
@@ -97,6 +111,16 @@ class Converters {
     @Query("delete from ProfileRow where id = :id") suspend fun dropProfile(id: Long)
 }
 
-@Database(entities = [Coffee::class, BagRow::class, BrewRow::class, DrawRow::class, ProfileRow::class, SettingRow::class], version = 2, autoMigrations = [AutoMigration(1, 2)])
+@Database(entities = [Coffee::class, BagRow::class, BrewRow::class, DrawRow::class, ProfileRow::class, SettingRow::class], version = 3, autoMigrations = [AutoMigration(1, 2)])
 @TypeConverters(Converters::class)
 abstract class Db : RoomDatabase() { abstract fun rows(): Rows }
+
+/** Facts become lists and numbers. */
+object StructuredFacts : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        val all = db.query("select * from Coffee").use { q -> buildList { while (q.moveToNext()) { fun s(k: String): String? { return q.getString(q.getColumnIndexOrThrow(k)) }; add(Coffee.old(q.getLong(q.getColumnIndexOrThrow("id")), s("name").orEmpty(), s("decaf") == "1", ::s)) } } }
+        db.execSQL("create table `new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `taste` TEXT NOT NULL, `process` TEXT NOT NULL, `country` TEXT NOT NULL, `region` TEXT NOT NULL, `farm` TEXT NOT NULL, `variety` TEXT NOT NULL, `altitude` INTEGER, `altitudeTo` INTEGER, `harvest` TEXT NOT NULL, `roaster` TEXT NOT NULL, `roastedFor` TEXT NOT NULL, `decaf` INTEGER NOT NULL, `score` REAL)")
+        val c = Converters(); all.forEach { x -> db.execSQL("insert into `new` values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", arrayOf<Any?>(x.id, x.name, c.words(x.taste), x.process, x.country, x.region, x.farm, c.words(x.variety), x.altitude, x.altitudeTo, x.harvest, x.roaster, x.roastedFor, if (x.decaf) 1 else 0, x.score)) }
+        db.execSQL("drop table Coffee"); db.execSQL("alter table `new` rename to Coffee")
+    }
+}
