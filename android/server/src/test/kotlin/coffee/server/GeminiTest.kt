@@ -27,9 +27,9 @@ class GeminiTest {
     }
     @Test fun `tries again when Google is busy, but not when the day's limit is used up`() {
         answers += wrong(503, "service_unavailable"); answers += fine("Name" to "Kenya Kaguyu"); assertEquals(1, g.read(ask).first.found.size); assertEquals(2, got.size)
-        answers += wrong(429, "quota_exceeded"); assertEquals("No more reading today, type it in", g.read(ask).first.trouble); assertEquals(3, got.size)
+        answers += wrong(429, "quota_exceeded"); assertEquals("Daily limit reached, works again tomorrow", g.read(ask).first.trouble); assertEquals(3, got.size)
         answers += 429 to """{"error":{"code":"too_many_requests","message":"Rate limit exceeded. Please retry in 38s or upgrade"}}"""; assertEquals("Try again in 38 s", g.read(ask).first.trouble); answers += wrong(429, "rate_limit_exceeded"); assertEquals("Try again in a minute", g.read(ask).first.trouble); assertEquals("asking again would only use it up", 5, got.size)
-        answers += 429 to """{"error":{"code":"too_many_requests","message":"Rate limit exceeded for model gemini-3-flash (limit: 20 requests per day on Free Tier). Please retry in 21h16m16s or upgrade"}}"""; assertEquals("No more reading today, type it in", g.read(ask).first.trouble)
+        answers += 429 to """{"error":{"code":"too_many_requests","message":"Rate limit exceeded for model gemini-3-flash (limit: 20 requests per day on Free Tier). Please retry in 21h16m16s or upgrade"}}"""; assertEquals("Daily limit reached, works again in 22 h", g.read(ask).first.trouble)
         answers += wrong(401, "authentication"); assertEquals(Gemini.FAILED, g.read(ask).first.trouble); answers += 200 to """{"status":"incomplete","steps":[]}"""; assertEquals(Gemini.FAILED, g.read(ask).first.trouble)
     }
     @Test fun `without a key nothing is sent, and the key can't be used up`() {
