@@ -31,6 +31,8 @@ private val Tone.argb get() = when (this) {
     Tone.Coffee -> 0xFFCF6A34; Tone.Time -> 0xFFF4F3F1; Tone.Over -> 0xFFE5484D
 }.toInt()
 
+private fun dimmed(c: Int): Int { fun at(s: Int): Int { return ((c shr s and 255) + 0x15) / 2 shl s }; return 0xFF shl 24 or at(16) or at(8) or at(0) }
+
 /** Draws the rings in dp, as in the mockup's dial(). */
 class DialPainter(private val medium: Typeface, private val bold: Typeface) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG); private val oval = RectF()
@@ -51,7 +53,7 @@ class DialPainter(private val medium: Typeface, private val bold: Typeface) {
                 line(color, 28 * z); val e = r - 14 * z; oval.set(cx - e, cy - e, cx + e, cy + e)
                 c.drawArc(oval, Math.toDegrees(a).toFloat(), Math.toDegrees(b - a).toFloat(), false, p)
             }
-            if (o.next > 0) band(v, o.next, 0xFF3D3D41.toInt())
+            if (o.next > 0) band(v, o.next, o.keep?.let { dimmed(it.argb) } ?: 0xFF3D3D41.toInt())
             var from = 0.0
             for ((to, tone) in o.bands) { val e = min(to, v); if (e > from) band(from, e, tone.argb); from = max(from, to) }
             fun tick(x: Double, len: Float, color: Int, width: Float) {

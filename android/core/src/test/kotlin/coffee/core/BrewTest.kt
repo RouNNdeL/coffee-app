@@ -25,8 +25,21 @@ class BrewTest {
 
     @Test fun `lifting the cup off keeps the weight`() {
         val b = fresh.next().tare().on(155).on(-1820)
-        assertEquals("15.5", b.f().number); assertEquals(155, b.next().weighed)
-        assertEquals(155, b.next().on(-1820).next().dose)
+        b.f().run { assertEquals("−182.0", number); assertEquals("15.5", kept); assertTrue(dimNumber); assertEquals(0.0, rings[0].value, 0.0); assertEquals(15.5, rings[0].next, 0.0) }; assertEquals(155, b.next().weighed)
+        assertEquals(155, b.next().on(-1820).next().dose); assertEquals("purge *0.5* g", b.next().on(150).scale(4).f().sub); assertEquals("15.0", b.next().on(150).on(-1820).f().kept)
+        assertNull(fresh.next().tare().on(0).on(-1820).f().kept); assertNull(fresh.next().on(1824).on(-20).f().kept)
+        val c = dosed.tare().on(121); assertEquals("12.1", c.on(-4126).f().kept); assertEquals("", c.on(-4126).f().sub); assertEquals("of *18.6* g", dosed.tare().on(0).on(-4126).f().sub)
+        c.next().on(1312).on(-4126).f().run { assertEquals("−413", number); assertEquals("131", kept) }
+        assertNull(b.on(155).f().kept)
+    }
+
+    @Test fun `the number is always the newest reading, on the way down too`() {
+        val beans = fresh.next().tare().on(155); val water = dosed.tare().on(121); val ground = generateSequence(dosed) { it.next() }.first { it.step == Step.Ground }.tare().on(148)
+        for (b in listOf(beans, beans.next(), water, ground)) listOf(120, 119, 60, 7, -4, -157, -1197, -1820, -940, -3, 24, 150).fold(b) { x, t -> x.scale(t).also { assertEquals("${b.step}", grams(t), it.f().number) } }
+        val run = ground.next().pouring(Track(phase = Phase.Running, t0 = 0, pouring = true, level = 223.0)).on(2230)
+        for (b in listOf(water.next(), run)) listOf(1900, 600, 3, -20, -4126, 1500).fold(b) { x, t -> x.scale(t).also { assertEquals("${b.step}", "${wholeGrams(t)}".replace('-', '−'), it.f().number) } }
+        // the server stays, only the dripper is lifted
+        run.pouring(run.track!!.copy(pouring = false, liftedAt = 100.0)).on(1630).f().run { assertEquals("163", number); assertEquals("223", kept); assertEquals("Finish", next) }
     }
 
     @Test fun `back keeps what was measured until the next tare`() {

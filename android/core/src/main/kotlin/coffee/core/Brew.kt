@@ -9,13 +9,14 @@ import kotlin.math.roundToInt
 /** Beans on the scale that came from one bag. */
 @Serializable data class Part(val bagId: Long, val tenths: Int)
 
-/** Keeps the last steady weight when a cup is lifted off, so taking it away doesn't lose what was measured. */
+/** Keeps the last steady weight when a cup is lifted off, so taking it away doesn't lose what was measured. [now]: what the scale says this moment. */
 @Serializable data class Hold(val last: List<Int> = emptyList(), val held: Int = 0, val shown: Int = 0) {
     fun read(tenths: Int): Hold {
         val l = (last + tenths).takeLast(5)
         val h = if (l.size == 5 && l.max() - l.min() <= 3 && tenths > -10) tenths else held
         return Hold(l, h, if (tenths < -10) h else tenths)
     }
+    val now get() = last.lastOrNull() ?: 0
 }
 
 /** The kettle: up to the boil, then down to the target. Whole degrees, about one reading a second. */
@@ -63,6 +64,20 @@ enum class Heat { Missing, Heating, Cooling, Ready, Under }
     /** The dose the pour targets follow. */
     val pourDose get() = ground ?: dose ?: 150
     val fill get() = Water.total(need.toDouble(), concentrate / 10.0, strength)
+    /** What was weighed isn't on the scale right now. */
+    val off get() = when (step) {
+        Step.Beans, Step.Purge, Step.Concentrate, Step.Distilled, Step.Ground -> hold.now < -10
+        Step.Pour -> hold.now < -10 || track?.phase == Phase.Running && track.liftedAt != null
+        else -> false
+    }
+    /** The weight that counts while it's off. Null: nothing was weighed yet. */
+    val kept get() = when (step) {
+        Step.Beans, Step.Concentrate, Step.Ground -> if (tared) hold.held else 0
+        Step.Purge -> purged()
+        Step.Distilled -> max(concentrate, hold.held)
+        Step.Pour -> track?.takeIf { it.phase == Phase.Running }?.let { (it.level * 10).roundToInt() } ?: 0
+        else -> 0
+    }.takeIf { off && it >= 10 }
     val beansNow get() = if (step == Step.Beans && tared) max(0, hold.shown) else weighed
     fun fromBag(id: Long) = parts.filter { it.bagId == id }.sumOf { it.tenths } +
         if (id == bagId && step == Step.Beans && tared) max(0, beansNow - parts.sumOf { it.tenths }) else 0
@@ -115,7 +130,7 @@ enum class Heat { Missing, Heating, Cooling, Ready, Under }
         Step.Pour, Step.Done -> this
     }
     /** Beans left after the purge. A cup lifted off for a moment, or more than was weighed, doesn't count. */
-    fun purged() = if (hold.shown in 10..weighed) hold.shown else weighed
+    fun purged() = listOf(hold.shown, hold.held).firstOrNull { it in 10..weighed } ?: weighed
 
     val canBack get() = step != Step.Start && step != Step.Done && !(step == Step.Pour && track?.phase == Phase.Running)
     fun back(): Brew = if (!canBack) this else when (step) {

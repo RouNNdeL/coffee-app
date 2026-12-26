@@ -4,7 +4,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Weights are whole tenths of a gram everywhere. "15.0", "-3.2" */
-fun grams(tenths: Int): String = (if (tenths < 0) "-" else "") + abs(tenths) / 10 + "." + abs(tenths) % 10
+fun grams(tenths: Int): String = (if (tenths < 0) "−" else "") + abs(tenths) / 10 + "." + abs(tenths) % 10
 fun wholeGrams(tenths: Int): Int = (tenths / 10.0).roundToInt()
 /** "2:15" */
 fun clock(seconds: Double): String = seconds.coerceAtLeast(0.0).toInt().let { "${it / 60}:${(it % 60).toString().padStart(2, '0')}" }

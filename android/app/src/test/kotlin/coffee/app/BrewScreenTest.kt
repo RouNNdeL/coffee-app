@@ -41,6 +41,8 @@ class BrewScreenTest {
             "15-dripper" to (ground.on(5200) to 0), "16-ground" to (ground.tare().on(148) to 0), "17-before-pour" to (pour.pouring(Track()).on(0) to 0), "18-pour" to (pour.pouring(p2).on(700, 46) to 41_000), "19-wait" to (pour.pouring(wait).on(450) to 20_000),
             "20-due" to (pour.pouring(wait).on(450) to 33_000), "21-poured" to (pour.pouring(all).on(2230) to 118_000), "22-lost" to (pour.pouring(p2.copy(lost = true)).on(700) to 43_000),
             "23-done" to (pour.pouring(run).copy(kettleAt = 92).done(all.copy(phase = Phase.Ended, t0 = 1, ended = Ended(125.0, 2230, false))) to 0),
+            "30-cup-off" to (beans.tare().on(152).on(-1820) to 0), "31-cup-off-purge" to (beans.tare().on(155).next().on(150).on(-1820) to 0), "32-jug-off" to (dosed.tare().on(121).on(-4126) to 0), "33-glass-off" to (water.next().on(1312).on(-4126) to 0),
+            "34-ground-off" to (ground.tare().on(148).on(-5200) to 0), "35-pour-off" to (pour.pouring(all.copy(liftedAt = 118.0)).on(-5200) to 119_000), "36-dripper-off" to (pour.pouring(wait.copy(liftedAt = 20.0)).on(-150) to 21_000), "37-only-dripper" to (pour.pouring(all.copy(liftedAt = 118.0)).on(1630) to 119_000),
         )
     }
     private fun screen(empty: Bag? = null) = c.show { BrewScreen(brew, link, bags, empty, { time }, on) }

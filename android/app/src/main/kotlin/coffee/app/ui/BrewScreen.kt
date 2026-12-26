@@ -74,7 +74,7 @@ fun BrewHolder.actions(leave: () -> Unit) = object : BrewActions {
             Column(body) {
                 if (!low) Spacer(Modifier.weight(1f))
                 BigNumber(f, w, h, b.step)
-                Box(Modifier.fillMaxWidth().padding(top = if (small) 7.dp else 10.dp).heightIn(if (small) 26.dp else 30.dp), Alignment.TopCenter) { T(stars(f.sub), if (small) 20 else 23, MUTED, height = 1.3) }
+                Box(Modifier.fillMaxWidth().padding(top = if (small) 7.dp else 10.dp).then((if (small) 26.dp else 30.dp).let { if (f.kept != null) Modifier.height(it) else Modifier.heightIn(it) }), Alignment.TopCenter) { f.kept?.let { Kept(it, b.step.place()) } ?: T(stars(f.sub), if (small) 20 else 23, MUTED, height = 1.3) }
                 if (!low) Spacer(Modifier.weight(1f))
                 f.second?.let { SecondLine(it, w, h, f.dimSecond); Spacer(Modifier.weight(1f)) }
                 if (f.fields.isNotEmpty()) Fields(f.fields, w - 48)
@@ -95,6 +95,11 @@ fun BrewHolder.actions(leave: () -> Unit) = object : BrewActions {
 }
 private val MUTED = Color(0xFFB4B2AF)
 
+/** What was weighed, below the scale's own number while it's lifted off. It takes no room, so nothing moves when it comes and goes. */
+@Composable fun Kept(text: String, step: Int, modifier: Modifier = Modifier) = Row(modifier.wrapContentHeight(Alignment.Top, unbounded = true).clearAndSetSemantics { contentDescription = "Weighed $text g" }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    Ic(STEP_ICONS[step], 24, STEP_COLORS[step]); T(unit(text, "g", 18.sp), 33, weight = W5, font = Mono, height = 1.1, spacing = -.05, lines = 1)
+}
+
 @Composable fun Corner(icon: Int, label: String, modifier: Modifier, onClick: () -> Unit) =
     Box(modifier.padding(2.dp).size(50.dp).tap(label, onClick = onClick), Alignment.Center) { Ic(icon, 23, Color(0xFFA3A19E)) }
 
@@ -104,9 +109,9 @@ private class Sizes(w: Float, h: Float, step: Step, mono: Paint, sans: Paint) {
     private val part = when { step == Step.Heat && h < 790 -> if (h < 640) .108f else if (h < 730) .117f else .127f; step in listOf(Step.Heat, Step.Done, Step.Concentrate, Step.Pour) -> if (h < 730) .125f else .15f; else -> .21f }
     private val unit = { u: String -> sans.textSize = 34f; 10.2f + sans.measureText(u) }
     private val k = { n: Int, u: String -> min(room / (n * digit + unit(u)), h * part / 86) }
-    val three = k(3, "g") * 100; private val four = k(4, "g") * 100; private val minutes = k(4, "min") * 100; private val five = k(5, "g") * 100
+    val three = k(3, "g") * 100; private val four = k(4, "g") * 100; private val minutes = k(4, "min") * 100; private val five = k(5, "g") * 100; private val more = { n: Int -> k(n, "g") * 100 }
     val height = three * .86f
-    fun of(f: Face) = when { f.unit == "min" -> minutes; f.digits == 5 -> five; f.digits == 4 -> four; else -> three }
+    fun of(f: Face) = when { f.unit == "min" -> minutes; max(f.digits, f.number.length) > 5 -> more(max(f.digits, f.number.length)); f.digits == 5 -> five; f.digits == 4 -> four; else -> three }
 }
 @Composable private fun paints(): Pair<Paint, Paint> { val c = LocalContext.current; return remember { paint(c, R.font.mono_medium) to paint(c, R.font.geist_medium) } }
 private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = ResourcesCompat.getFont(c, id); textSize = 100f }
@@ -115,7 +120,7 @@ private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_
     val (mono, sans) = paints(); val s = remember(w, h, step) { mono.textSize = 100f; Sizes(w, h, step, mono, sans) }
     Canvas(Modifier.fillMaxWidth().height(s.height.dp).semantics { text = AnnotatedString("${f.number} ${f.unit}") }) {
         inDp { c ->
-            val z = s.of(f); val gap = f.digits - f.number.length; val ghost = if (gap > 0) (if (f.number.first().isDigit()) "0" else " ").repeat(gap) else ""
+            val z = s.of(f); val gap = f.digits - f.number.length; val ghost = if (gap > 0 && f.number.first() != '−') (if (f.number.first().isDigit()) "0" else " ").repeat(gap) else ""
             mono.textSize = z; mono.letterSpacing = -.05f; sans.textSize = z * .34f
             val a = mono.measureText(ghost); val b = mono.measureText(f.number); val u = sans.measureText(f.unit) + z * .102f; var x = (size.width / density - a - b - u) / 2
             val y = s.height - .86f * z + (.86f * z - (mono.descent() - mono.ascent())) / 2 - mono.ascent()

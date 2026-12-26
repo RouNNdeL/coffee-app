@@ -9,7 +9,7 @@ class RulesTest {
     private fun day(d: Int) = LocalDate.of(2026, 12, d)
 
     @Test fun units() {
-        assertEquals("15.0", grams(150)); assertEquals("-0.4", grams(-4)); assertEquals("2:15", clock(135.9)); assertEquals("0:05", clock(5.0))
+        assertEquals("15.0", grams(150)); assertEquals("−0.4", grams(-4)); assertEquals("2:15", clock(135.9)); assertEquals("0:05", clock(5.0))
         assertEquals(listOf("5.0", "5.1", "5.2", "6.0"), (15..18).map(GrindScale.Ode::text))
         assertEquals("1.3.2", GrindScale.C3Esp.text(41))
     }

@@ -127,7 +127,7 @@ private fun place(depth: Int, p: Page) = "$depth $p"
     val t by produceState(now()) { while (true) { value = now(); delay(250) } }; val n = maxOf(0, b.step.place()); val f = b.face(t, link == Link.On, link == Link.Connecting)
     Row(Modifier.weight(1f).heightIn(56.dp).tap(onClick = open).padding(start = 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Ic(STEP_ICONS[n], 26, STEP_COLORS[n]); Column(Modifier.weight(1f)) { T(b.label(t), 17, weight = W6, height = 1.2, lines = 1); T(b.coffee, 14, Color(0xFFB5B2B5), height = 1.2, lines = 1) }
         // the same number as on the brew screen; while heating there's nothing to weigh
-        if (f.unit == "g") T(unit(f.number, "g", 15.sp), 24, if (link == Link.On) C.ink else Color(0xFFB5B2B5), W5, font = Mono, spacing = -.05, lines = 1) }
+        if (f.unit == "g") T(unit(f.number, "g", 15.sp), 24, if (link == Link.On && !f.dimNumber) C.ink else Color(0xFFB5B2B5), W5, font = Mono, spacing = -.05, lines = 1) }
     Close("Stop this brew", ask)
 }
 @Composable private fun StopIt(b: Brew, keep: () -> Unit, stop: (Boolean) -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
