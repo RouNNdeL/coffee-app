@@ -14,11 +14,11 @@ class Gemini(private val key: () -> String?, val model: String = MODEL, private 
 
     /** The answer, and a word for the log. */
     fun read(ask: Ask): Pair<Answer, String> {
-        val k = key()?.trim(); if (k.isNullOrEmpty()) return Answer(trouble = "No key on the server") to "no key"
+        val k = key()?.trim(); if (k.isNullOrEmpty()) return Answer(trouble = FAILED) to "no key"
         // nobody on the network can use the key up
-        synchronized(asked) { val t = now(); while (asked.isNotEmpty() && asked.first() < t - 3_600_000) asked.removeFirst(); if (asked.size >= HOURLY) return Answer(trouble = "Too many in an hour") to "over $HOURLY an hour"; asked += t }
+        synchronized(asked) { val t = now(); while (asked.isNotEmpty() && asked.first() < t - 3_600_000) asked.removeFirst(); if (asked.size >= HOURLY) return Answer(trouble = "Try again later") to "over $HOURLY an hour"; asked += t }
         return try { var r = send(ask, k); if (r.statusCode() in 500..599) { Thread.sleep(pause); r = send(ask, k) }; answer(r, ask) }
-        catch (e: java.io.IOException) { Answer(trouble = "Can't reach Gemini") to "${e.javaClass.simpleName}" }
+        catch (e: java.io.IOException) { Answer(trouble = FAILED) to "${e.javaClass.simpleName}" }
     }
     private fun send(ask: Ask, k: String): HttpResponse<String> = http.send(HttpRequest.newBuilder(URI(url)).timeout(Duration.ofSeconds(40)).header("Content-Type", "application/json").header("Api-Revision", "2026-05-20").header("x-goog-api-key", k).POST(HttpRequest.BodyPublishers.ofString("${body(ask)}")).build(), HttpResponse.BodyHandlers.ofString())
     private fun body(ask: Ask) = buildJsonObject {
@@ -28,9 +28,9 @@ class Gemini(private val key: () -> String?, val model: String = MODEL, private 
     private fun answer(r: HttpResponse<String>, ask: Ask): Pair<Answer, String> {
         val o = runCatching { Json.parseToJsonElement(r.body()).jsonObject }.getOrNull()
         if (r.statusCode() != 200) { val e = o?.get("error") as? JsonObject; val code = e?.text("code").orEmpty()
-            return Answer(trouble = when (r.statusCode()) { 401, 403 -> "The key doesn't work"; 429 -> if ("quota" in code || "per day" in e?.text("message").orEmpty()) "Today's free limit is used up" else "Free limit reached, try again in " + (Regex("retry in (\\d+)(?:\\.\\d+)?s").find(e?.text("message").orEmpty())?.let { "${it.groupValues[1]} s" } ?: "a minute"); else -> "Gemini has a problem" }) to "${r.statusCode()} $code ${e?.text("message").orEmpty().replace(Regex("\\s+"), " ").take(160)}" }
+            return Answer(trouble = when (r.statusCode()) { 401, 403 -> FAILED; 429 -> if ("quota" in code || "per day" in e?.text("message").orEmpty()) "No more reading today, type it in" else "Try again in " + (Regex("retry in (\\d+)(?:\\.\\d+)?s").find(e?.text("message").orEmpty())?.let { "${it.groupValues[1]} s" } ?: "a minute"); else -> FAILED }) to "${r.statusCode()} $code ${e?.text("message").orEmpty().replace(Regex("\\s+"), " ").take(160)}" }
         val text = (o?.get("steps") as? JsonArray)?.filterIsInstance<JsonObject>()?.filter { it.text("type") == "model_output" }?.flatMap { (it["content"] as? JsonArray).orEmpty() }?.filterIsInstance<JsonObject>()?.filter { it.text("type") == "text" }?.joinToString("") { it.text("text") }.orEmpty()
-        val told = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return Answer(trouble = "Gemini has a problem") to "no answer in it, status ${o?.text("status")}"
+        val told = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return Answer(trouble = FAILED) to "no answer in it, status ${o?.text("status")}"
         val all = FIELDS.mapNotNull { f -> (told[f.info.name] as? JsonObject)?.let { o -> Told(o["value"].plain(), o.text("quote")) }?.takeIf { it.value.isNotBlank() }?.let { f.info to it } }.toMap(); val found = checked(all, ask); val u = o?.get("usage") as? JsonObject
         return Answer(found) to "${found.size} facts" + (all.keys - found.keys).let { x -> if (x.isEmpty()) "" else ", not taken: " + x.joinToString { "$it ${all[it]?.value}".take(120) } } + all[Info.Variety]?.value.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() && Facts.varieties(it).isEmpty() }.let { if (it.isEmpty()) "" else ", not on the list: ${it.joinToString().take(200)}" } + ", tokens ${u?.text("total_input_tokens")} in, ${u?.text("total_output_tokens")} out, ${u?.text("total_thought_tokens")} thinking"
     }
@@ -38,6 +38,8 @@ class Gemini(private val key: () -> String?, val model: String = MODEL, private 
     private fun JsonObject.text(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull.orEmpty()
 
     companion object {
+        /** What went wrong is in the log. */
+        const val FAILED = "Couldn't read it"
         const val MODEL = "gemini-3-flash-preview"; const val URL = "https://generativelanguage.googleapis.com/v1beta/interactions"; const val HOURLY = 60
         fun fromFile(f: File): () -> String? = { runCatching { f.readText().trim() }.getOrNull() }
         private class Field(val info: Info, val about: String, val type: JsonObject)

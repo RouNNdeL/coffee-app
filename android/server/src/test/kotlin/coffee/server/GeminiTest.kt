@@ -27,14 +27,14 @@ class GeminiTest {
     }
     @Test fun `tries again when Google is busy, but not when the day's limit is used up`() {
         answers += wrong(503, "service_unavailable"); answers += fine("Name" to "Kenya Kaguyu"); assertEquals(1, g.read(ask).first.found.size); assertEquals(2, got.size)
-        answers += wrong(429, "quota_exceeded"); assertEquals("Today's free limit is used up", g.read(ask).first.trouble); assertEquals(3, got.size)
-        answers += 429 to """{"error":{"code":"too_many_requests","message":"Rate limit exceeded. Please retry in 38s or upgrade"}}"""; assertEquals("Free limit reached, try again in 38 s", g.read(ask).first.trouble); answers += wrong(429, "rate_limit_exceeded"); assertEquals("Free limit reached, try again in a minute", g.read(ask).first.trouble); assertEquals("asking again would only use it up", 5, got.size)
-        answers += 429 to """{"error":{"code":"too_many_requests","message":"Rate limit exceeded for model gemini-3-flash (limit: 20 requests per day on Free Tier). Please retry in 21h16m16s or upgrade"}}"""; assertEquals("Today's free limit is used up", g.read(ask).first.trouble)
-        answers += wrong(401, "authentication"); assertEquals("The key doesn't work", g.read(ask).first.trouble); answers += 200 to """{"status":"incomplete","steps":[]}"""; assertEquals("Gemini has a problem", g.read(ask).first.trouble)
+        answers += wrong(429, "quota_exceeded"); assertEquals("No more reading today, type it in", g.read(ask).first.trouble); assertEquals(3, got.size)
+        answers += 429 to """{"error":{"code":"too_many_requests","message":"Rate limit exceeded. Please retry in 38s or upgrade"}}"""; assertEquals("Try again in 38 s", g.read(ask).first.trouble); answers += wrong(429, "rate_limit_exceeded"); assertEquals("Try again in a minute", g.read(ask).first.trouble); assertEquals("asking again would only use it up", 5, got.size)
+        answers += 429 to """{"error":{"code":"too_many_requests","message":"Rate limit exceeded for model gemini-3-flash (limit: 20 requests per day on Free Tier). Please retry in 21h16m16s or upgrade"}}"""; assertEquals("No more reading today, type it in", g.read(ask).first.trouble)
+        answers += wrong(401, "authentication"); assertEquals(Gemini.FAILED, g.read(ask).first.trouble); answers += 200 to """{"status":"incomplete","steps":[]}"""; assertEquals(Gemini.FAILED, g.read(ask).first.trouble)
     }
     @Test fun `without a key nothing is sent, and the key can't be used up`() {
-        key = null; assertFalse(g.ready); assertEquals("No key on the server", g.read(ask).first.trouble); key = "k"; assertTrue(g.ready)
-        repeat(Gemini.HOURLY) { answers += fine(); g.read(ask) }; assertEquals("Too many in an hour", g.read(ask).first.trouble); time += 3_600_001; answers += fine(); assertEquals("", g.read(ask).first.trouble); assertEquals(Gemini.HOURLY + 1, got.size)
+        key = null; assertFalse(g.ready); assertEquals(Gemini.FAILED, g.read(ask).first.trouble); key = "k"; assertTrue(g.ready)
+        repeat(Gemini.HOURLY) { answers += fine(); g.read(ask) }; assertEquals("Try again later", g.read(ask).first.trouble); time += 3_600_001; answers += fine(); assertEquals("", g.read(ask).first.trouble); assertEquals(Gemini.HOURLY + 1, got.size)
     }
     @Test fun `over the network`() {
         val dir = kotlin.io.path.createTempDirectory().toFile(); val s = serve(Store(dir), 0, g); val c = HttpClient.newHttpClient(); fun send(p: String, b: String? = null): HttpResponse<String> { return c.send(HttpRequest.newBuilder(URI("http://127.0.0.1:${s.address.port}$p")).apply { if (b != null) POST(HttpRequest.BodyPublishers.ofString(b)) }.build(), HttpResponse.BodyHandlers.ofString()) }

@@ -49,7 +49,7 @@ data class Reading(val on: Boolean = false, val trouble: String = "")
     Row(modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         val a = if (r.on) rememberInfiniteTransition().animateFloat(1f, .25f, infiniteRepeatable(tween(700), RepeatMode.Reverse)) else null
         Box(Modifier.size(9.dp).graphicsLayer { alpha = a?.value ?: 1f }.background(if (r.on) C.ink else C.rate, CircleShape))
-        T(if (r.on) "Gemini is reading" else r.trouble, 16, if (r.on) C.mut else C.ink, height = 1.25, modifier = Modifier.weight(1f)); if (!r.on && again != null) Small("Try again", onClick = again)
+        T(if (r.on) "Reading" else r.trouble, 16, if (r.on) C.mut else C.ink, height = 1.25, modifier = Modifier.weight(1f)); if (!r.on && again != null) Small("Try again", onClick = again)
     }
 }
 

@@ -22,7 +22,7 @@ import coffee.core.*
 import java.time.*
 
 data class Device(val name: String, val link: Link, val battery: Int?, val connect: (Boolean) -> Unit)
-class ServerLine(val address: String, val model: String, val state: Sync, val today: LocalDate, val busy: Boolean, val connect: (String) -> Unit, val disconnect: () -> Unit, val keepPhone: () -> Unit, val takeServer: () -> Unit, val retry: () -> Unit)
+class ServerLine(val address: String, val state: Sync, val today: LocalDate, val busy: Boolean, val connect: (String) -> Unit, val disconnect: () -> Unit, val keepPhone: () -> Unit, val takeServer: () -> Unit, val retry: () -> Unit)
 private val INNER = Color(0xFF2A2A2E)
 private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp to "1.3.0, 1.3.1, 1.3.2, 1.4.0", Grinder.C40 to "23, 24, 25", Grinder.KUltra to "7.4, 7.5, 7.6", Grinder.Encore to "21, 22, 23", Grinder.K6 to "89, 90, 91")
 
@@ -80,7 +80,6 @@ private fun time(at: Long, today: LocalDate) = Instant.ofEpochMilli(at).atZone(Z
         if (x is Sync.Away || x is Sync.Trouble) Small("Try again", color = Color(0xFF3D3D43)) { s.retry() }
         Small("Disconnect", color = Color(0xFF3D3D43)) { s.disconnect() }
     }
-    if (x is Sync.Done) T(if (s.model.isEmpty()) "No key for Gemini" else "Reads websites and bags with ${s.model}", 15, Color(0xFFA3A1A5), height = 1.25, modifier = Modifier.padding(5.dp, 10.dp, 5.dp, 0.dp))
     if (x is Sync.Ask) { val into = remember { BringIntoViewRequester() }; LaunchedEffect(x) { into.bringIntoView() }
         Column(Modifier.bringIntoViewRequester(into).padding(top = 12.dp, bottom = 14.dp), Arrangement.spacedBy(8.dp)) {
         @Composable fun one(title: String, coffees: Int, brews: Int, note: String?, on: () -> Unit) = Row(Modifier.fillMaxWidth().background(INNER, RoundedCornerShape(15.dp)).padding(14.dp, 11.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
