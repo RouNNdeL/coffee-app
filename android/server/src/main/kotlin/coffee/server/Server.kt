@@ -50,9 +50,13 @@ class Store(private val dir: File, private val now: () -> Instant = Instant::now
 /** GET /about, GET and PUT /copy, and a small page for people. */
 fun serve(store: Store, port: Int): HttpServer = HttpServer.create(InetSocketAddress(port), 0).apply {
     executor = Executors.newVirtualThreadPerTaskExecutor()
-    createContext("/") { x -> try { answer(store, x) } catch (e: Exception) { System.err.println("${x.requestMethod} ${x.requestURI.path}: $e"); runCatching { x.send(500, "text/plain", "Something went wrong, see the log\n") } } finally { x.close() } }
+    createContext("/") { x -> val t = System.nanoTime(); try { answer(store, x) } catch (e: Exception) { System.err.println("${x.requestMethod} ${x.requestURI.path}: $e"); runCatching { x.send(500, "text/plain", "Something went wrong, see the log\n") } } finally { x.close(); println(line(store, x, (System.nanoTime() - t) / 1_000_000)) } }
     start()
 }
+/** Who asked for what, and how it went. A refused copy also says what each side has. */
+private fun line(store: Store, x: HttpExchange, ms: Long): String { val put = x.requestMethod == "PUT"; val a = if (put) store.about() else null
+    val path = x.requestURI.path.filter { !it.isISOControl() }.take(80); val on = x.requestHeaders.getFirst("Based-On").orEmpty().filter { it.isLetterOrDigit() }.take(8)
+    return "${x.remoteAddress.address.hostAddress} ${x.requestMethod} $path ${x.responseCode} ${ms}ms" + if (a != null) ", has ${a.coffees} coffees, ${a.brews} brews, ${a.rev.take(8)}" + (if (x.responseCode == 409) ", phone knew ${on.ifEmpty { "none" }}" else "") else "" }
 private const val LIMIT = 100L shl 20
 private fun answer(store: Store, x: HttpExchange) {
     val path = x.requestURI.path; val m = x.requestMethod; val about = { Json.encodeToString(About.serializer(), store.about()) }
