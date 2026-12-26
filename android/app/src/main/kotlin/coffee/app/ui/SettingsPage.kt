@@ -19,13 +19,15 @@ import coffee.app.R
 import coffee.app.ble.Link
 import coffee.app.data.*
 import coffee.core.*
+import java.time.*
 
 data class Device(val name: String, val link: Link, val battery: Int?, val connect: (Boolean) -> Unit)
+class ServerLine(val address: String, val state: Sync, val today: LocalDate, val busy: Boolean, val connect: (String) -> Unit, val disconnect: () -> Unit, val keepPhone: () -> Unit, val takeServer: () -> Unit, val retry: () -> Unit)
 private val INNER = Color(0xFF2A2A2E)
 private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp to "1.3.0, 1.3.1, 1.3.2, 1.4.0", Grinder.C40 to "23, 24, 25", Grinder.KUltra to "7.4, 7.5, 7.6", Grinder.Encore to "21, 22, 23", Grinder.K6 to "89, 90, 91")
 
 /** One box per group, a line per setting. A tap folds the setting out in place, one at a time. */
-@Composable fun SettingsPage(lib: Library, scale: Device, thermometer: Device, room: Dp, set: ((Settings) -> Settings) -> Unit, profile: (Long) -> Unit, newProfile: () -> Unit) = Column(Modifier.fillMaxSize()) {
+@Composable fun SettingsPage(lib: Library, scale: Device, thermometer: Device, server: ServerLine, room: Dp, set: ((Settings) -> Settings) -> Unit, profile: (Long) -> Unit, newProfile: () -> Unit) = Column(Modifier.fillMaxSize()) {
     var open by remember { mutableStateOf("") }; val s = lib.settings
     TopBar("Settings")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 18.dp + room).imePadding()) {
@@ -52,6 +54,7 @@ private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp t
                 WordInput("New word") { w -> set { x -> if (x.words.any { it.equals(w, true) }) x else x.copy(words = x.words + w) } }
             }
         }
+        head("App"); Column(box) { line("Server", { icon(R.drawable.ic_set_server) }, { ServerState(server) }, true) { ServerBody(server) } }
     }
 }
 @Composable private fun Rule() = Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF3A3A40)))
@@ -63,6 +66,29 @@ private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp t
         Row(Modifier.fillMaxWidth().heightIn(56.dp).tap(onClick = tap).semantics { stateDescription = if (open) "Open" else "Closed" }.padding(14.dp, 8.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) { icon(); T(name, 17, weight = W5, modifier = Modifier.weight(1f)); if (!open) value(); Ic(R.drawable.ic_down, 20, C.mut, Modifier.rotate(if (open) 180f else 0f)) }
         if (open) Column(Modifier.fillMaxWidth().padding(12.dp, 2.dp, 12.dp, 14.dp), content = body)
     }
+}
+private fun time(at: Long, today: LocalDate) = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).let { if (it.toLocalDate() == today) "%d:%02d".format(it.hour, it.minute) else it.toLocalDate().short() }
+@Composable private fun ServerState(s: ServerLine) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { val x = s.state
+    Box(Modifier.size(9.dp).background(when (x) { is Sync.Done -> Color(0xFF6FBF73); Sync.Off, is Sync.Away -> C.off; else -> C.rate }, CircleShape))
+    T(when (x) { Sync.Off -> "Off"; Sync.Looking -> "Looking"; is Sync.Done -> "Saved ${time(x.at, s.today)}"; is Sync.Away -> if (x.at > 0) "Last ${time(x.at, s.today)}" else "Not found"; is Sync.Ask -> "Choose"; is Sync.Trouble -> "Problem" }, 16, Color(0xFFA3A1A5)) }
+@OptIn(ExperimentalFoundationApi::class)
+@Composable private fun ServerBody(s: ServerLine) { val x = s.state
+    if (s.address.isEmpty()) return WordInput("nas or 192.168.1.20", 200, Server::address) { s.connect(it) }
+    Row(Modifier.fillMaxWidth().padding(5.dp, 2.dp, 4.dp, 0.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { T(s.address.substringAfter("://"), 17, weight = W5)
+            T(when (x) { Sync.Off, Sync.Looking -> "Looking"; is Sync.Done -> "Saved ${time(x.at, s.today)}"; is Sync.Away -> if (x.at > 0) "Can't be reached now, last saved ${time(x.at, s.today)}" else "Can't be reached"; is Sync.Ask -> "Has other data than this phone"; is Sync.Trouble -> x.text }, 15, Color(0xFFA3A1A5), height = 1.25, modifier = Modifier.padding(top = 3.dp)) }
+        if (x is Sync.Away || x is Sync.Trouble) Small("Try again", color = Color(0xFF3D3D43)) { s.retry() }
+        Small("Disconnect", color = Color(0xFF3D3D43)) { s.disconnect() }
+    }
+    if (x is Sync.Ask) { val into = remember { BringIntoViewRequester() }; LaunchedEffect(x) { into.bringIntoView() }
+        Column(Modifier.bringIntoViewRequester(into).padding(top = 12.dp, bottom = 14.dp), Arrangement.spacedBy(8.dp)) {
+        @Composable fun one(title: String, coffees: Int, brews: Int, note: String?, on: () -> Unit) = Row(Modifier.fillMaxWidth().background(INNER, RoundedCornerShape(15.dp)).padding(14.dp, 11.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { T(title, 17, weight = W5); T("$coffees ${if (coffees == 1) "coffee" else "coffees"}, $brews ${if (brews == 1) "brew" else "brews"}" + note?.let { "\n$it" }.orEmpty(), 15, Color(0xFFA3A1A5), height = 1.3, modifier = Modifier.padding(top = 3.dp)) }
+            Small("Keep", color = Color(0xFF3D3D43), enabled = !s.busy, label = "Keep $title", onClick = on) }
+        one("The server's data", x.there.coffees, x.there.brews, "Saved ${time(x.there.at, s.today)}", s.takeServer)
+        // an empty phone has nothing worth keeping
+        if (x.coffees + x.brews > 0) one("This phone's data", x.coffees, x.brews, null, s.keepPhone)
+    } }
 }
 private fun Device.color() = when (link) { Link.On -> Color(0xFF6FBF73); Link.Connecting -> C.rate; Link.Off -> C.off }
 @Composable private fun Status(d: Device) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(9.dp).background(d.color(), CircleShape)); T(when (d.link) { Link.On -> d.battery?.let { "$it%" } ?: "On"; Link.Connecting -> "Looking"; Link.Off -> "Off" }, 16, Color(0xFFA3A1A5)) }

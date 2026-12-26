@@ -49,7 +49,7 @@ data class Scan(val id: String?, val mine: Boolean)
 class TagDesk { @Volatile var wanted = false; val scans = MutableSharedFlow<Scan>(extraBufferCapacity = 8) }
 
 /** Everything the screens need. Tests build one with a made-up scale. */
-class Kitchen(val repo: Repo, val holder: BrewHolder, val scale: Scale, val thermometer: Thermometer, val splitter: Splitter, val scope: CoroutineScope, val now: () -> Long = System::currentTimeMillis, val tags: TagDesk = TagDesk(),
+class Kitchen(val repo: Repo, val holder: BrewHolder, val scale: Scale, val thermometer: Thermometer, val splitter: Splitter, val server: Server, val scope: CoroutineScope, val now: () -> Long = System::currentTimeMillis, val tags: TagDesk = TagDesk(),
     /** Asks for what Bluetooth needs, if it's missing. */ val ready: () -> Unit = {}, /** Null: this phone has no NFC. */ val nfc: () -> Boolean? = { true }, val turnOnNfc: () -> Unit = {}, /** The camera, reading. Null: there's none, or it's not allowed. */ val camera: @Composable () -> (@Composable ((List<Seen>, String?) -> Unit) -> Unit)? = { null }, val page: @Composable (String, (Site) -> Unit) -> Unit = { u, see -> Browser(u, see) }, val rated: () -> Unit = {})
 private class Notice(val text: String, val action: String, val run: () -> Unit)
 
@@ -81,8 +81,8 @@ private class Notice(val text: String, val action: String, val run: () -> Unit)
                 Page.Archive -> ArchivePage(lib, nav::back, room) { nav.go(Page.One(it)) }
                 Page.Brews -> BrewsPage(lib, filters, day, room, { filters = it }, { nav.go(Page.Filter) }, { nav.go(Page.One(it)) }) { nav.go(Page.Brew(it)) }
                 Page.Filter -> FilterPage(lib, filters, { filters = it }, nav::back)
-                Page.Settings -> { val sb by k.scale.battery.collectAsState(); val tb by k.thermometer.battery.collectAsState(); val tl by k.thermometer.link.collectAsState()
-                    SettingsPage(lib, Device("Timemore Dot", link, sb) { if (it) { k.ready(); k.scale.connect() } else k.scale.disconnect() }, Device("Deiss TMWR1516U", tl, tb) { if (it) { k.ready(); k.thermometer.connect() } else k.thermometer.disconnect() }, room, { f -> launch { k.repo.settings(f) } }, { nav.go(Page.Pours(it)) }) { launch { nav.go(Page.Pours(k.repo.saveProfile(Profile(0, listOf(Pour(3.0, 30), Pour(15.0, 90)))))) } } }
+                Page.Settings -> { val sb by k.scale.battery.collectAsState(); val tb by k.thermometer.battery.collectAsState(); val tl by k.thermometer.link.collectAsState(); val sync by k.server.state.collectAsState(); val at by k.server.address.collectAsState()
+                    SettingsPage(lib, Device("Timemore Dot", link, sb) { if (it) { k.ready(); k.scale.connect() } else k.scale.disconnect() }, Device("Deiss TMWR1516U", tl, tb) { if (it) { k.ready(); k.thermometer.connect() } else k.thermometer.disconnect() }, ServerLine(at, sync, day, running != null, k.server::connect, k.server::disconnect, { k.server.keepPhone() }, { k.server.takeServer() }, { k.server.retry() }), room, { f -> launch { k.repo.settings(f) } }, { nav.go(Page.Pours(it)) }) { launch { nav.go(Page.Pours(k.repo.saveProfile(Profile(0, listOf(Pour(3.0, 30), Pour(15.0, 90)))))) } } }
                 is Page.Pours -> lib.profiles.find { it.id == page.id }?.let { p -> ProfilePage(p, lib.profiles.size == 1, nav::back, { launch { k.repo.saveProfile(it) } }) { launch { if (k.repo.deleteProfile(p.id)) { nav.back(); notice = Notice("Deleted ${p.name}", "Undo") { launch { k.repo.saveProfile(p) } } } } } }
                 is Page.One -> lib.coffee(page.id)?.let { v -> CoffeePage(v, page.look, day, room, object : CoffeeActions {
                     override fun back() = nav.back(); override fun edit() = nav.go(Page.Edit(page.id)); override fun brew() = brewNow(page.id)

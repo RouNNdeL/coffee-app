@@ -25,7 +25,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
         enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
-        val k = Kitchen(app.repo, app.holder, app.scale, app.thermometer, app.splitter, app.scope, tags = tags, ready = ::ready, nfc = { adapter?.isEnabled }, turnOnNfc = { startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) }, camera = { camera() }, rated = { app.reminder.cancel() })
+        val k = Kitchen(app.repo, app.holder, app.scale, app.thermometer, app.splitter, app.server, app.scope, tags = tags, ready = ::ready, nfc = { adapter?.isEnabled }, turnOnNfc = { startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) }, camera = { camera() }, rated = { app.reminder.cancel() })
         if (saved == null) read(intent)
         setContent { val n = rememberSaveable(saver = Nav.Saver) { Nav() }; nav = n; androidx.compose.runtime.LaunchedEffect(n) { waiting.forEach(n::go); waiting.clear() }; Shell(k, n) }
     }
@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
     override fun onPause() { super.onPause(); adapter?.disableReaderMode(this) }
     /** Nothing keeps the scale awake when the app isn't in use. */
     override fun onStop() { super.onStop(); if (!isChangingConfigurations && app.holder.brew.value?.live != true) { app.scale.disconnect(); app.thermometer.disconnect() } }
-    override fun onStart() { super.onStart(); if (app.holder.brew.value != null) { app.scale.connect(); app.thermometer.connect() } else if (app.splitter.state.value != null) app.scale.connect() }
+    override fun onStart() { super.onStart(); app.server.retry(); if (app.holder.brew.value != null) { app.scale.connect(); app.thermometer.connect() } else if (app.splitter.state.value != null) app.scale.connect() }
 
     private fun ready() {
         val need = (BleWire.PERMISSIONS + android.Manifest.permission.POST_NOTIFICATIONS).filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }

@@ -1,0 +1,82 @@
+package coffee.server
+
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
+import coffee.core.About
+import kotlinx.serialization.json.*
+import java.io.File
+import java.net.InetSocketAddress
+import java.nio.channels.FileChannel
+import java.nio.file.*
+import java.security.MessageDigest
+import java.time.*
+import java.util.concurrent.Executors
+
+/**
+ * Keeps the phone's data: the newest copy in copy.json, the earlier ones by date in older/.
+ * A copy is only replaced by a phone that names the one it knows, so nothing is overwritten unseen.
+ */
+class Store(private val dir: File, private val now: () -> Instant = Instant::now) {
+    private val file = File(dir, "copy.json"); private val older = File(dir, "older").apply { mkdirs() }
+    @Synchronized fun copy(): ByteArray? = file.takeIf { it.isFile }?.readBytes()
+    @Synchronized fun about(): About = copy()?.let { describe(it)!!.copy(at = file.lastModified()) } ?: About()
+
+    /** Null if [body] isn't a copy, false if the phone doesn't know the one that's here. */
+    @Synchronized fun put(body: ByteArray, basedOn: String): Boolean? {
+        describe(body) ?: return null; val old = copy()
+        if (old != null) { val rev = rev(old); if (rev == rev(body)) return true; if (rev != basedOn) return false; keep(old) }
+        write(file, body); file.setLastModified(now().toEpochMilli()); return true
+    }
+    private fun keep(old: ByteArray) {
+        write(File(older, NAME.format(Instant.ofEpochMilli(file.lastModified()).atOffset(ZoneOffset.UTC)) + ".json"), old)
+        // the last 20, then one a day for a month, then one a month for good
+        val all = older.listFiles { f -> f.name.endsWith(".json") }!!.sortedByDescending { it.name }; val day = NAME.format(now().minus(Duration.ofDays(31)).atOffset(ZoneOffset.UTC)).take(10)
+        val stay = all.take(20) + all.filter { it.name.take(10) >= day }.distinctBy { it.name.take(10) } + all.distinctBy { it.name.take(7) }
+        (all - stay.toSet()).forEach { it.delete() }
+    }
+    fun older(): List<File> = older.listFiles { f -> f.name.endsWith(".json") }!!.sortedByDescending { it.name }
+    /** Whole or not at all, also when the power goes. */
+    private fun write(to: File, b: ByteArray) {
+        val t = File(to.parentFile, ".${to.name}.new"); t.writeBytes(b); FileChannel.open(t.toPath(), StandardOpenOption.WRITE).use { it.force(true) }
+        Files.move(t.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    }
+    companion object {
+        private val NAME = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH-mm-ss-SSS")
+        fun rev(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+        fun describe(b: ByteArray): About? = runCatching { val o = Json.parseToJsonElement(b.decodeToString(throwOnInvalidSequence = true)).jsonObject; o["format"]!!.jsonPrimitive.int; About(rev(b), 0, o["coffees"]!!.jsonArray.size, o["brews"]!!.jsonArray.size) }.getOrNull()
+    }
+}
+
+/** GET /about, GET and PUT /copy, and a small page for people. */
+fun serve(store: Store, port: Int): HttpServer = HttpServer.create(InetSocketAddress(port), 0).apply {
+    executor = Executors.newVirtualThreadPerTaskExecutor()
+    createContext("/") { x -> try { answer(store, x) } catch (e: Exception) { System.err.println("${x.requestMethod} ${x.requestURI.path}: $e"); runCatching { x.send(500, "text/plain", "Something went wrong, see the log\n") } } finally { x.close() } }
+    start()
+}
+private const val LIMIT = 100L shl 20
+private fun answer(store: Store, x: HttpExchange) {
+    val path = x.requestURI.path; val m = x.requestMethod; val about = { Json.encodeToString(About.serializer(), store.about()) }
+    when {
+        m == "GET" && path == "/about" -> x.send(200, "application/json", about())
+        m == "GET" && path == "/copy" -> store.copy()?.let { x.send(200, "application/json", it) } ?: x.send(404, "text/plain", "Nothing here yet\n")
+        m == "PUT" && path == "/copy" -> {
+            val body = x.requestBody.readNBytes((LIMIT + 1).toInt())
+            when (if (body.size > LIMIT) null else store.put(body, x.requestHeaders.getFirst("Based-On").orEmpty())) { true -> x.send(200, "application/json", about()); false -> x.send(409, "application/json", about()); null -> x.send(400, "text/plain", "That isn't a copy\n") }
+        }
+        m == "GET" && path.startsWith("/older/") -> store.older().find { it.name == path.removePrefix("/older/") }?.let { x.send(200, "application/json", it.readBytes()) } ?: x.send(404, "text/plain", "Not here\n")
+        m == "GET" && path == "/" -> x.send(200, "text/html; charset=utf-8", page(store))
+        else -> x.send(404, "text/plain", "Not here\n")
+    }
+}
+private fun HttpExchange.send(code: Int, type: String, body: String) = send(code, type, body.toByteArray())
+private fun HttpExchange.send(code: Int, type: String, body: ByteArray) { responseHeaders.add("Content-Type", type); responseHeaders.add("Cache-Control", "no-store"); responseHeaders.add("X-Content-Type-Options", "nosniff"); sendResponseHeaders(code, if (body.isEmpty()) -1 else body.size.toLong()); responseBody.write(body) }
+private fun page(store: Store): String { val a = store.about(); val zone = ZoneId.systemDefault(); val f = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, H:mm", java.util.Locale.UK)
+    return """<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Coffee</title><style>body{background:#000;color:#f4f3f1;font:17px/1.5 system-ui;max-width:34rem;margin:2rem auto;padding:0 1.2rem}a{color:inherit}li{margin:.3rem 0}</style><h1>Coffee</h1>""" +
+        (if (a.rev.isEmpty()) "<p>Nothing here yet. Enter this address in the app: Settings, Server." else "<p>${a.coffees} coffees, ${a.brews} brews<br>Saved ${f.format(Instant.ofEpochMilli(a.at).atZone(zone))}<p><a href=/copy download=coffee.json>Download</a>") +
+        store.older().take(60).joinToString("") { "<li><a href=/older/${it.name} download>${it.name.take(10)} ${it.name.substring(11, 16).replace('-', ':')} UTC</a>" }.let { if (it.isEmpty()) "" else "<h2>Earlier</h2><ul>$it</ul>" } + "</html>" }
+
+fun main() {
+    val dir = File(System.getenv("DATA") ?: "data"); val port = System.getenv("PORT")?.toInt() ?: 8420
+    if (!dir.isDirectory && !dir.mkdirs() || !dir.canWrite()) { System.err.println("Can't write to ${dir.absolutePath}"); kotlin.system.exitProcess(1) }
+    val s = serve(Store(dir), port); Runtime.getRuntime().addShutdownHook(Thread { s.stop(2) }); println("Coffee server on port $port, data in ${dir.absolutePath}")
+}

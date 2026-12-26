@@ -1,0 +1,20 @@
+# Coffee server. Put this file and coffee-server.jar in one folder, then: docker compose up -d
+services:
+  coffee:
+    image: eclipse-temurin:21-jre-alpine
+    container_name: coffee
+    command: ["java", "-Xmx256m", "-jar", "/coffee-server.jar"]
+    environment:
+      DATA: /data
+      TZ: Poland
+    ports:
+      - "8420:8420"
+    volumes:
+      - ./coffee-server.jar:/coffee-server.jar:ro
+      - ./data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

@@ -43,10 +43,12 @@ Track how good or bad a coffee was when brewed a certain way, with as little eff
 - Every bag can have its own NFC tag, including the source bag. Small bags and their tags are reused.
   - The small bags are clear plastic (IKEA), so ordinary NTAG213 stickers do. Coffee bags often contain aluminum and need on-metal NTAG213 stickers. The tag only holds a short ID; everything else is in the app.
 - A small bag taken out of the freezer is never refrozen. It's used straight away or over a couple of days.
-- Coffees are created with AI help from a photo or a web link.
+- Coffees are created with the camera, from the roaster's website, or by typing (26 Dec).
+  - The camera reads all the time while it's held at the bag. What it recognises lights up on the picture and is listed below. Tapping any text says what it is. (asked for by the user)
+  - The website matters as much, since some roasters only have the data there: paste a link, share the page from the browser, or scan the code on the bag. The page opens in the app and is read the same way. Roast date and weight then come from the bag.
+  - Reading happens on the phone with word lists and patterns, without AI. The name and the taste are its weakest guesses.
   - You check the result before saving, and anything not found stays blank.
-  - Typing it in works without AI.
-  - Which AI provider: (open)
+  - An AI service for bags it can't read: (open, only if this turns out not to be good enough)
 - (open, shown in the preview) Adding a coffee: any number of photos and a link, together or on their own, or typing. Photos and link are collected first and then read together. Going back to add another photo or the link keeps what was corrected by hand. The details fill in while they are read, and each can be tapped and changed. Roast date and bag weight are marked yellow while missing. Roast date opens the system date picker, with "No date on the bag" below it. Weight has its own page with common sizes and any other weight. If the bag and the website disagree, the bag counts. A coffee you've had before is recognised and then only asks for roast date and weight. Last step is the tag, or "No tag". Taste from the label is an optional detail.
 - Roast date is recorded.
   - Needed: name, roast date and bag weight.
@@ -250,7 +252,7 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
 - **Settings** (content agreed 25 Dec):
   - Gear: brewers and grinders (add, remove, reorder; grinders also show how they count), scale and thermometer (connected or not, battery percent, connect).
   - Brewing: pour profiles (pours, targets, times, "Lasts" or "Ends at" for each pour), extra water (10 g), rating reminder (10 minutes, can be off), taste words (the presets plus your own).
-  - App: dark or light, the server's address and when it last synced. The AI key stays on the server, so it isn't a setting on the phone.
+  - App: dark or light (later), the server's address and when it last synced.
   - Not in settings: strength, temperature, grind and dose. They start at the last value and are changed while brewing.
   - Profiles aren't named by hand: their name is their targets ("3x 6x 15x"). (proposed)
   - The main page: one box each for Gear, Brewing and App, with a line per setting: icon, name and current value (how many, 10 g, 10 min, Dark). A tap folds the setting out in place, one at a time, and scrolls it into view. Only a single pour profile has its own page. Scale and thermometer have a line each, with a dot and the battery percent. (Tiles, shelves, tabs, along the brew steps, a dial, separate cards, and pictures instead of counts were tried and not chosen.)
@@ -312,7 +314,11 @@ Not changed: "Take it out" has no undo (asked on 25 Dec, fine for now).
 - A server you host on your NAS, run with Docker.
 - The phone keeps a full copy and works fully without the server. It syncs when it can reach it.
 - Away from home, the phone reaches it through your VPN, so nothing is opened to the internet.
-- The AI key stays on the server, which makes the AI requests for the phone.
+- Built 26 Dec: the phone sends everything it keeps whenever something changed and the server can be reached, and again when the app is opened. The server holds the newest copy and earlier ones by date (the last 20, one a day for a month, one a month for good).
+- If the server has data this phone doesn't know, nothing is overwritten: Settings, Server asks which one to keep. A new phone restores that way. What was on the phone before is kept in a file.
+- One phone writes at a time; two phones aren't merged. (proposed)
+- No password, because it's only reachable at home and through the VPN. (proposed)
+- There's no AI on the server, since reading bags and pages happens on the phone.
 
 ## 8. Later
 

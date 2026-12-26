@@ -1,0 +1,101 @@
+@file:UseSerializers(DaySerializer::class)
+package coffee.app.data
+
+import android.content.SharedPreferences
+import androidx.core.content.edit
+import androidx.room.withTransaction
+import coffee.core.About
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.*
+import kotlinx.serialization.*
+import kotlinx.serialization.descriptors.*
+import kotlinx.serialization.encoding.*
+import java.io.File
+import java.io.IOException
+import java.net.*
+import java.security.MessageDigest
+import java.time.LocalDate
+
+object DaySerializer : KSerializer<LocalDate> {
+    override val descriptor = PrimitiveSerialDescriptor("Day", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: LocalDate) = encoder.encodeString("$value")
+    override fun deserialize(decoder: Decoder): LocalDate = LocalDate.parse(decoder.decodeString())
+}
+/** Everything the app keeps, as one text. The same data always gives the same text. */
+@Serializable data class Copy(
+    val format: Int = FORMAT, val coffees: List<Coffee>, val bags: List<BagRow>, val brews: List<BrewRow>, val draws: List<DrawRow>, val profiles: List<ProfileRow>, val settings: List<SettingRow>,
+) { companion object { const val FORMAT = 1 } }
+
+suspend fun Db.copy(): Copy = withTransaction { val r = rows(); Copy(coffees = r.coffees().first().sortedBy { it.id }, bags = r.bags().first().sortedBy { it.id }, brews = r.brews().first().sortedBy { it.id }, draws = r.draws().sortedWith(compareBy({ it.brewId }, { it.bagId })), profiles = r.profiles().first().sortedBy { it.id }, settings = r.settings().first().sortedBy { it.name }) }
+/** Replaces everything, or nothing if something's wrong with [c]. */
+suspend fun Db.restore(c: Copy) = withTransaction { val r = rows()
+    require(c.format <= Copy.FORMAT) { "newer" }
+    r.dropDraws(); r.dropBrews(); r.dropBags(); r.dropCoffees(); r.dropProfiles(); r.dropSettings()
+    c.coffees.forEach { r.add(it) }; c.bags.forEach { r.add(it) }; c.brews.forEach { r.add(it) }; r.add(c.draws); c.profiles.forEach { r.add(it) }; c.settings.forEach { r.set(it) }
+}
+
+sealed interface Sync {
+    data object Off : Sync
+    data object Looking : Sync
+    data class Done(val at: Long) : Sync
+    /** Not reachable now. [at]: when it last worked, 0 for never. */
+    data class Away(val at: Long) : Sync
+    /** The server has something this phone doesn't know. Only the user can say which one counts. */
+    data class Ask(val there: About, val coffees: Int, val brews: Int) : Sync
+    data class Trouble(val text: String) : Sync
+}
+
+/** Keeps the server's copy the same as the phone's. The phone never waits for it. */
+@OptIn(FlowPreview::class)
+class Server(private val db: Db, private val repo: Repo, private val kept: SharedPreferences, private val scope: CoroutineScope, private val files: File, private val busy: () -> Boolean = { false }, private val now: () -> Long = System::currentTimeMillis, quiet: Long = 3000) {
+    val address = MutableStateFlow(kept.getString("address", "").orEmpty())
+    val state = MutableStateFlow<Sync>(if (address.value.isEmpty()) Sync.Off else Sync.Away(kept.getLong("at", 0)))
+    private val one = Mutex(); private var rev get() = kept.getString("rev", "").orEmpty(); set(v) = kept.edit(commit = true) { putString("rev", v); putLong("at", now()) }
+    init { scope.launch { repo.library.filter { it.loaded }.debounce(quiet).collect { sync() } } }
+
+    fun connect(text: String) { val a = address(text) ?: return; kept.edit(commit = true) { clear(); putString("address", a) }; address.value = a; state.value = Sync.Looking; scope.launch { sync() } }
+    fun disconnect() { kept.edit(commit = true) { clear() }; address.value = ""; state.value = Sync.Off }
+
+    suspend fun sync() = guarded {
+        val text = mine(); val there = about(); val hash = hash(text)
+        when (there.rev) { hash -> done(hash); "", rev -> put(text, there.rev); else -> ask(there) }
+    }
+    fun retry() = scope.launch { sync() }
+    /** The phone's data counts. The server puts its own away under its date. */
+    fun keepPhone() = scope.launch { guarded { val a = state.value as? Sync.Ask ?: return@guarded; put(mine(), a.there.rev) } }
+    /** The server's data counts. What was on the phone is kept in a file. */
+    fun takeServer() = scope.launch { guarded { val a = state.value as? Sync.Ask ?: return@guarded
+        if (busy()) return@guarded
+        val (code, body) = call("GET", "/copy"); if (code != 200) throw IOException("$code"); if (hash(body) != a.there.rev) return@guarded ask(about())
+        val c = try { json.decodeFromString<Copy>(body).also { require(it.format <= Copy.FORMAT) } } catch (_: IllegalArgumentException) { state.value = Sync.Trouble("Update the app to read this copy"); return@guarded }
+        withContext(Dispatchers.IO) { File(files, "before-restore.json").writeText(mine()) }
+        db.restore(c); done(a.there.rev)
+    } }
+
+    private suspend fun guarded(f: suspend () -> Unit) = one.withLock {
+        val a = address.value; if (a.isEmpty()) return@withLock
+        try { f() } catch (e: SerializationException) { state.value = Sync.Trouble("Not a coffee server") } catch (_: IOException) { state.value = Sync.Away(kept.getLong("at", 0)) }
+        if (address.value != a) state.value = if (address.value.isEmpty()) Sync.Off else Sync.Looking
+    }
+    private suspend fun mine() = json.encodeToString(Copy.serializer(), db.copy())
+    private fun done(r: String) { rev = r; state.value = Sync.Done(kept.getLong("at", 0)) }
+    private fun ask(there: About) { val l = repo.library.value; state.value = Sync.Ask(there, l.coffees.size, l.brews.size) }
+    private suspend fun about(): About { val (code, body) = call("GET", "/about"); if (code != 200) throw SerializationException(); return json.decodeFromString<About>(body) }
+    private suspend fun put(text: String, on: String) { val (code, body) = call("PUT", "/copy", text, on); when (code) { 200 -> done(hash(text)); 409 -> ask(json.decodeFromString<About>(body)); else -> throw IOException("$code") } }
+    private suspend fun call(method: String, path: String, body: String? = null, on: String = ""): Pair<Int, String> = withContext(Dispatchers.IO) {
+        val c = (try { URI(address.value + path).toURL() } catch (e: Exception) { throw IOException(e) }).openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = method; c.connectTimeout = 5000; c.readTimeout = 20_000; c.useCaches = false; c.instanceFollowRedirects = false
+            if (body != null) { val b = body.toByteArray(); c.doOutput = true; c.setRequestProperty("Based-On", on); c.setRequestProperty("Content-Type", "application/json"); c.setFixedLengthStreamingMode(b.size); c.outputStream.use { it.write(b) } }
+            val code = c.responseCode; code to ((if (code < 400) c.inputStream else c.errorStream)?.use { it.readBytes().decodeToString() }.orEmpty())
+        } finally { c.disconnect() }
+    }
+    companion object {
+        fun hash(s: String) = MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
+        /** "nas" and "192.168.1.5" get http and the usual port; a full address stays as it is. */
+        fun address(text: String): String? { val t = text.trim().trimEnd('/'); if (t.isEmpty() || t.any { it.isWhitespace() }) return null
+            val full = if ("://" in t) t else "http://$t"; val u = runCatching { URI(full) }.getOrNull(); if (u?.host == null || u.scheme !in setOf("http", "https") || !u.path.isNullOrEmpty()) return null
+            return if (u.port < 0 && "://" !in t) "$full:8420" else full }
+    }
+}

@@ -31,6 +31,7 @@ class ShellTest {
     @get:Rule(order = 0) val dir = TemporaryFolder()
     @get:Rule(order = 1) val c = createAndroidComposeRule<androidx.activity.ComponentActivity>()
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob()); private val start = System.currentTimeMillis(); private val now = { Sample.now + System.currentTimeMillis() - start }
+    private val server by lazy { Server(db, repo, RuntimeEnvironment.getApplication().getSharedPreferences("server", 0), scope, dir.root, { holder.brew.value != null }, now, 50) }
     private val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), Db::class.java).build()
     private val repo = Repo(db, scope, now); private val dot = FakeDot(scope, now); private val scale = Scale(dot, scope, now); private val thermo = Thermometer(FakeThermo(), scope)
     private lateinit var holder: BrewHolder; private lateinit var nav: Nav; private lateinit var k: Kitchen; private var nfc: Boolean? = true; private var eye: (@Composable ((List<Seen>, String?) -> Unit) -> Unit)? = null; private var look: (List<Seen>, String?) -> Unit = { _, _ -> }; private var opened = ""; private var shop: (Site) -> Unit = {}
@@ -39,7 +40,7 @@ class ShellTest {
     private fun open(vararg p: Page, sample: Boolean = true) {
         runBlocking { repo.prepare(); if (sample) Sample.fill(db); repo.library.first { it.loaded && (!sample || it.brews.size > 20 && it.coffees.size == 5) } }
         holder = BrewHolder(repo, scale, thermo, File(dir.root, "b.json"), scope, now, { }, { })
-        k = Kitchen(repo, holder, scale, thermo, Splitter(repo, scale, scope), scope, now, nfc = { nfc }, camera = { eye }, page = { u, f -> opened = u; shop = f; FakeBag(SHOP) }); nav = Nav(listOf(Page.Coffees) + p); c.setContent { Shell(k, nav) }
+        k = Kitchen(repo, holder, scale, thermo, Splitter(repo, scale, scope), server, scope, now, nfc = { nfc }, camera = { eye }, page = { u, f -> opened = u; shop = f; FakeBag(SHOP) }); nav = Nav(listOf(Page.Coffees) + p); c.setContent { Shell(k, nav) }
     }
     private val lib get() = repo.library.value
     private fun until(what: String, f: () -> Boolean) { try { c.waitUntil(4000) { c.waitForIdle(); f() } } catch (e: ComposeTimeoutException) { throw AssertionError("never: $what; now ${nav.page}", e) } }
@@ -107,6 +108,15 @@ class ShellTest {
     @Test fun `finding the address in a shared text`() {
         assertEquals("https://a.example/b?c=1", link("Look at this: https://a.example/b?c=1")); assertEquals("https://a.example/b", link("http://a.example/b")); assertEquals("https://a.example/b", link("a.example/b")); assertEquals("https://a.example", link(" a.example ")); org.junit.Assert.assertNull(link("Good coffee. Try it")); org.junit.Assert.assertNull(link("")); org.junit.Assert.assertNull(link(null)); org.junit.Assert.assertNull(link("250 g")); assertEquals("a.example", host("https://www.a.example/b"))
         assertEquals(Site("Kenya", "Shop", "", "", listOf(Seen("250 g", 1f, 2f, 3f, 4f))), site("\"{\\\"title\\\":\\\"Kenya\\\",\\\"name\\\":\\\"Shop\\\",\\\"brand\\\":\\\"\\\",\\\"about\\\":\\\"\\\",\\\"lines\\\":[[\\\"250 g\\\",1,2,3,4]]}\"")); org.junit.Assert.assertNull(site("null")); org.junit.Assert.assertNull(site("\"{}\""))
+    }
+    @Test fun `the server in the settings`() {
+        val store = coffee.server.Store(dir.newFolder("nas")); val nas = coffee.server.serve(store, 0); try {
+            open(Page.Settings); tap("Server"); see("nas or"); c.picture("app/60-server"); val f = c.onNodeWithContentDescription("nas or 192.168.1.20"); f.performTextInput("not an address"); press("Add"); assertEquals("", server.address.value)
+            f.performTextReplacement("127.0.0.1:${nas.address.port}"); press("Add"); see("Saved"); c.picture("app/61-saved"); assertEquals(5, store.about().coffees)
+            // another phone wrote to it
+            store.put(coffee.app.data.json.encodeToString(coffee.app.data.Copy.serializer(), coffee.app.data.Copy(coffees = listOf(coffee.app.data.Coffee(1, "Only this one")), bags = emptyList(), brews = emptyList(), draws = emptyList(), profiles = listOf(ProfileRow(1, Profile.defaults[0].pours, 0)), settings = emptyList())).toByteArray(), store.about().rev)
+            server.retry(); see("The server's data"); c.picture("app/62-choose"); c.onNodeWithText("The server's data").assertIsDisplayed(); c.onNodeWithText("This phone's data").assertIsDisplayed(); press("Keep The server's data"); until("restored") { lib.coffees.size == 1 }; see("Saved"); tap("Disconnect"); see("nas or"); nav.tab(Page.Coffees); see("Coffees")
+        } finally { nas.stop(0); server.disconnect() }
     }
     @Test fun `a coffee I had before gets a new bag`() {
         nfc = null; open(); tap("New"); c.onAllNodes(hasSetTextAction()).onFirst().performTextInput("rwanda nyamasheke"); tap("No date on the bag"); tap("Bag weight"); c.onNodeWithContentDescription("Other weight in grams").performTextInput("225"); tap("Done"); tap("Save"); see("You've had this one before"); c.picture("app/35-same"); tap("Add as a new bag"); tap("Save")

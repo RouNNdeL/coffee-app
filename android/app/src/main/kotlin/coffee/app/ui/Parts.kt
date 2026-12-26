@@ -97,11 +97,11 @@ fun List<Bag>.inOrder() = sortedWith(compareByDescending<Bag> { it.startTenths }
     Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
 }
 /** An own word or a new one: a box with a plus. */
-@Composable fun WordInput(hint: String, onAdd: (String) -> Unit) {
-    var t by remember { mutableStateOf("") }; val add = { if (t.isNotBlank()) onAdd(t.trim()); t = "" }
+@Composable fun WordInput(hint: String, most: Int = 24, /** An address: no capitals, and only added when it's a real one. */ address: ((String) -> String?)? = null, onAdd: (String) -> Unit) {
+    var t by remember { mutableStateOf("") }; val add = { if (address != null) { if (address(t) != null) onAdd(t) } else { if (t.isNotBlank()) onAdd(t.trim()); t = "" } }
     Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(8.dp)) {
-        BasicTextField(t, { t = it.take(24) }, Modifier.weight(1f).semantics { contentDescription = hint }, textStyle = TextStyle(C.ink, 17.sp, W5, fontFamily = Geist), cursorBrush = SolidColor(C.ink), singleLine = true,
-            keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = KeyboardActions { add() }) { inner ->
+        BasicTextField(t, { t = it.take(most) }, Modifier.weight(1f).semantics { contentDescription = hint }, textStyle = TextStyle(C.ink, 17.sp, W5, fontFamily = Geist), cursorBrush = SolidColor(C.ink), singleLine = true,
+            keyboardOptions = if (address != null) KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done) else KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = KeyboardActions { add() }) { inner ->
             Box(Modifier.height(52.dp).background(C.black, RoundedCornerShape(14.dp)).border(1.dp, Color(0xFF3A3A40), RoundedCornerShape(14.dp)).padding(horizontal = 15.dp), Alignment.CenterStart) { if (t.isEmpty()) T(hint, 17, C.off, W5); inner() }
         }
         Box(Modifier.size(52.dp).background(Color(0xFF323238), RoundedCornerShape(14.dp)).tap("Add", onClick = add), Alignment.Center) { Ic(R.drawable.ic_plus, 20) }

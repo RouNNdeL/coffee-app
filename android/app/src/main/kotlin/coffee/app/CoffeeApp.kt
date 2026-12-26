@@ -7,7 +7,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import coffee.app.ble.*
 import coffee.app.brew.*
-import coffee.app.data.Repo
+import coffee.app.data.*
 import coffee.core.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -21,17 +21,19 @@ class CoffeeApp : Application() {
     lateinit var holder: BrewHolder; private set
     lateinit var reminder: Reminder; private set
     lateinit var splitter: Splitter; private set
+    lateinit var server: Server; private set
 
     override fun onCreate() {
         super.onCreate()
         Channels.create(this)
-        repo = Repo.open(this, scope); reminder = Reminder(this)
+        val db = Repo.open(this); repo = Repo(db, scope); reminder = Reminder(this)
         scale = Scale(BleWire(this, scope, "TIMEMORE", Dot.SERVICE, listOf(Dot.NOTIFY), { repo.library.value.settings.scale }) { a -> repo.settings { it.copy(scale = a) } }, scope)
         thermometer = Thermometer(BleWire(this, scope, Thermo.NAME, Thermo.SERVICE, listOf(Thermo.EVENTS, Thermo.TEMPS), { repo.library.value.settings.thermometer }) { a -> repo.settings { it.copy(thermometer = a) } }, scope)
         splitter = Splitter(repo, scale, scope)
         holder = BrewHolder(repo, scale, thermometer, File(filesDir, "brew.json"), scope,
             onSaved = { row -> reminder.plan(row, repo.library.value.coffee(row.coffeeId)?.coffee?.name.orEmpty(), repo.library.value.settings.reminderMin) },
             onReady = { getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 180, 120, 180), -1)) })
+        server = Server(db, repo, getSharedPreferences("server", MODE_PRIVATE), scope, filesDir, { holder.brew.value != null || splitter.state.value != null })
         scope.launch { repo.prepare(); repo.library.first { it.loaded }; holder.resume() }
         scope.launch { holder.brew.map { it?.live == true }.distinctUntilChanged().filter { it }.collect { keepAlive() } }
     }

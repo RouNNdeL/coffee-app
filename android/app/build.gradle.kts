@@ -11,14 +11,16 @@ android {
     defaultConfig {
         applicationId = "coffee.dial"
         minSdk = 33; targetSdk = 36
-        versionCode = 3; versionName = "0.3"
+        versionCode = 4; versionName = "0.4"
         ndk { abiFilters += "arm64-v8a" }
     }
     // runs much smoother than the debug build; signed with this computer's key, so updates have to be built here
     buildTypes { release { signingConfig = signingConfigs.getByName("debug"); isMinifyEnabled = false } }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
-    testOptions { unitTests { isIncludeAndroidResources = true; all { it.maxHeapSize = "1536m"; it.maxParallelForks = 2 } } }
+    // stored compressed: the camera's reader would make the file twice as large
+    packaging { jniLibs { useLegacyPackaging = true }; dex { useLegacyPackaging = true } }
+    testOptions { unitTests { isIncludeAndroidResources = true; all { it.maxHeapSize = "1200m"; it.maxParallelForks = 2 } } }
     lint { warningsAsErrors = false; abortOnError = true }
 }
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
@@ -38,6 +40,7 @@ dependencies {
     implementation("androidx.room:room-runtime:2.8.5")
     ksp("androidx.room:room-compiler:2.8.5")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    testImplementation(project(":server"))
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")

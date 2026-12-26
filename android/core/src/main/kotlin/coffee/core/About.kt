@@ -1,0 +1,6 @@
+package coffee.core
+
+import kotlinx.serialization.Serializable
+
+/** What the server has. [rev] names the copy by its content, and is empty when there's none. */
+@Serializable data class About(val rev: String = "", val at: Long = 0, val coffees: Int = 0, val brews: Int = 0)

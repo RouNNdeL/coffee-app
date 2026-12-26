@@ -1,8 +1,11 @@
+@file:UseSerializers(DaySerializer::class)
 package coffee.app.data
 
 import androidx.room.*
 import coffee.core.*
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -11,14 +14,14 @@ import java.time.LocalDate
 val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 /** What a coffee is, whatever the bag. Roast date and weight belong to the bags. */
-@Entity data class Coffee(
+@Serializable @Entity data class Coffee(
     @PrimaryKey(autoGenerate = true) val id: Long = 0, val name: String,
     val taste: String = "", val process: String = "", val country: String = "", val region: String = "", val farm: String = "",
     val variety: String = "", val altitude: String = "", val harvest: String = "", val roaster: String = "", val roastedFor: String = "",
     val decaf: Boolean = false,
 )
 
-@Entity(indices = [Index("coffeeId"), Index("tag", unique = true)],
+@Serializable @Entity(indices = [Index("coffeeId"), Index("tag", unique = true)],
     foreignKeys = [ForeignKey(Coffee::class, ["id"], ["coffeeId"], onDelete = ForeignKey.CASCADE)])
 data class BagRow(
     @PrimaryKey(autoGenerate = true) val id: Long = 0, val coffeeId: Long, val startTenths: Int, val usedTenths: Int = 0,
@@ -27,7 +30,7 @@ data class BagRow(
 ) { fun bag() = Bag(id, coffeeId, startTenths, usedTenths, roasted, frozen, thawed, emptied, tag, lastUsed) }
 
 /** A finished brew. It keeps its own copy of the profile. Wanted: [strength], [target]. Measured, or null: [mixed], [kettle]. */
-@Entity(indices = [Index("coffeeId"), Index("at")],
+@Serializable @Entity(indices = [Index("coffeeId"), Index("at")],
     foreignKeys = [ForeignKey(Coffee::class, ["id"], ["coffeeId"], onDelete = ForeignKey.CASCADE)])
 data class BrewRow(
     @PrimaryKey(autoGenerate = true) val id: Long = 0, val coffeeId: Long, val at: Long,
@@ -40,12 +43,12 @@ data class BrewRow(
 )
 
 /** Which bag gave how much to a brew. [finished]: it was empty after that. */
-@Entity(primaryKeys = ["brewId", "bagId"], indices = [Index("bagId")], foreignKeys = [
+@Serializable @Entity(primaryKeys = ["brewId", "bagId"], indices = [Index("bagId")], foreignKeys = [
     ForeignKey(BrewRow::class, ["id"], ["brewId"], onDelete = ForeignKey.CASCADE), ForeignKey(BagRow::class, ["id"], ["bagId"], onDelete = ForeignKey.CASCADE)])
 data class DrawRow(val brewId: Long, val bagId: Long, val tenths: Int, val finished: Boolean)
 
-@Entity data class ProfileRow(@PrimaryKey(autoGenerate = true) val id: Long = 0, val pours: List<Pour>, val position: Int)
-@Entity data class SettingRow(@PrimaryKey val name: String, val value: String)
+@Serializable @Entity data class ProfileRow(@PrimaryKey(autoGenerate = true) val id: Long = 0, val pours: List<Pour>, val position: Int)
+@Serializable @Entity data class SettingRow(@PrimaryKey val name: String, val value: String)
 
 class Converters {
     @TypeConverter fun day(v: Long?) = v?.let(LocalDate::ofEpochDay)
@@ -66,6 +69,14 @@ class Converters {
     @Query("select * from BrewRow order by at desc") fun brews(): Flow<List<BrewRow>>
     @Query("select * from ProfileRow order by position, id") fun profiles(): Flow<List<ProfileRow>>
     @Query("select * from SettingRow") fun settings(): Flow<List<SettingRow>>
+
+    @Query("select * from DrawRow") suspend fun draws(): List<DrawRow>
+    @Query("delete from DrawRow") suspend fun dropDraws()
+    @Query("delete from BrewRow") suspend fun dropBrews()
+    @Query("delete from BagRow") suspend fun dropBags()
+    @Query("delete from Coffee") suspend fun dropCoffees()
+    @Query("delete from ProfileRow") suspend fun dropProfiles()
+    @Query("delete from SettingRow") suspend fun dropSettings()
 
     @Query("select * from BagRow where id = :id") suspend fun bag(id: Long): BagRow?
     @Query("select * from BagRow where tag = :tag") suspend fun tagged(tag: String): BagRow?
