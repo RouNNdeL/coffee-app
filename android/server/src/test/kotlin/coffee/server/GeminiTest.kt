@@ -29,6 +29,7 @@ class GeminiTest {
         answers += wrong(503, "service_unavailable"); answers += fine("Name" to "Kenya Kaguyu"); assertEquals(1, g.read(ask).first.found.size); assertEquals(2, got.size)
         answers += wrong(429, "quota_exceeded"); assertEquals("Today's free limit is used up", g.read(ask).first.trouble); assertEquals(3, got.size)
         answers += 429 to """{"error":{"code":"too_many_requests","message":"Rate limit exceeded. Please retry in 38s or upgrade"}}"""; assertEquals("Free limit reached, try again in 38 s", g.read(ask).first.trouble); answers += wrong(429, "rate_limit_exceeded"); assertEquals("Free limit reached, try again in a minute", g.read(ask).first.trouble); assertEquals("asking again would only use it up", 5, got.size)
+        answers += 429 to """{"error":{"code":"too_many_requests","message":"Rate limit exceeded for model gemini-3-flash (limit: 20 requests per day on Free Tier). Please retry in 21h16m16s or upgrade"}}"""; assertEquals("Today's free limit is used up", g.read(ask).first.trouble)
         answers += wrong(401, "authentication"); assertEquals("The key doesn't work", g.read(ask).first.trouble); answers += 200 to """{"status":"incomplete","steps":[]}"""; assertEquals("Gemini has a problem", g.read(ask).first.trouble)
     }
     @Test fun `without a key nothing is sent, and the key can't be used up`() {
