@@ -33,7 +33,7 @@ class ShellTest {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob()); private val start = System.currentTimeMillis(); private val now = { Sample.now + System.currentTimeMillis() - start }
     private val server by lazy { Server(db, repo, RuntimeEnvironment.getApplication().getSharedPreferences("server", 0), scope, dir.root, { holder.brew.value != null }, now, 50) }
     private val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), Db::class.java).build()
-    private val repo = Repo(db, scope, now); private val dot = FakeDot(scope, now); private val scale = Scale(dot, scope, now); private val thermo = Thermometer(FakeThermo(), scope)
+    private val repo = Repo(db, scope, now); private val dot = FakeDot(scope, now); private val scale = Scale(dot, scope, now); private val probe = FakeThermo(); private val thermo = Thermometer(probe, scope)
     private lateinit var holder: BrewHolder; private lateinit var nav: Nav; private lateinit var k: Kitchen; private var nfc: Boolean? = true; private var eye: (@Composable ((List<Seen>, String?) -> Unit) -> Unit)? = null; private var look: (List<Seen>, String?) -> Unit = { _, _ -> }; private var opened = ""; private var shop: (Site) -> Unit = {}
     @After fun close() { scope.cancel(); db.close() }
 
@@ -69,6 +69,13 @@ class ShellTest {
         c.onNodeWithContentDescription("Grind 4", substring = true).performTouchInput { swipe(center, center.copy(x = center.x - 200), 400) }; until("the dial sets the grind") { holder.brew.value!!.grind > 14 }; val grind = holder.brew.value!!.grind; c.picture("app/27-turned")
         tap("Weigh beans"); assertEquals(grind, holder.brew.value!!.grind); until("the beans") { holder.brew.value!!.step == Step.Beans && scale.link.value == Link.On }; dot.load = 182.0; until("the cup") { scale.weight.value.let { it != null && it.tenths > 1800 } }; holder.tare(); until("tared") { holder.brew.value!!.tared }; dot.load = 197.2; until("beans") { holder.brew.value!!.live && holder.brew.value!!.hold.shown == 152 }; backKey(); assertEquals(Page.One(1), nav.page); see("Peaberry"); c.picture("app/25-strip")
         tap("Brew"); assertEquals(Page.Flow, nav.page); backKey(); press("Stop this brew"); press("No"); see("15.2"); dot.load = 199.2; see("17.2"); dot.load = 197.2; see("15.2"); until("steady") { holder.brew.value!!.hold.held == 152 }; dot.load = 0.0; see("−182.0"); c.picture("app/25b-strip-off"); dot.load = 197.2; see("15.2"); press("Stop this brew"); c.picture("app/26-stop"); tap("Beans used"); until("no brew") { holder.brew.value == null }; until("the beans are off the bag") { lib.bag(1)!!.usedTenths == 1020 + 152 }
+    }
+
+    @Test fun `the bar shows the kettle while it heats`() {
+        val heat = Brew(1, "Kenya", 1, Brewer.V60, Grinder.Ode2, Profile.defaults[0], 16, 60, 93, step = Step.Heat, dose = 150)
+        File(dir.root, "b.json").writeText(coffee.app.data.json.encodeToString(Brew.serializer(), heat)); open(Page.One(1)); see("Heat and grind"); c.onAllNodesWithText("°C", substring = true).assertCountEquals(0)
+        probe.there = true; probe.start(); until("connected") { thermo.link.value == Link.On }; probe.temp(71); see("71 °C"); c.onAllNodesWithText("grind, 71", substring = true).assertCountEquals(0); c.picture("app/25c-strip-kettle"); probe.temp(72); see("72 °C")
+        probe.stop(); until("gone") { c.onAllNodesWithText("°C", substring = true).fetchSemanticsNodes().isEmpty() }
     }
 
     @Test fun `scanning tags`() {
