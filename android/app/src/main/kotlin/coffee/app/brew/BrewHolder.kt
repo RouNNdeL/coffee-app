@@ -133,7 +133,7 @@ class BrewHolder(
             saving.lock()
             try {
                 val b = _brew.value?.takeIf { it.savedId == id } ?: return@launch
-                repo.undo(id); last.value = null; askEmpty.value = null; set(b.back()); onUndone()
+                repo.delete(id, true); last.value = null; askEmpty.value = null; set(b.back()); onUndone()
             } finally { saving.unlock() }
             scale.connect(); thermo.connect()
         }

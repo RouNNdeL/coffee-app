@@ -72,6 +72,24 @@ class RepoTest {
         repo.undoEmpty(a); assertEquals(90, lib { it.bag(a)?.emptied == null }.bag(a)!!.leftTenths)
     }
 
+    @Test fun `a deleted brew gives its beans back, or not`() = run {
+        val c = kenya(); val b = bagOf(c).id; val one = repo.save(brew(c, b)); val two = repo.save(brew(c, b)); assertEquals(155, repo.drawn(one.id))
+        repo.delete(one.id, false); assertEquals(2190, lib { it.brews.size == 1 }.bag(b)!!.leftTenths); assertEquals(0, repo.drawn(one.id))
+        repo.delete(two.id, true); assertEquals(2345, lib { it.brews.isEmpty() && it.bag(b)!!.usedTenths == 155 }.bag(b)!!.leftTenths); repo.delete(two.id, true)
+        // the last of a bag, marked as empty afterwards: with the beans back it's open again. An earlier brew doesn't open it.
+        val first = repo.save(brew(c, b)); val last = repo.save(brew(c, b)); repo.empty(b); lib { it.bag(b)!!.emptied != null }
+        repo.delete(first.id, true); assertNotNull(lib { it.brews.size == 1 && it.bag(b)!!.usedTenths == 310 }.bag(b)!!.emptied); repo.delete(last.id, true); lib { it.brews.isEmpty() && it.bag(b)!!.emptied == null }
+        // one that used up its bag
+        val d = repo.addCoffee(Coffee(name = "Brazil"), 150, null, null)!!; val small = bagOf(d).id; val other = repo.addBag(d, 2500, null, null); val r = repo.save(brew(d, other, listOf(Part(small, 150), Part(other, 30))))
+        lib { it.bag(small)!!.emptied != null }; repo.delete(r.id, true); lib { it.bag(small)!!.run { emptied == null && leftTenths == 150 } && it.bag(other)!!.leftTenths == 2500 }
+    }
+
+    @Test fun `a corrected brew counts for the next one`() = run {
+        val c = kenya(); val b = bagOf(c).id; val old = repo.save(brew(c, b)); val new = repo.save(brew(c, b))
+        repo.correct(new.id) { it.copy(grinder = Grinder.C3Esp, grind = 40, mixed = 80) }; lib { l -> l.settings.lastMix == 80 && l.brews.any { it.mixed == 80 } }.start(c)!!.run { assertEquals(Grinder.C3Esp, grinder); assertEquals(40, grind); assertEquals(60, strength) }
+        repo.correct(old.id) { it.copy(mixed = 50) }; assertEquals(80, lib { l -> l.brews.any { it.mixed == 50 } }.settings.lastMix); repo.correct(99) { it.copy(mixed = 1) }
+    }
+
     @Test fun `splitting keeps the roast date, and age stands still in the freezer`() = run {
         val c = kenya(); val a = bagOf(c).id; val s = repo.split(a, 503, "T1")!!
         assertEquals(1997, lib { it.bag(s) != null && it.bag(a)!!.usedTenths > 0 }.bag(a)!!.leftTenths)

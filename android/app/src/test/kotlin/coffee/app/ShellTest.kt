@@ -203,6 +203,34 @@ class ShellTest {
         nav.tab(Page.Coffees); see("Only in the freezer"); c.onAllNodesWithText("Brew").onFirst().performClick(); c.waitForIdle(); assertEquals(1L, holder.brew.value!!.coffeeId); assertEquals(Page.Flow, nav.page)
     }
     /** Pictures on the way from one page to the next. */
+    /** A brew of the coffee with one bag, just made and not rated. */
+    private fun made(): BrewRow = runBlocking { val bag = lib.coffee(2)!!.large!!; repo.save(Brew(2, "x", bag.id, Brewer.V60, Grinder.Ode2, Profile.defaults[0], 16, 60, 93, step = Step.Done, parts = listOf(Part(bag.id, 155)), weighed = 155, dose = 150, mixed = Mixed(2350, 62),
+        track = Track(phase = Phase.Ended, t0 = 1, starts = listOf(0.0, 35.0), stops = listOf(9.0, 45.0), totals = listOf(46.0, 90.0), ended = Ended(120.0, 900, false)))) }.also { r -> until("saved") { lib.brews.any { it.id == r.id } } }
+    private fun number(s: String) { c.onNodeWithContentDescription(s).performScrollTo().assertIsDisplayed() }
+
+    @Test fun `correcting a brew that isn't rated`() {
+        open(Page.Brews); val id = made().id
+        fun b() = lib.brews.first { it.id == id }
+        c.runOnUiThread { nav.go(Page.Brew(id)) }; see("Edit"); c.picture("app/15a-unrated"); tap("Edit"); c.onNodeWithText("Delete brew").performScrollTo(); c.picture("app/15b-edit-end")
+        number("Grind 5.1"); press("Grind up"); until("5.2") { b().grind == 17 }; tap("Fellow Ode Gen 2"); see("Timemore C3 ESP"); c.picture("app/15c-grinder"); tap("Timemore C3 ESP"); until("the other grinder") { b().grinder == Grinder.C3Esp }; assertEquals(lib.start(2, Brewer.V60, Grinder.C3Esp)!!.grind, b().grind)
+        press("Grind down"); until("finer") { b().grind == lib.start(2, Brewer.V60, Grinder.C3Esp)!!.grind }; tap("Timemore C3 ESP"); tap("Fellow Ode Gen 2"); until("as it was") { b().grinder == Grinder.Ode2 && b().grind == 17 }
+        tap("Hario V60 02"); backKey(); see("Delete brew"); assertEquals(Brewer.V60, b().brewer)
+        press("TWW up"); until("63 %") { b().mixed == 63 && lib.settings.lastMix == 63 }; press("Add Kettle"); until("the target") { b().kettle == 93 }; press("Kettle down"); until("92") { b().kettle == 92 }
+        // held down it goes on
+        c.onNodeWithContentDescription("Kettle down").performTouchInput { down(center) }; c.mainClock.advanceTimeBy(1200); c.onNodeWithContentDescription("Kettle down").performTouchInput { up() }; until("a lot less") { b().kettle!! <= 86 }
+        assertEquals(150, b().dose); assertNull(b().rating); backKey(); see("5.2"); assertEquals(Page.Brew(id), nav.page)
+        // rating it: one Back and it's done
+        tap("Great"); until("rated") { b().rating == Rating.Great }; see("Delete brew"); backKey(); assertEquals(Page.Brews, nav.page)
+    }
+
+    @Test fun `deleting a brew`() {
+        open(Page.Brews); val id = made().id; val left = lib.coffee(2)!!.large!!.leftTenths; val n = lib.brews.size; c.runOnUiThread { nav.go(Page.Brew(id)) }; tap("Edit"); tap("Delete brew"); see("Put beans back"); see("+15.5 g"); c.picture("app/15d-delete")
+        tap("Cancel"); c.onAllNodesWithText("Beans used").assertCountEquals(0); tap("Delete brew"); backKey(); c.onAllNodesWithText("Beans used").assertCountEquals(0); assertEquals(Page.Brew(id), nav.page); tap("Delete brew"); c.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(center.x, 150f)) }; c.waitForIdle(); c.onAllNodesWithText("Beans used").assertCountEquals(0); assertEquals(n, lib.brews.size)
+        tap("Delete brew"); tap("Put beans back"); assertEquals(Page.Brews, nav.page); until("gone") { lib.brews.size == n - 1 }; until("the beans are back") { lib.coffee(2)!!.large!!.leftTenths == left + 155 }; see("December")
+        // one the bags know nothing of has nothing to give back
+        c.runOnUiThread { nav.go(Page.Brew(5)) }; tap("Edit"); tap("Delete brew"); see("Cancel"); c.onAllNodesWithText("Beans used").assertCountEquals(0); tap("Delete"); until("gone too") { lib.brews.none { it.id == 5L } }
+    }
+
     @Test fun `from tab to tab is over in a fifth of a second`() {
         open(); fun at(t: String) = c.onNodeWithText(t).fetchSemanticsNode().positionInRoot.x
         fun quick(p: Page, old: String, new: String) { see(old); c.mainClock.autoAdvance = false; c.runOnUiThread { nav.tab(p) }; repeat(14) { c.mainClock.advanceTimeByFrame(); c.waitForIdle() }
@@ -307,10 +335,10 @@ class ShellTest {
     @Test @Config(qualifiers = "w360dp-h616dp-xhdpi") fun `the camera on a small phone`() = camera("app/small")
     @Test @Config(fontScale = 1.3f) fun `the camera with large text`() = camera("app/large")
     @Test @Config(qualifiers = "w360dp-h616dp-xhdpi") fun `a small phone`() {
-        open(); see("Coffees"); c.picture("small/01-coffees"); nav.go(Page.One(1)); see("Split"); c.picture("small/02-coffee"); tap("Brew"); see("Weigh beans"); c.picture("small/03-start"); holder.leave(); nav.tab(Page.Brews); see("December"); c.picture("small/04-brews"); nav.go(Page.Brew(3)); see("Let it cool"); c.picture("small/05-brew"); nav.go(Page.One(2)); tap("Split"); c.picture("small/06-split")
+        open(); see("Coffees"); c.picture("small/01-coffees"); nav.go(Page.One(1)); see("Split"); c.picture("small/02-coffee"); tap("Brew"); see("Weigh beans"); c.picture("small/03-start"); holder.leave(); nav.tab(Page.Brews); see("December"); c.picture("small/04-brews"); nav.go(Page.Brew(3)); see("Let it cool"); c.picture("small/05-brew"); tap("Edit"); tap("Delete brew"); see("Cancel"); c.picture("small/05b-delete"); val id = made().id; c.runOnUiThread { nav.go(Page.Brew(id)) }; tap("Edit"); tap("Delete brew"); see("Beans used"); c.picture("small/05c-delete"); nav.go(Page.One(2)); tap("Split"); c.picture("small/06-split")
     }
     @Test @Config(fontScale = 1.3f) fun `large text`() {
-        open(); see("Coffees"); c.picture("large/01-coffees"); nav.go(Page.One(1)); see("Split"); c.picture("large/02-coffee"); nav.go(Page.New()); see("Roast date"); c.picture("large/03-new"); nav.tab(Page.Brews); see("December"); c.picture("large/04-brews"); nav.go(Page.Brew(3)); see("Let it cool"); c.picture("large/05-brew"); tap("Edit"); c.picture("large/06-edit"); nav.tab(Page.Settings); see("Gear"); c.picture("large/07-settings"); nav.go(Page.Pours(1)); see("Pour 1"); c.picture("large/08-profile")
+        open(); see("Coffees"); c.picture("large/01-coffees"); nav.go(Page.One(1)); see("Split"); c.picture("large/02-coffee"); nav.go(Page.New()); see("Roast date"); c.picture("large/03-new"); nav.tab(Page.Brews); see("December"); c.picture("large/04-brews"); nav.go(Page.Brew(3)); see("Let it cool"); c.picture("large/05-brew"); tap("Edit"); c.picture("large/06-edit"); val id = made().id; c.runOnUiThread { nav.go(Page.Brew(id)) }; tap("Edit"); tap("Delete brew"); see("Beans used"); c.picture("large/06b-delete"); tap("Cancel"); c.picture("large/06c-edit-end"); nav.tab(Page.Settings); see("Gear"); c.picture("large/07-settings"); nav.go(Page.Pours(1)); see("Pour 1"); c.picture("large/08-profile")
     }
 }
 

@@ -190,23 +190,12 @@ private fun CoffeeView.details(today: LocalDate) = (listOf(Info.Process, Info.Co
 }
 /** With several open bags: a small popup at the button. Bags that were frozen before can't be frozen again. */
 @Composable private fun WhichBag(bags: List<Bag>, at: Rect, today: LocalDate, close: () -> Unit, pick: (Bag) -> Unit) {
-    androidx.activity.compose.BackHandler(onBack = close); val bg = Color(0xFF232327)
-    Layout({
-        Box(Modifier.background(Color(0xAA000000)).tap("Close", onClick = close))
-        @OptIn(ExperimentalLayoutApi::class) FlowRow(Modifier.background(bg, CARD).padding(8.dp), Arrangement.spacedBy(4.dp)) {
-            bags.forEach { b -> Column(Modifier.width(84.dp).origin(bg).tap(if (b.wasFrozen) "${b.shownLeft} g, can't be frozen again" else "Split the bag with ${b.shownLeft} g", !b.wasFrozen) { pick(b) }.padding(6.dp, 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(contentAlignment = Alignment.TopCenter) { BagPicture(b.shownLeft, g(b.startTenths), modifier = Modifier.alpha(if (b.wasFrozen) .35f else 1f)); if (b.wasFrozen) Ic(R.drawable.ic_flake, 23, C.ice, Modifier.padding(top = 16.dp)) }
-                b.ageDays(today)?.let { T(if (it == 1) "1 day" else "$it days", 14, if (b.wasFrozen) Color(0xFFA3A1A5) else Color(0xFFD8D5D6), modifier = Modifier.padding(top = 5.dp), lines = 1) }
-            } }
-        }
-        Canvas(Modifier.size(18.dp, 9.dp)) { drawPath(Path().apply { moveTo(0f, size.height); lineTo(size.width / 2, 0f); lineTo(size.width, size.height); this.close() }, bg) }
-    }, Modifier.fillMaxSize()) { m, c ->
-        val edge = 18.dp.roundToPx(); val gap = 12.dp.roundToPx(); val scrim = m[0].measure(Constraints.fixed(c.maxWidth, c.maxHeight)); val pop = m[1].measure(Constraints(maxWidth = c.maxWidth - 2 * edge)); val tip = m[2].measure(Constraints())
-        layout(c.maxWidth, c.maxHeight) {
-            scrim.place(0, 0); val x = (at.center.x - pop.width / 2).toInt().coerceIn(edge, maxOf(edge, c.maxWidth - edge - pop.width)); val up = at.bottom + gap + pop.height > c.maxHeight - gap
-            pop.place(x, if (up) at.top.toInt() - gap - pop.height else at.bottom.toInt() + gap); if (!up) tip.place(at.center.x.toInt() - tip.width / 2, at.bottom.toInt() + gap - tip.height)
-        }
-    }
+    @OptIn(ExperimentalLayoutApi::class) Hanging(at, close) { FlowRow(Modifier.padding(8.dp), Arrangement.spacedBy(4.dp)) {
+        bags.forEach { b -> Column(Modifier.width(84.dp).origin(POPUP).tap(if (b.wasFrozen) "${b.shownLeft} g, can't be frozen again" else "Split the bag with ${b.shownLeft} g", !b.wasFrozen) { pick(b) }.padding(6.dp, 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(contentAlignment = Alignment.TopCenter) { BagPicture(b.shownLeft, g(b.startTenths), modifier = Modifier.alpha(if (b.wasFrozen) .35f else 1f)); if (b.wasFrozen) Ic(R.drawable.ic_flake, 23, C.ice, Modifier.padding(top = 16.dp)) }
+            b.ageDays(today)?.let { T(if (it == 1) "1 day" else "$it days", 14, if (b.wasFrozen) Color(0xFFA3A1A5) else Color(0xFFD8D5D6), modifier = Modifier.padding(top = 5.dp), lines = 1) }
+        } }
+    } }
 }
 
 interface EditActions { fun done(); fun save(c: Coffee, ok: (Boolean) -> Unit); fun roasted(b: Bag, d: LocalDate?); fun empty(b: Bag); fun undo(b: Bag) }

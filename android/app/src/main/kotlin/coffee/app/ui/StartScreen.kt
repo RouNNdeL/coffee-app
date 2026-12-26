@@ -28,7 +28,7 @@ interface StartActions { fun weigh(); fun leave(); fun all(); fun brewer(b: Brew
 /** The grind map of this coffee, and what to brew with. Turning it sets the grind, which can still change later. */
 @Composable fun StartScreen(b: Brew, lib: Library, today: LocalDate, battery: Int?, on: StartActions) {
     var pick by remember { mutableIntStateOf(-1) }
-    if (pick >= 0) { androidx.activity.compose.BackHandler { pick = -1 }; PickPage(pick, b, lib, on) { pick = -1 } } else FixedText { GrindMap(b, lib, today, battery, on) { pick = it } }
+    if (pick >= 0) { androidx.activity.compose.BackHandler { pick = -1 }; PickPage(pick, b.brewer, b.grinder, b.profile, lib, Picks(on::brewer, on::grinder, on::profile, on::edit)) { pick = -1 } } else FixedText { GrindMap(b, lib, today, battery, on) { pick = it } }
 }
 
 private const val PER_ROW = 7
@@ -114,20 +114,22 @@ private const val PER_ROW = 7
 }
 
 /** Every choice at once, on a page of its own. */
-@Composable private fun PickPage(what: Int, b: Brew, lib: Library, on: StartActions, done: () -> Unit) = Column(Modifier.fillMaxSize()) {
+class Picks(val brewer: (Brewer) -> Unit, val grinder: (Grinder) -> Unit, val profile: (Profile) -> Unit, val edit: ((Profile) -> Unit)? = null)
+/** One choice on a page of its own. [what]: 0 brewer, 1 grinder, 2 profile. What's chosen is there even if it isn't in the settings any more. */
+@Composable fun PickPage(what: Int, brewer: Brewer, grinder: Grinder, profile: Profile, lib: Library, on: Picks, done: () -> Unit) = Column(Modifier.fillMaxSize()) {
     BackBar(done); val s = lib.settings
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 16.dp), Arrangement.spacedBy(10.dp)) {
         T(listOf("Brewer", "Grinder", "Profile")[what], 24, weight = W6, modifier = Modifier.padding(bottom = 4.dp))
         @Composable fun tile(icon: Int, title: String, chosen: Boolean, m: Modifier, tap: () -> Unit) = Column(m.heightIn(132.dp).background(if (chosen) C.ink else C.tile, RoundedCornerShape(20.dp)).tap(selected = chosen) { tap(); done() }.padding(14.dp), Arrangement.SpaceBetween) { val c = if (chosen) C.dark else C.ink; Ic(icon, 68, c); T(title, 17, c, W5, Modifier.padding(top = 14.dp), height = 1.2) }
         when (what) {
-            0 -> Pairs((s.brewers + b.brewer).distinct()) { x, m -> tile(x.icon, x.title, x == b.brewer, m) { on.brewer(x) } }
-            1 -> Pairs((s.grinders + b.grinder).distinct()) { x, m -> tile(x.icon, x.title, x == b.grinder, m) { on.grinder(x) } }
+            0 -> Pairs((s.brewers + brewer).distinct()) { x, m -> tile(x.icon, x.title, x == brewer, m) { on.brewer(x) } }
+            1 -> Pairs((s.grinders + grinder).distinct()) { x, m -> tile(x.icon, x.title, x == grinder, m) { on.grinder(x) } }
             else -> {
-                lib.profiles.filter { b.brewer.pourOver || it.free }.forEach { p -> val chosen = p.id == b.profile.id; val c = if (chosen) C.dark else C.ink
+                (if (lib.profiles.any { it.id == profile.id }) lib.profiles else lib.profiles + profile).filter { brewer.pourOver || it.free }.forEach { p -> val chosen = p.id == profile.id; val c = if (chosen) C.dark else C.ink
                     Row(Modifier.fillMaxWidth().heightIn(76.dp).background(if (chosen) C.ink else C.tile, RoundedCornerShape(20.dp)).tap(selected = chosen) { on.profile(p); done() }.padding(16.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
                         ProfilePicture(p, 58, 44, c); T(p.name, 17, c, W5, Modifier.weight(1f)); if (!p.free) T(clock(p.ends().last()), 17, if (chosen) Color(0xFF55535A) else C.mut, W5, font = Mono)
                     } }
-                if (!b.profile.free) Small("Edit ${b.profile.name}", Modifier.fillMaxWidth().padding(top = 4.dp), size = 17, height = 54.dp) { on.edit(b.profile) }
+                on.edit?.takeIf { !profile.free }?.let { e -> Small("Edit ${profile.name}", Modifier.fillMaxWidth().padding(top = 4.dp), size = 17, height = 54.dp) { e(profile) } }
             }
         }
     }

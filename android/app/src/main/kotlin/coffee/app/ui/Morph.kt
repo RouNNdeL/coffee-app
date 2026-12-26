@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.*
 val LocalMotion = staticCompositionLocalOf { true }
 private class Morph(val shared: SharedTransitionScope, val visible: AnimatedVisibilityScope)
 private val LocalMorph = compositionLocalOf<Morph?> { null }
-private const val TIME = 340
+const val TIME = 340
 /** From tab to tab: used all the time, so it sets off at full speed and is over before anyone waits for it. */
 private const val TAB = 180
 private val MOVE = BoundsTransform { _, _ -> tween(TIME, easing = FastOutSlowInEasing) }

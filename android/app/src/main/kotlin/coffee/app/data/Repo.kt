@@ -88,10 +88,20 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
         b.mixed?.let { m -> settings { it.copy(lastMix = m.strength) } }
         row.copy(id = id)
     }
-    /** Takes a brew back that was only just saved: its beans are in the bags again. */
-    suspend fun undo(brewId: Long) = db.withTransaction {
-        rows.draws(brewId).forEach { d -> rows.bag(d.bagId)?.let { r -> rows.set(r.copy(usedTenths = r.usedTenths - d.tenths, emptied = if (d.finished) null else r.emptied)) } }
+    /** Removes a brew. [back]: its beans are in the bags again, and a bag that was used up by it, or not used since, isn't empty any more. */
+    suspend fun delete(brewId: Long, back: Boolean) = db.withTransaction {
+        if (back) { val all = rows.draws(); rows.draws(brewId).forEach { d -> rows.bag(d.bagId)?.let { r ->
+            val open = d.finished || all.none { it.bagId == d.bagId && it.brewId > brewId }
+            rows.set(r.copy(usedTenths = (r.usedTenths - d.tenths).coerceAtLeast(0), emptied = if (open) null else r.emptied))
+        } } }
         rows.dropDraws(brewId); rows.dropBrew(brewId)
+    }
+    /** The beans it took off the bags. */
+    suspend fun drawn(brewId: Long) = rows.draws(brewId).sumOf { it.tenths }
+    /** Something was noted wrongly. If it was the last water mixed, "same water" follows. */
+    suspend fun correct(brewId: Long, change: (BrewRow) -> BrewRow) = db.withTransaction {
+        val old = rows.brew(brewId) ?: return@withTransaction; val new = change(old); rows.set(new)
+        if (new.mixed != null && new.mixed != old.mixed && rows.brews().first().firstOrNull { it.mixed != null }?.id == brewId) settings { it.copy(lastMix = new.mixed) }
     }
     /** Stopped, but the beans are used. */
     suspend fun use(b: Brew) = db.withTransaction { take(b, now()); Unit }

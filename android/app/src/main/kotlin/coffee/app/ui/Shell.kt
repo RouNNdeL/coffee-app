@@ -73,6 +73,10 @@ private fun place(depth: Int, p: Page) = "$depth $p"
     LaunchedEffect(notice) { if (notice != null) { delay(7000); notice = null } }; LaunchedEffect(brew?.live) { if (brew?.live != true) stop = false }
     fun launch(f: suspend () -> Unit) { k.scope.launch { f() } }
     fun rate(id: Long, r: Rating) { launch { k.repo.rate(id, r) }; if (last?.id == id) k.holder.last.value = last?.copy(rating = r); k.rated() }
+    /** Back first, then its row folds away, then it's gone. */
+    var gone by remember { mutableStateOf<Long?>(null) }
+    fun delete(id: Long, back: Boolean) { val moves = lib.settings.motion; if (lib.brews.firstOrNull()?.id == id) k.rated(); if (last?.id == id) k.holder.last.value = null; nav.back()
+        launch { if (moves) { delay(TIME + 20L); gone = id; delay(FOLD + 30L) }; k.repo.delete(id, back); gone = null } }
     /** On to a brew of this coffee: a new one, or back to the one that runs. */
     fun brewNow(id: Long) { k.ready(); if (k.holder.open(id)) nav.go(Page.Flow) else if (brew?.live == true) stop = true }
     LaunchedEffect(k) { k.tags.scans.filter { !it.mine }.collect { s ->
@@ -87,7 +91,7 @@ private fun place(depth: Int, p: Page) = "$depth $p"
 
     val page = nav.page; val tabs = page is Page.Coffees || page is Page.Brews || page is Page.Settings; val strip = page is Page.Coffees || page is Page.Archive || page is Page.One || page is Page.Brews || page is Page.Settings
     val running = brew?.takeIf { it.live }; val room = if (strip && (running != null || last != null || notice != null)) 84.dp else 0.dp
-    CompositionLocalProvider(LocalMotion provides lib.settings.motion) { Box(Modifier.fillMaxSize().background(C.black).safeDrawingPadding(), Alignment.TopCenter) { Box(Modifier.fillMaxSize().widthIn(max = 640.dp).clipToBounds()) {
+    CompositionLocalProvider(LocalMotion provides lib.settings.motion, LocalGone provides gone) { Box(Modifier.fillMaxSize().background(C.black).safeDrawingPadding(), Alignment.TopCenter) { Box(Modifier.fillMaxSize().widthIn(max = 640.dp).clipToBounds()) {
             val moves = LocalMotion.current
             val show: @Composable (Int, Page) -> Unit = { depth, page -> kept.SaveableStateProvider(place(depth, page)) { Box(Modifier.fillMaxSize().padding(bottom = if (page in TABS) TAB_BAR else 0.dp)) { when (page) {
                 Page.Coffees -> CoffeesPage(lib, day, room, { nav.go(Page.New()) }, { nav.go(Page.Archive) }, ::brewNow) { nav.go(Page.One(it)) }
@@ -107,8 +111,10 @@ private fun place(depth: Int, p: Page) = "$depth $p"
                     override fun empty(b: Bag) { launch { k.repo.empty(b.id) }; nav.back() }; override fun undo(b: Bag) { launch { k.repo.undoEmpty(b.id) }; nav.back() }
                 }) }
                 is Page.Brew -> lib.brews.find { it.id == page.id }?.let { b -> val own = nav.stack.getOrNull(nav.stack.size - 2) is Page.One
-                    BrewPage(b, lib.coffee(b.coffeeId)?.coffee?.name.orEmpty(), lib.settings.words, day, page.edit, !own, object : BrewPageActions {
+                    val beans by produceState(0, page.id) { value = k.repo.drawn(page.id) }
+                    BrewPage(b, lib, day, page.edit, !own, beans, object : BrewPageActions {
                         override fun back() = nav.back(); override fun coffee() = nav.go(Page.One(b.coffeeId)); override fun rate(r: Rating) { rate(b.id, r) }; override fun taste(words: List<String>, note: String) = launch { k.repo.taste(b.id, words, note) }; override fun newWord(w: String) = launch { k.repo.settings { it.copy(words = it.words + w) } }
+                        override fun correct(change: (BrewRow) -> BrewRow) = launch { k.repo.correct(b.id, change) }; override fun delete(beansBack: Boolean) = delete(b.id, beansBack)
                     }) }
                 Page.Flow -> FlowPage(k, nav, lib, brew, link, day)
                 is Page.New -> AddPage(k, nav, lib, day, page.tag, page.link)

@@ -1,6 +1,8 @@
 package coffee.app.ui
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
@@ -11,6 +13,8 @@ import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.input.*
@@ -19,6 +23,7 @@ import coffee.app.R
 import coffee.app.data.*
 import coffee.core.*
 import java.time.*
+import kotlinx.coroutines.*
 
 fun age(days: Int?) = when (days) { null -> null; 1 -> "1 day old"; else -> "$days days old" }
 fun g(tenths: Int) = wholeGrams(tenths)
@@ -102,6 +107,15 @@ fun List<Bag>.inOrder() = sortedWith(compareByDescending<Bag> { it.startTenths }
         Box(Modifier.size(52.dp).background(Color(0xFF323238), RoundedCornerShape(14.dp)).tap("Add", onClick = add), Alignment.Center) { Ic(R.drawable.ic_plus, 20) }
     }
 }
+/** − or +. Held down it goes on by itself. */
+@Composable fun Bit(sign: String, label: String, tap: () -> Unit) { val act by rememberUpdatedState(tap); var down by remember { mutableStateOf(false) }
+    Box(Modifier.size(48.dp, 46.dp).graphicsLayer { alpha = if (down) .65f else 1f }.background(C.press, RoundedCornerShape(12.dp)).semantics { contentDescription = label; role = Role.Button; onClick { act(); true } }.pointerInput(Unit) {
+        coroutineScope { detectTapGestures(onPress = { down = true; var held = false
+            val go = launch { delay(450); held = true; while (true) { act(); delay(90) } }
+            val up = tryAwaitRelease(); go.cancel(); down = false; if (up && !held) act()
+        }) }
+    }, Alignment.Center) { T(sign, 25, weight = W5) }
+}
 /** A label and value box, two next to each other. */
 @Composable fun Box2(label: String, value: AnnotatedString, missing: Boolean, words: Boolean, modifier: Modifier, onClick: () -> Unit) =
     Column(modifier.heightIn(96.dp).background(C.tile, RoundedCornerShape(20.dp)).then(if (missing) Modifier.border(2.dp, C.rate, RoundedCornerShape(20.dp)) else Modifier).tap(onClick = onClick).padding(14.dp)) {
@@ -115,6 +129,12 @@ sealed interface Line { val key: String
     data class Name(val coffee: Long, val name: String, val brewer: Brewer, val first: Long) : Line { override val key get() = "n$first" }
     data class Gear(val brewer: Brewer, val before: Long, val top: Boolean) : Line { override val key get() = "g$before" }
     data class One(val b: BrewRow, val last: Boolean) : Line { override val key get() = "b${b.id}" }
+}
+/** The brew that's just being deleted: its row folds away. */
+val LocalGone = compositionLocalOf<Long?> { null }
+@Composable private fun Modifier.folds(away: Boolean): Modifier {
+    val h by animateFloatAsState(if (away) 0f else 1f, if (LocalMotion.current) tween(FOLD) else snap())
+    return if (h == 1f) this else clipToBounds().graphicsLayer { alpha = h }.layout { m, c -> val p = m.measure(c); layout(p.width, (p.height * h).toInt()) { p.place(0, 0) } }
 }
 /** [own]: on a coffee's page, where the brewer takes the place of the coffee's name. */
 fun lines(brews: List<BrewRow>, names: Map<Long, String>, today: LocalDate, own: Boolean): List<Line> = buildList {
@@ -136,7 +156,7 @@ private fun Modifier.thread(up: Boolean, down: Boolean) = drawBehind { val x = 1
         Box(Modifier.width(27.dp).background(C.black), Alignment.Center) { Ic(l.brewer.icon, 29, modifier = Modifier.requiredSize(29.dp)) }; T(l.brewer.title, 15, C.soft)
     }
     is Line.One -> { val b = l.b
-        OpensOut("brew ${b.id}", C.black, Modifier.fillMaxWidth().thread(true, !l.last).tap(onClick = { openBrew(b.id) })) { Row(Modifier.fillMaxWidth().heightIn(60.dp).padding(vertical = 4.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+        Box(Modifier.folds(LocalGone.current == b.id)) { OpensOut("brew ${b.id}", C.black, Modifier.fillMaxWidth().thread(true, !l.last).tap(onClick = { openBrew(b.id) })) { Row(Modifier.fillMaxWidth().heightIn(60.dp).padding(vertical = 4.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
             Box(Modifier.background(C.black, CircleShape).padding(vertical = 5.dp)) { Circle(b.rating, 27, color = if (b.letGo(today)) C.off else null) }
             Column(Modifier.weight(1f)) {
                 T(buildAnnotatedString { withStyle(SpanStyle(if (b.letGo(today)) C.faint else if (b.rating == null) C.rate else C.ink, fontWeight = W5)) { append(b.rating?.name ?: "Rate") }; if (b.words.isNotEmpty()) append(", " + b.words.joinToString().lowercase()) }, 17, C.soft)
@@ -144,6 +164,6 @@ private fun Modifier.thread(up: Boolean, down: Boolean) = drawBehind { val x = 1
             }
             Ic(b.grinder.icon, 38, C.soft)
             Column(Modifier.widthIn(58.dp).semantics(true) { contentDescription = "${b.grinder.title}, grind ${b.grindText}, ${grams(b.dose)} g" }, horizontalAlignment = Alignment.End) { T(b.grindText, 19, weight = W5, font = Mono, lines = 1); T("${grams(b.dose)} g", 14, C.faint, lines = 1) }
-        } }
+        } } }
     }
 }

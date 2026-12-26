@@ -27,7 +27,7 @@ object C {
     val mut = Color(0xFFAAA8A6); val soft = Color(0xFFC2BFC0); val faint = Color(0xFF98969B); val off = Color(0xFF77757B); val dim = Color(0xFF908E92); val ghost = Color(0xFF29292B)
     val tile = Color(0xFF1F1F22); val card = Color(0xFF1D1D20); val raised = Color(0xFF29292C); val press = Color(0xFF373739); val line = Color(0xFF38383B); val chosen = Color(0xFF4A494F)
     val bag = Color(0xFF8A5733); val ice = Color(0xFFA9CDF0); val iceTile = Color(0xFF14263A); val iceBag = Color(0xFF2F5276)
-    val brew = Color(0xFFCF6A34); val bad = Color(0xFF8F8D92); val rate = Color(0xFFE0B03A); val warn = Color(0xFFE3B341)
+    val brew = Color(0xFFCF6A34); val bad = Color(0xFF8F8D92); val rate = Color(0xFFE0B03A); val warn = Color(0xFFE3B341); val gone = Color(0xFFFF9C90); val goneTile = Color(0xFF2B1715)
 }
 val Geist = FontFamily(Font(R.font.geist_regular), Font(R.font.geist_medium, FontWeight.Medium), Font(R.font.geist_semibold, FontWeight.SemiBold))
 val Mono = FontFamily(Font(R.font.mono_regular), Font(R.font.mono_medium, FontWeight.Medium), Font(R.font.mono_semibold, FontWeight.SemiBold))

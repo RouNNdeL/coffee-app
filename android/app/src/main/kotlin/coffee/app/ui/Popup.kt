@@ -1,0 +1,33 @@
+package coffee.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.*
+
+val POPUP = Color(0xFF232327)
+/** The app's one kind of popup: over the dimmed page, hanging on the button it came from at [at], below it or, without room there, above. [wide]: as wide as the page's content. */
+@Composable fun Hanging(at: Rect, close: () -> Unit, wide: Boolean = false, content: @Composable () -> Unit) {
+    BackHandler(onBack = close)
+    Layout({
+        Box(Modifier.background(Color(0xAA000000)).tap("Close", onClick = close))
+        // a tap beside its buttons doesn't close it
+        Box(Modifier.clip(RoundedCornerShape(20.dp)).background(POPUP).clickable(null, null, onClick = {}).verticalScroll(rememberScrollState())) { content() }
+        listOf(true, false).forEach { up -> Canvas(Modifier.size(18.dp, 9.dp)) { val a = if (up) size.height else 0f; drawPath(Path().apply { moveTo(0f, a); lineTo(size.width / 2, size.height - a); lineTo(size.width, a); this.close() }, POPUP) } }
+    }, Modifier.fillMaxSize()) { m, c ->
+        val edge = 18.dp.roundToPx(); val gap = 12.dp.roundToPx(); val most = c.maxWidth - 2 * edge; val w = minOf(most, 420.dp.roundToPx())
+        val dim = m[0].measure(Constraints.fixed(c.maxWidth, c.maxHeight)); val pop = m[1].measure(Constraints(if (wide) w else 0, if (wide) w else most, 0, c.maxHeight - 2 * gap)); val below = m[2].measure(Constraints()); val above = m[3].measure(Constraints())
+        layout(c.maxWidth, c.maxHeight) {
+            dim.place(0, 0); val mid = at.center.x.toInt(); val x = (mid - pop.width / 2).coerceIn(edge, maxOf(edge, c.maxWidth - edge - pop.width)); val up = at.bottom + gap + pop.height > c.maxHeight - gap
+            val y = if (up) (at.top.toInt() - gap - pop.height).coerceAtLeast(gap) else at.bottom.toInt() + gap
+            pop.place(x, y); if (up) above.place(mid - above.width / 2, y + pop.height) else below.place(mid - below.width / 2, y - below.height)
+        }
+    }
+}
