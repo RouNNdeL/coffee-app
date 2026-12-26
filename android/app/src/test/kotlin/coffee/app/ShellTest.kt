@@ -85,6 +85,11 @@ class ShellTest {
         name().performTextInput("Peru Cajamarca"); backKey(); see("Coffees"); tap("New"); blank()
         name().performTextInput("Peru Cajamarca"); tap("No date on the bag"); tap("Bag weight"); tap("250 g"); tap("Save"); until("a tag is wanted") { k.tags.wanted }; scan("PERUAAAA"); until("its page") { nav.page is Page.One }; nav.tab(Page.Coffees); tap("New"); blank()
     }
+    @Test fun `picking from the lists`() {
+        open(); tap("New"); see("Roast date"); tap("Region"); see("Search"); c.onNodeWithText("Yirgacheffe").assertIsNotDisplayed(); c.picture("app/35-regions"); c.onNodeWithContentDescription("Letters").performTouchInput { down(bottomCenter); up() }; c.waitForIdle(); c.onNodeWithText("Zamora-Chinchipe").assertIsDisplayed(); c.picture("app/36-regions-end"); tap("Yirgacheffe"); see("Yirgacheffe")
+        tap("Country"); see("Used before"); c.onNodeWithContentDescription("Letters").assertDoesNotExist(); c.onNodeWithText("Papua New Guinea").performScrollTo(); c.picture("app/37-countries"); c.onNodeWithContentDescription("Search").performTextInput("kol"); see("South America"); assertEquals(0, c.onAllNodesWithText("Used before").fetchSemanticsNodes().size); c.picture("app/38-search"); tap("Colombia"); see("Roast date")
+        tap("Process"); c.picture("app/39-process"); tap("Washed"); see("Roast date"); tap("Roasted for"); c.picture("app/39b-roasted"); tap("Filter and espresso"); see("Filter and espresso"); tap("Variety"); c.onNodeWithText("Bourbon and Caturra").performScrollTo(); c.picture("app/39c-varieties"); tap("Pink Bourbon"); c.onNodeWithContentDescription("Search").performTextInput("nothing like it"); see("Not on the list")
+    }
     @Test fun `what's typed stays while another page is on top`() {
         open(); tap("New"); name().performTextInput("Peru Cajamarca"); nav.go(Page.One(1)); see("Split"); backKey(); see("Peru Cajamarca")
     }

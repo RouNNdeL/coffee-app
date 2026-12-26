@@ -20,6 +20,12 @@ class FactsTest {
         assertEquals("West Java", Facts.region("West Java", "Indonesia")); assertTrue("Huila" in Facts.regions("Colombia") && "Nyeri" !in Facts.regions("Colombia")); assertTrue("Nyeri" in Facts.regions("")); assertEquals(emptySet<String>(), Facts.countries.filter { Facts.country(it) != it }.toSet())
         Facts.countries.forEach { c -> Facts.regions(c).forEach { assertEquals(it, Facts.region(it, c)) } }
     }
+    @Test fun `every country and variety is in one group`() {
+        for (i in listOf(Country, Variety)) assertEquals(Facts.options(i, "")!!.sorted(), Facts.groups(i).values.flatten().sorted()); assertEquals(Facts.processes, Facts.groups(Process).values.single())
+        assertEquals("\uD83C\uDDF0\uD83C\uDDEA", Facts.flag("Kenya")); assertEquals("", Facts.flag("Narnia")); assertTrue(Facts.countries.all { Facts.flag(it).length == 4 }); assertEquals("only Hawaii borrows one", Facts.countries.size, Facts.countries.map(Facts::flag).distinct().size)
+    }
+    @Test fun `found while typing`() { fun hits(i: Info, t: String) = Facts.options(i, "")!!.filter { Facts.finds(i, it, t) }
+        assertEquals(listOf("Colombia"), hits(Country, "kol")); assertEquals(listOf("Kenya"), hits(Country, "Keni")); assertEquals(listOf("Gesha"), hits(Variety, "geis")); assertEquals(listOf("SL28"), hits(Variety, "sl-28")); assertTrue("Washed" in hits(Process, "myt")); assertEquals(listOf("Nariño"), hits(Region, "narin")); assertEquals(listOf("Sidama"), hits(Region, "sidamo")); assertEquals(emptyList<String>(), hits(Country, "xyz")); assertEquals(Facts.countries, hits(Country, " ")) }
     @Test fun `metres are numbers`() {
         all(Altitude, "1600 m n.p.m." to "1600", "1,750–1,880 m" to "1750-1880", "1750 - 1880 m a.s.l." to "1750-1880", "1.900 bis 1.700" to "1700-1900", "1600" to "1600", "1600-1600" to "1600", "17" to null, "9000 m" to null, "high" to null, "1700 m to 1900 m" to "1700-1900", "1700, 1900" to "1700"); assertEquals("1,750–1,880 m", Facts.shown(Altitude, "1750-1880")); assertEquals("1,600 m", Facts.shown(Altitude, "1600"))
         all(Score, "86.75" to "86.75", "87,5 / 100" to "87.5", "88" to "88", "88.0" to "88", "0" to null, "8" to null, "101" to null)

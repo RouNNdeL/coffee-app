@@ -32,6 +32,31 @@ object Facts {
     ).mapValues { list(it.value) }
     private val ROASTS = list("Filter:filter roast,for filter,filter coffee,roasted for filter,przelew,filterrostung,filter brew,filtr;Espresso:espresso roast,for espresso,roasted for espresso,espressorostung;Filter and espresso:omni,omni roast,omniroast,espresso and filter")
 
+    /** The countries as they're offered, with the code of their flag. Hawaii has none of its own. */
+    private val PARTS = mapOf(
+        "Africa and Yemen" to "Ethiopia:ET;Kenya:KE;Rwanda:RW;Burundi:BI;Uganda:UG;Tanzania:TZ;Malawi:MW;Zambia:ZM;Zimbabwe:ZW;Congo:CD;Cameroon:CM;Madagascar:MG;Yemen:YE",
+        "South America" to "Colombia:CO;Brazil:BR;Peru:PE;Ecuador:EC;Bolivia:BO;Venezuela:VE",
+        "Central America and Caribbean" to "Costa Rica:CR;Panama:PA;Guatemala:GT;Honduras:HN;El Salvador:SV;Nicaragua:NI;Mexico:MX;Jamaica:JM;Dominican Republic:DO;Cuba:CU;Haiti:HT;Puerto Rico:PR;Hawaii:US",
+        "Asia and Pacific" to "Indonesia:ID;Papua New Guinea:PG;India:IN;Vietnam:VN;China:CN;Thailand:TH;Myanmar:MM;Laos:LA;East Timor:TL;Philippines:PH;Nepal:NP;Taiwan:TW;Australia:AU"
+    ).mapValues { (_, v) -> v.split(';').map { it.substringBefore(':') to it.substringAfter(':') } }
+    private val FAMILIES = mapOf(
+        "Ethiopia, Sudan, Yemen" to "Heirloom;74110;74112;74140;74148;74158;74165;Kurume;Dega;Wolisho;Setami;Serto;Mikicho;Bishari;Gibirinna;Yemenia;Jaadi;Dawairi;Tuffahi;Udaini;Rume Sudan;Wush Wush",
+        "Kenya and East Africa" to "SL28;SL34;SL14;SL9;Ruiru 11;Batian;K7;KP423;N39;Kent;Bugishu;Nyasaland;Jackson;Mibirizi;BM139;BM71;RAB C15;Pop3303",
+        "Gesha and Typica" to "Gesha;Green Tip Gesha;Typica;Typica Mejorado;Sidra;Java;Blue Mountain;Maragogype;Mokka;Pache",
+        "Bourbon and Caturra" to "Bourbon;Red Bourbon;Yellow Bourbon;Orange Bourbon;Pink Bourbon;Striped Bourbon;Bourbon Aji;Laurina;Caturra;Red Caturra;Yellow Caturra;Purple Caturra;Caturron;Catuai;Red Catuai;Yellow Catuai;Catucai;Red Catucai;Yellow Catucai",
+        "Colombia" to "Castillo;Colombia;Colombia F6;Tabi;Cenicafé 1;Chiroso;Papayo;Ombligon",
+        "Brazil" to "Mundo Novo;Icatu;Yellow Icatu;Acaia;Topazio;Tupi;Arara;Obata;Paraiso;Catigua MG2;Aramosa",
+        "Central America" to "Pacas;Pacamara;Maracaturra;Tekisic;Villa Sarchi;Venecia;Garnica;Oro Azteca;Anacafe 14;Lempira;IHCAFE 90;Parainema;Marsellesa;Costa Rica 95;T5175;T5296;T8667;Centroamericano;Milenio;Mundo Maya;Casiopea;Evaluna;Starmaya;Catimor;Sarchimor",
+        "Asia and other species" to "S795;Sln 9;Ateng;Sigararutang;Tim Tim;Jember;Lini S;Eugenioides;Liberica;Excelsa;Robusta"
+    ).mapValues { it.value.split(';') }
+    /** While typing: a part of the name, or how it starts in another language. "kol" finds Colombia. */
+    fun finds(i: Info, name: String, typed: String): Boolean { val p = code(typed); if (p.isEmpty() || p in code(name)) return true
+        val lists = when (i) { Info.Country -> listOf(COUNTRIES); Info.Process -> listOf(PROCESSES); Info.Variety -> listOf(VARIETIES); Info.RoastedFor -> listOf(ROASTS); Info.Region -> REGIONS.values; else -> emptyList() }
+        return lists.any { l -> l.any { it.value == name && it.key.startsWith(p) } } }
+    fun flag(country: String): String = PARTS.values.flatten().firstOrNull { it.first == country }?.second.orEmpty().map { String(Character.toChars(0x1F1E6 + (it - 'A'))) }.joinToString("")
+    /** What's on the list, in groups that belong together. No name: there's only one group. */
+    fun groups(i: Info): Map<String, List<String>> = when (i) { Info.Country -> PARTS.mapValues { (_, v) -> v.map { it.first }.sorted() }; Info.Variety -> FAMILIES; else -> mapOf("" to options(i, "").orEmpty()) }
+
     val countries = COUNTRIES.values.distinct().sorted(); val processes = listOf("Washed", "Natural", "Honey") + (PROCESSES.values.distinct() - setOf("Washed", "Natural", "Honey")).sorted(); val varieties = VARIETIES.values.distinct().sortedWith(compareBy({ it[0].isDigit() }, { code(it) })); val roasts = listOf("Filter", "Espresso", "Filter and espresso")
     /** Without a country, those of all. */
     fun regions(country: String): List<String> = (REGIONS[country]?.let(::listOf) ?: if (country.isBlank()) REGIONS.values.toList() else emptyList()).flatMap { it.values }.distinct().sortedBy { code(it) }

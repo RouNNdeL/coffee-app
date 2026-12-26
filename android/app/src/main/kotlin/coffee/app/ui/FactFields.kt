@@ -2,18 +2,24 @@ package coffee.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.layout.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.*
 import coffee.app.data.Library
 import coffee.core.*
+import kotlinx.coroutines.launch
 
 private val FACTS = listOf(Info.Country, Info.Region, Info.Farm, Info.Process, Info.Variety, Info.Altitude, Info.Harvest, Info.Score, Info.Roaster, Info.RoastedFor)
 val Info.label get() = when (this) { Info.Farm -> "Farm or station"; Info.RoastedFor -> "Roasted for"; Info.Score -> "Q score"; else -> name }
@@ -41,25 +47,59 @@ val Info.label get() = when (this) { Info.Farm -> "Farm or station"; Info.Roaste
     Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
 }
 
-/** The whole list on one page. What's chosen and what the library already has comes first. */
-@OptIn(ExperimentalLayoutApi::class)
+/** The whole list on one page, what the library already has comes first. Regions go from A to Z, everything else is in boxes. */
 @Composable fun PickFact(i: Info, value: String, country: String, had: List<String>, set: (String) -> Unit, back: () -> Unit) = Column(Modifier.fillMaxSize().imePadding()) {
     BackHandler(onBack = back); val many = i == Info.Variety; val chosen = if (many) value.split(", ").filter { it.isNotEmpty() } else listOf(value).filter { it.isNotEmpty() }
     val all = remember(i, country) { Facts.options(i, country).orEmpty() }; val first = remember(i) { (chosen + had.filter { i == Info.Region || it in all }).distinct() }; var find by remember { mutableStateOf("") }; val p = plain(find.trim())
     fun tap(x: String) { if (many) set((if (x in chosen) chosen - x else chosen + x).joinToString()).also { find = "" } else { set(if (x in chosen) "" else x); back() } }
     BackBar(back, if (chosen.isEmpty()) null else "Clear") { set("") }
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
-        Title(i.label)
-        if (all.size > 12 || i == Info.Region) BasicTextField(find, { find = it.take(40) }, Modifier.fillMaxWidth().semantics { contentDescription = "Search" }, textStyle = TextStyle(C.ink, 18.sp, W5, fontFamily = Geist), cursorBrush = SolidColor(C.ink), singleLine = true, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Done)) { inner ->
-            Box(Modifier.fillMaxWidth().height(52.dp).border(1.dp, Color(0xFF3A3A40), RoundedCornerShape(14.dp)).padding(horizontal = 15.dp), Alignment.CenterStart) { if (find.isEmpty()) T("Search", 18, C.off, W5); inner() } }
-        @Composable fun chips(l: List<String>) = FlowRow(Modifier.fillMaxWidth().padding(vertical = 16.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { l.forEach { x -> Small(x, chosen = x in chosen, color = C.tile, size = 17) { tap(x) } } }
-        fun fits(x: String): Boolean { return p.isEmpty() || p in plain(x) }
-        val a = (first + (chosen - first.toSet())).filter(::fits); val z = all.filter { it !in a && fits(it) }.let { l -> if (p.isEmpty()) l else l.sortedBy { !plain(it).startsWith(p) } }
-        if (a.isNotEmpty()) chips(a); if (a.isNotEmpty() && z.isNotEmpty()) Box(Modifier.fillMaxWidth().height(1.dp).background(C.line)); if (z.isNotEmpty()) chips(z)
-        // written differently, "geisha" finds Gesha; a region that's missing can be added
-        if (a.isEmpty() && z.isEmpty()) { val x = Facts.fix(i, find, country); if (x != null) chips(listOf(x)) else T("Not on the list", 17, C.mut, modifier = Modifier.padding(vertical = 18.dp)) } else if (i == Info.Region && p.length > 2 && (a + z).none { plain(it) == p }) Facts.fix(i, find, country)?.takeIf { it !in a && it !in z }?.let { chips(listOf(it)) }
+    val az = i == Info.Region && p.isEmpty(); val letters = remember(all) { all.groupBy { plain(it).first().uppercaseChar() } }; val scroll = rememberScrollState(); val at = remember(all) { mutableMapOf<Char, Int>() }; val scope = rememberCoroutineScope()
+    Column(Modifier.padding(horizontal = 18.dp)) { Title(i.label)
+        if (all.size > 12 || i == Info.Region) BasicTextField(find, { find = it.take(40) }, Modifier.fillMaxWidth().padding(bottom = 14.dp).semantics { contentDescription = "Search" }, textStyle = TextStyle(C.ink, 18.sp, W5, fontFamily = Geist), cursorBrush = SolidColor(C.ink), singleLine = true, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Done)) { inner ->
+            Box(Modifier.fillMaxWidth().height(52.dp).background(C.tile, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp), Alignment.CenterStart) { if (find.isEmpty()) T("Search", 18, C.off, W5); inner() } } }
+    Row(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 18.dp, end = if (az && all.size > RAIL) 4.dp else 18.dp, bottom = 24.dp)) {
+            if (az) {
+                val top = (first + (chosen - first.toSet())); if (top.isNotEmpty()) Rows(top, chosen, ::tap)
+                letters.forEach { (l, names) -> Row(Modifier.fillMaxWidth().onGloballyPositioned { at[l] = it.positionInParent().y.toInt() }.padding(bottom = 12.dp)) { T("$l", 18, C.off, W6, Modifier.width(30.dp).padding(top = 16.dp)); Column(Modifier.weight(1f)) { names.forEachIndexed { k, x -> if (k > 0) Rule(); PickRow(x, "", x in chosen, 54) { tap(x) } } } } }
+            } else {
+                fun fits(x: String): Boolean { return Facts.finds(i, x, find) }
+                var none = true
+                if (i == Info.Region) { val l = (first + chosen + all).distinct().filter(::fits).sortedBy { !plain(it).startsWith(p) }; none = l.isEmpty()
+                    // one that's missing can be added
+                    val own = if (p.length > 2 && l.none { plain(it) == p }) Facts.fix(i, find, country)?.takeIf { it !in l } else null; if (own != null) none = false; if (!none) Rows(l + listOfNotNull(own), chosen, ::tap)
+                } else { val groups = Facts.groups(i); val big = groups.size > 1
+                    if (p.isEmpty() && big && first.isNotEmpty()) Boxed("Used before", (first + chosen).distinct(), i, chosen, ::tap)
+                    groups.forEach { (name, l) -> val x = l.filter(::fits); if (x.isNotEmpty()) { none = false; Boxed(name, x, i, chosen, ::tap) } }
+                    // written differently: "geisha" finds Gesha
+                    if (none) Facts.fix(i, find, country)?.let { x -> none = false; Boxed("", x.split(", "), i, chosen, ::tap) }
+                }
+                if (none) T("Not on the list", 17, C.mut, modifier = Modifier.padding(vertical = 18.dp))
+            }
+        }
+        if (az && all.size > RAIL) Rail(letters.keys.toList()) { l -> scope.launch { scroll.scrollTo(at[l] ?: 0) } }
     }
     if (many) Big("Done", Modifier.fillMaxWidth().padding(18.dp, 10.dp, 18.dp, 18.dp), onClick = back)
+}
+/** Fewer than this are seen without jumping. */
+private const val RAIL = 20
+@Composable private fun Rule() = Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
+@Composable private fun Rows(l: List<String>, chosen: List<String>, tap: (String) -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = 22.dp).background(C.tile, RoundedCornerShape(18.dp)).padding(horizontal = 15.dp, vertical = 3.dp)) { l.forEachIndexed { k, x -> if (k > 0) Rule(); PickRow(x, "", x in chosen, 54) { tap(x) } } }
+@Composable private fun Boxed(name: String, l: List<String>, i: Info, chosen: List<String>, tap: (String) -> Unit) {
+    if (name.isNotEmpty()) T(name, 21, weight = W6, modifier = Modifier.padding(bottom = 10.dp).semantics { heading() })
+    val wide = l.any { it.length > 16 && i != Info.Country } || l.size < 4 && i != Info.Country && i != Info.Variety
+    Column(Modifier.fillMaxWidth().padding(bottom = 26.dp).background(C.tile, RoundedCornerShape(18.dp)).padding(horizontal = 15.dp, vertical = 4.dp)) {
+        l.chunked(if (wide) 1 else 2).forEachIndexed { k, two -> Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(16.dp)) { two.forEach { x -> Column(Modifier.weight(1f).fillMaxHeight()) { if (k > 0) Rule(); PickRow(x, if (i == Info.Country) Facts.flag(x) else "", x in chosen, 52) { tap(x) } } }; if (two.size == 1 && !wide) Spacer(Modifier.weight(1f)) } }
+    }
+}
+@Composable private fun PickRow(x: String, flag: String, on: Boolean, high: Int, tap: () -> Unit) = Row(Modifier.fillMaxWidth().heightIn(high.dp).tap(onClick = tap).semantics { selected = on }.padding(vertical = 6.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
+    if (flag.isNotEmpty()) FixedText { T(flag, 23, modifier = Modifier.clearAndSetSemantics { }) }
+    T(x, 17, weight = if (on) W6 else W5, modifier = Modifier.weight(1f), height = 1.15); if (on) Box(Modifier.size(20.dp).background(C.ink, CircleShape).drawBehind { drawPath(Path().apply { moveTo(size.width * .28f, size.height * .52f); lineTo(size.width * .44f, size.height * .68f); lineTo(size.width * .73f, size.height * .35f) }, C.dark, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) })
+}
+/** Slide or tap to jump to a letter. */
+@Composable private fun Rail(letters: List<Char>, go: (Char) -> Unit) { val to by rememberUpdatedState(go)
+    FixedText { Column(Modifier.width(40.dp).fillMaxHeight().padding(vertical = 8.dp).semantics { contentDescription = "Letters" }.pointerInput(letters) { awaitEachGesture { var c: PointerInputChange? = awaitFirstDown(); while (c != null && c.pressed) { to(letters[(c.position.y / size.height * letters.size).toInt().coerceIn(letters.indices)]); c.consume(); val id = c.id; c = awaitPointerEvent().changes.firstOrNull { it.id == id } } } }) {
+        letters.forEach { Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) { T("$it", 13, C.mut, W5) } } } }
 }
 /** What the library's coffees have there, the most used first. */
 fun Library.had(i: Info, country: String): List<String> = coffees.filter { i != Info.Region || country.isEmpty() || it.coffee.country == country }.flatMap { v -> if (i == Info.Variety) v.coffee.variety else listOf(v.coffee.fact(i)) }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }.take(8)
