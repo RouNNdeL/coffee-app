@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Editing a brew</title>
-<meta name="claude:search" content="A tappable phone mock-up from a coffee app: opening a brew from the history, correcting its brewer, grinder, grind, water and kettle temperature, rating it, deleting it and undoing that. Black background, white text, orange rating circles. Five small buttons on top jump to each step.">
+<meta name="claude:search" content="A tappable phone mock-up from a coffee app: opening a brew from the history, correcting its brewer, grinder, grind, water and kettle temperature, rating it, and deleting it. Two small switches on top compare four places for the delete button and two confirmation popups. Black background, white text, orange rating circles.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <style>
@@ -11,13 +11,14 @@ button,input,textarea{font:inherit;color:inherit;background:none;border:0;paddin
 :focus-visible{outline:2px solid #A9CDF0;outline-offset:2px}
 b{font-weight:600}i{font-style:normal;color:var(--mut)}
 .mono,.n{font-family:"Geist Mono",monospace;font-weight:500;letter-spacing:-.05em}
-nav.steps{height:40px;display:flex;justify-content:center;background:#17171a;font-size:14px}
-nav.steps button{padding:0 11px;color:var(--mut)}nav.steps [aria-pressed=true]{color:#111;background:var(--ink)}
-#ph{position:relative;height:calc(100dvh - 40px);max-width:430px;margin:auto;overflow:hidden;background:#000}
-@media(min-width:700px){#ph{height:min(860px,calc(100dvh - 80px));margin-top:20px;border:1px solid var(--line);border-radius:34px}}
+nav{height:44px;display:flex;justify-content:center;gap:4px;background:#17171a;font-size:14px;align-items:stretch;color:var(--mut)}
+nav span{align-self:center;white-space:nowrap;padding:0 5px 0 10px}nav button{width:38px;text-align:center}nav [aria-pressed=true]{color:#111;background:var(--ink);font-weight:600}
+#ph{position:relative;height:calc(100dvh - 44px);max-width:430px;margin:auto;overflow:hidden;background:#000}
+@media(min-width:700px){#ph{height:min(860px,calc(100dvh - 84px));margin-top:20px;border:1px solid var(--line);border-radius:34px}}
 .pg{position:absolute;inset:0;overflow-y:auto;background:#000;padding:0 18px 140px;scrollbar-width:none}
+.pg.low{bottom:86px;padding-bottom:30px}
 .in{animation:in .2s ease-out}@keyframes in{from{opacity:.2;transform:translateX(22px)}}
-.up{animation:up .22s ease-out}@keyframes up{from{transform:translateY(110%)}}
+.up{animation:up .16s ease-out}@keyframes up{from{opacity:0;transform:scale(.94)}}
 @media(prefers-reduced-motion:reduce){.in,.up{animation:none}.row{transition:none!important}}
 .bar{display:flex;justify-content:space-between;height:58px;align-items:center;font-weight:500}.bar button{min-width:70px;height:58px}.bar button:last-child:not(:first-child),.bar.one button{text-align:right}.bar.one{justify-content:flex-end}
 h1{font-size:25px;line-height:1.14;font-weight:600;margin:2px 0 12px}h2{font-size:24px;font-weight:600;margin:0 0 14px}
@@ -38,7 +39,9 @@ label{display:block;margin-top:14px;font-size:14px;color:var(--mut);border-botto
 .box .go{margin-left:auto;width:9px;height:9px;border:solid var(--off);border-width:2px 2px 0 0;transform:rotate(45deg);margin-right:5px}
 .box .n{margin-left:auto;font-size:25px}.box .n small{font:400 15px Geist;letter-spacing:0;color:var(--mut);margin-left:3px}.box .add{margin-left:auto;color:var(--off);font-weight:600;padding:12px 0 12px 30px}
 .pm{display:flex;gap:7px}.pm button{width:46px;height:46px;background:var(--press);border-radius:12px;text-align:center;font-size:25px}
-.rare{display:block;margin:26px auto 0;padding:12px 18px;color:var(--soft);font-size:16px;text-decoration:underline;text-underline-offset:3px}
+.bin svg{width:24px;height:24px;display:block}.bar .bin{display:grid;place-items:center;min-width:50px}.bar .bin.l{margin-left:-13px}.bar .r2{display:flex;align-items:center;gap:6px}.bar .r2 button{min-width:50px;text-align:right}
+.wide{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:58px;margin-top:26px;border-radius:16px;background:#2B1715;color:#FF9C90;font-weight:600;font-size:18px}
+.foot{position:absolute;inset:auto 0 0;height:86px;background:#000;border-top:1px solid var(--line);padding:13px 18px;display:grid;grid-template-columns:auto 1fr;gap:9px}.foot button{height:58px;border-radius:14px;text-align:center;font-weight:600;font-size:19px;background:var(--ink);color:#111}.foot .bin{width:74px;background:var(--press);color:var(--ink);display:grid;place-items:center}
 /* picking */
 .pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pick button{background:var(--tile);border-radius:20px;min-height:132px;padding:14px;font-weight:500;line-height:1.2}.pick svg.ic{width:68px;height:68px;margin-bottom:14px}.pick [aria-pressed=true]{background:var(--ink);color:#111}
 .pick.p1{grid-template-columns:1fr}.pick.p1 button{min-height:76px;display:flex;align-items:center;gap:18px}.pick.p1 svg{width:58px!important;height:44px!important;margin:0!important}.pick.p1 .mono{margin-left:auto;color:var(--mut)}.pick.p1 [aria-pressed=true] .mono{color:#55535a}
@@ -46,11 +49,16 @@ label{display:block;margin-top:14px;font-size:14px;color:var(--mut);border-botto
 .top{font-size:26px;font-weight:600;padding:18px 0 22px}.mon{font-size:16px;color:var(--mut)}
 .grp{display:flex;gap:13px;align-items:center;font-size:18px;font-weight:600;padding:18px 0 6px}.grp svg{width:28px;height:28px}
 .row{display:flex;align-items:center;gap:13px;width:100%;height:60px;overflow:hidden;transition:height .22s,opacity .16s}.row.gone{height:0;opacity:0}.row .c{--s:27px}.row span:nth-child(2){flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row i{display:block;font-size:14px}.row svg{width:30px;height:30px;color:var(--soft)}.row .r{text-align:right;width:58px}.row .r .n{font-size:20px}.due1{color:#E0B03A}.quiet{color:var(--mut)}
-/* the box at the bottom, as for "Stop this brew?" */
-#bar{position:absolute;left:10px;right:10px;bottom:10px;z-index:5;background:#323238;border-radius:20px;padding:4px 4px 4px 15px;min-height:68px;display:flex;align-items:center;gap:8px;font-weight:600}#bar.ask{display:block;padding:12px 6px 6px}#bar.ask p{margin:0 0 9px 9px}#bar i{display:block;font-size:14px;font-weight:400;color:#B5B2B5}#bar .x{width:44px;height:52px;text-align:center;color:#B5B2B5;font-size:26px;font-weight:400}#bar.ask .x{position:absolute;right:4px;top:4px}
-#bar .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}#bar .g{background:#4A4A51;border-radius:14px;height:50px;padding:0 16px;text-align:center;font-weight:500;font-size:16px}#bar>div:first-child{flex:1}
+/* popup, as the one for splitting */
+#dim{position:absolute;inset:0;z-index:5;background:#000a;display:grid;place-items:center;padding:18px}
+#pop{width:100%;max-width:360px;background:#232327;border-radius:24px;padding:20px 14px 14px;outline:0}
+#pop h2{margin:0 6px 3px;font-size:22px}#pop p{margin:0 6px 18px;color:var(--mut);font-size:16px}
+#pop .b{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;border-radius:15px;background:var(--chosen);padding:8px 16px;font-weight:600;margin-top:8px}#pop .b .n{margin-left:auto;font-size:20px}#pop .b.keep{background:none;justify-content:center;font-weight:500;min-height:52px;margin-top:4px}
+#pop .t{display:grid;grid-template-columns:1fr 1fr;gap:9px}#pop .t button{background:#323238;border-radius:18px;padding:16px 8px 13px;display:grid;justify-items:center;gap:9px;font-weight:600;border:2px solid transparent}#pop .t [aria-pressed=true]{background:var(--ink);color:#111}
+.bag{position:relative;width:66px;height:80px}.bag svg{position:absolute;inset:0;width:100%;height:100%}.bag .n{position:absolute;inset:34px 0 0;text-align:center;font-size:21px;color:var(--ink)}
+#pop .two{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}#pop .two button{height:56px;border-radius:15px;text-align:center;font-weight:600;font-size:18px;background:#38383D}#pop .two .go{background:#FF9C90;color:#111;border:0;transform:none;margin:0;width:auto}#pop .two .go:disabled{background:#38383D;color:var(--off);cursor:default}
 </style></head><body>
-<nav class="steps" id="steps"></nav><main id="ph"></main>
+<nav id="nav"></nav><main id="ph"></main>
 <script>{
 const ic=(p,w=64)=>`<svg class="ic" viewBox="0 0 ${w} 64" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${p}</svg>`;
 /* solid part, see-through part, fine line */
@@ -80,8 +88,10 @@ const grindText=(g,n)=>g?`1.${Math.floor(n/10)}.${n%10}`:(n/10).toFixed(1), last
 const tastes={Sour:'like lemon',Bitter:'like burnt toast',Dry:'like strong tea',Weak:'watery',Strong:'too intense',Flat:'little flavour',Sweet:'',Juicy:''};
 const first={brewer:0,grinder:0,grind:51,profile:0,tww:62,kettle:92,rating:'Great',words:['Sweet','Juicy'],note:'Let it cool a little first, it opens up a lot.',day:'Yesterday',beans:'15.0'};
 const start=()=>[{...first,grind:50,rating:'OK',words:['Sour'],note:'',day:'Today'},{...first},{...first,rating:null,words:[],note:'',kettle:null,day:'Today'}];
-let S,page,ask,gone,said;
-const reset=()=>{S={l:start(),at:1};page='list';ask=false;gone=null;said=null};reset();
+const V={button:1,popup:1},bin='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.500h16M9 6.500V4h6v2.500M6.200 6.500 7 20h10l.8-13.500M10.200 10.500v5.800M13.800 10.500v5.800"/></svg>';
+const bag=(g,f)=>`<span class="bag"><svg viewBox="0 0 66 80" aria-hidden="true"><path d="M10 14h46l6 60q.4 4-4 4H8q-4.400 0-4-4z" fill="#3a3a3e"/><path d="M${7.600-(1-f)*0} ${78-f*50}h${50.800}l${f*3.6} ${f*46}q.4 4-4 4H8q-4.400 0-4-4z" fill="#8A5733"/><path d="M10 4h46v8H10z" fill="#6C6B73"/></svg><span class="n">${g}</span></span>`;
+let S,page,ask,gone,back;
+const reset=()=>{S={l:start(),at:1};page='list';ask=false;gone=null;back=null};reset();
 const B=()=>S.l[S.at],circle=(r,x='')=>`<span class="c ${r||x||'none'}" aria-hidden="true"></span>`;
 const btn=(a,h,x='')=>`<button data-a="${a}" ${x}>${h}</button>`,on=b=>`aria-pressed="${!!b}"`;
 const row=i=>{const b=S.l[i];return btn('open '+i,`${circle(b.rating,'due')}<span>${b.rating?`<b style="font-weight:500">${b.rating}</b><span class="quiet">${b.words.length?', '+b.words.join(', ').toLowerCase():''}</span>`:'<span class="due1">Rate</span>'}<i>${b.day}</i></span>${grinders[b.grinder][1]}<span class="r"><span class="n">${grindText(b.grinder,b.grind)}</span><i>${b.beans} g</i></span>`,`class="row${gone===i?' gone':''}" ${gone===i?'inert':''}`)};
@@ -91,26 +101,29 @@ const rate=b=>`<div class="rate">${['Bad','OK','Great'].map(r=>btn('rate '+r,cir
 const pm=k=>`<span class="pm">${btn(k+' -1','−',`aria-label="${k} down"`)}${btn(k+' 1','+',`aria-label="${k} up"`)}</span>`;
 const pages={
  list:()=>`<div class="top">Brews</div><div class="mon mono">December</div><div class="grp">${brewers[0][1]}Kenya Kiambu Gititu Peaberry</div>${row(2)}${row(0)}${gone===1?'':`<div class="grp">${brewers[S.l[1].brewer][1]}Ethiopia Guji Shakiso Natural Anaerobic</div>`}${row(1)}`,
- brew:()=>{const b=B();return `<div class="bar">${btn('list','← Back')}${btn('edit','Edit')}</div><h1>${name()}</h1>${b.rating?`<div class="head">${circle(b.rating)}${b.rating}<i>${b.day.toLowerCase()}</i></div>${b.words.length?`<div class="words">${b.words.map(w=>`<span>${esc(w)}</span>`).join('')}</div>`:''}${b.note?`<p class="note">${esc(b.note)}</p>`:''}`:`<p style="margin:0 0 14px;color:var(--mut)">${b.day}</p>${rate(b)}`}
+ brew:()=>{const b=B();return `<div class="bar">${btn('list','← Back')}<span class="r2">${V.button===4?btn('ask',bin,'class="bin" aria-label="Delete this brew"'):''}${btn('edit','Edit')}</span></div><h1>${name()}</h1>${b.rating?`<div class="head">${circle(b.rating)}${b.rating}<i>${b.day.toLowerCase()}</i></div>${b.words.length?`<div class="words">${b.words.map(w=>`<span>${esc(w)}</span>`).join('')}</div>`:''}${b.note?`<p class="note">${esc(b.note)}</p>`:''}`:`<p style="margin:0 0 14px;color:var(--mut)">${b.day}</p>${rate(b)}`}
  <div class="gear"><div>${brewers[b.brewer][1]}${brewers[b.brewer][0]}</div><div>${grinders[b.grinder][1]}${grinders[b.grinder][0]}</div><div>${profiles[b.profile][1]}${profiles[b.profile][0]}</div></div>${measured(b)}`},
- edit:()=>{const b=B();return `<div class="bar one">${btn('done','Done')}</div><h1>${name()}</h1>${rate(b)}<div class="taste">${[...new Set([...Object.keys(tastes),...b.words])].map(w=>btn('word '+esc(w),esc(w)+(tastes[w]?`<i>${tastes[w]}</i>`:''),on(b.words.includes(w)))).join('')}</div>
+ edit:()=>{const b=B();return `${V.button===3?'<div style="height:16px"></div>':`<div class="bar ${V.button===2?'':'one'}">${V.button===2?btn('ask',bin,'class="bin l" aria-label="Delete this brew"'):''}${btn('done','Done')}</div>`}<h1>${name()}</h1>${rate(b)}<div class="taste">${[...new Set([...Object.keys(tastes),...b.words])].map(w=>btn('word '+esc(w),esc(w)+(tastes[w]?`<i>${tastes[w]}</i>`:''),on(b.words.includes(w)))).join('')}</div>
  <div class="own"><input id="own" placeholder="Your own word" aria-label="Your own word">${btn('own','+','aria-label="Add the word"')}</div><label>Note<input id="note" value="${esc(b.note)}" placeholder="Add"></label>
- <div class="box">${btn('pick brewer',brewers[b.brewer][1]+brewers[b.brewer][0]+'<span class="go"></span>')}${btn('pick grinder',grinders[b.grinder][1]+grinders[b.grinder][0]+'<span class="go"></span>')}<div>Grind<span class="n">${grindText(b.grinder,b.grind)}</span>${pm('grind')}</div>${btn('pick profile',profiles[b.profile][1]+profiles[b.profile][0]+'<span class="go"></span>')}<div>TWW<span class="n">${b.tww}<small>%</small></span>${pm('tww')}</div><div>Kettle${b.kettle?`<span class="n">${b.kettle}<small>°C</small></span>${pm('kettle')}`:btn('kettle 0','Add','class="add"')}</div></div>${btn('ask','Delete this brew','class="rare"')}`},
+ <div class="box">${btn('pick brewer',brewers[b.brewer][1]+brewers[b.brewer][0]+'<span class="go"></span>')}${btn('pick grinder',grinders[b.grinder][1]+grinders[b.grinder][0]+'<span class="go"></span>')}<div>Grind<span class="n">${grindText(b.grinder,b.grind)}</span>${pm('grind')}</div>${btn('pick profile',profiles[b.profile][1]+profiles[b.profile][0]+'<span class="go"></span>')}<div>TWW<span class="n">${b.tww}<small>%</small></span>${pm('tww')}</div><div>Kettle${b.kettle?`<span class="n">${b.kettle}<small>°C</small></span>${pm('kettle')}`:btn('kettle 0','Add','class="add"')}</div></div>${V.button===1?btn('ask',`<span class="bin">${bin}</span>Delete brew`,'class="wide"'):''}`},
  pick:()=>{const k=S.pick,b=B(),l={brewer:brewers,grinder:grinders,profile:profiles}[k];return `<div class="bar">${btn('edit','← Back')}</div><h2>${{brewer:'Brewer',grinder:'Grinder',profile:'Profile'}[k]}</h2><div class="pick ${k==='profile'?'p1':''}">${l.map((x,i)=>btn(`set ${i}`,x[1]+x[0]+(k==='profile'?`<span class="mono">${x[2]}</span>`:''),on(b[k]===i))).join('')}</div>`}};
 const name=()=>S.at===1?'Ethiopia Guji Shakiso Natural Anaerobic':'Kenya Kiambu Gititu Peaberry';
-const steps=[['Brew',()=>{page='brew'}],['Edit',()=>{page='edit'}],['Grinder',()=>{S.pick='grinder';page='pick'}],['Delete',()=>{page='edit';ask=true}],['Undo',()=>{remove(true)}]];
 let was='';
-function remove(back){page='list';ask=false;gone=S.at;said=back?`${B().beans.replace('.0','.5')} g back in the bag`:''}
-function draw(keep){const y=keep?$('.pg')?.scrollTop:0,now=page==='list'?0:page==='edit'&&ask?3:gone!==null?4:{brew:0,edit:1,pick:2}[page];
- const fresh=was!==page;was=page;const f=document.activeElement?.dataset?.a;
- $('#steps').innerHTML=steps.map((s,i)=>`<button data-s="${i}" ${on(page==='list'?(gone!==null&&i===4):i===now)}>${s[0]}</button>`).join('');
- const bar=ask?`<div id="bar" class="ask ${keep===2?'up':''}"><p>Delete this brew?<i>${B().day}, ${B().beans} g</i></p>${btn('no','×','class="x" aria-label="Keep it"')}<div class="two">${btn('del back','Put beans back','class="g"')}${btn('del','Beans used','class="g"')}</div></div>`:gone!==null&&page==='list'?`<div id="bar" class="up"><div>Brew deleted${said?`<i>${said}</i>`:''}</div>${btn('undo','Undo','class="g"')}${btn('bye','×','class="x" aria-label="Close"')}</div>`:'';
- $('#ph').innerHTML=`<div class="pg ${fresh?'in':''}">${pages[page]()}</div>${bar}`;if(y)$('.pg').scrollTop=y;if(keep&&f)document.querySelector(`#ph [data-a="${CSS.escape(f)}"]`)?.focus({preventScroll:true})}
+const foot=()=>page==='edit'&&V.button===3?`<div class="foot">${btn('ask',bin,'class="bin" aria-label="Delete this brew"')}${btn('done','Done')}</div>`:'';
+const popups={1:()=>`${btn('del back','Put beans back<span class="n">+15.5 g</span>','class="b"')}${btn('del','Beans used','class="b"')}${btn('no','Cancel','class="b keep"')}`,
+ 2:()=>`<div class="t">${btn('choose back',bag(164,.9)+'Put back',on(back===true))}${btn('choose used',bag(148,.74)+'Used',on(back===false))}</div><div class="two">${btn('no','Cancel')}${btn('del','Delete',`class="go" ${back===null?'disabled':''}`)}</div>`};
+function draw(keep){const y=keep?$('.pg')?.scrollTop:0,fresh=was!==page,f=document.activeElement?.dataset?.a;was=page;
+ $('#nav').innerHTML=[['button','Button',4],['popup','Popup',2]].map(([k,t,n])=>`<span>${t}</span>`+Array.from({length:n},(_,i)=>`<button data-v="${k} ${i+1}" aria-label="${t} ${i+1}" ${on(V[k]===i+1)}>${i+1}</button>`).join('')).join('');
+ $('#ph').innerHTML=`<div class="pg ${fresh?'in':''} ${foot()?'low':''}" ${ask?'inert':''}>${pages[page]()}</div>${foot()}${ask?`<div id="dim"><div id="pop" class="${keep===2?'up':''}" role="dialog" aria-modal="true" aria-labelledby="q" tabindex="-1"><h2 id="q">Delete this brew?</h2><p>${B().rating||'Not rated'}, ${B().day.toLowerCase()}</p>${popups[V.popup]()}</div></div>`:''}`;
+ if(y)$('.pg').scrollTop=y;if(keep===2)$('#pop').focus();else if(keep&&f)document.querySelector(`#ph [data-a="${CSS.escape(f)}"]`)?.focus({preventScroll:true})}
 const keepNote=()=>{const n=$('#note');if(n)B().note=n.value.trim()};
-document.addEventListener('click',e=>{const s=e.target.closest('[data-s]'),t=e.target.closest('[data-a]');keepNote();
- if(s){const i=+s.dataset.s;if(gone!==null||S.at!==1||i===0)reset();ask=false;steps[i][1]();draw(i===3?2:0);if(i===3)$('.pg').scrollTop=9999;return}
+document.addEventListener('click',e=>{const s=e.target.closest('[data-v]'),t=e.target.closest('[data-a]');keepNote();
+ if(s){const [k,n]=s.dataset.v.split(' ');V[k]=+n;if(gone!==null)reset();
+  if(k==='popup'){if(page==='list')page=V.button===4?'brew':'edit';ask=true;back=null;const y=$('.pg').scrollTop;draw(2);$('.pg').scrollTop=y||(page==='edit'?9999:0)}
+  else{ask=false;page=V.button===4?'brew':'edit';draw(0);if(V.button===1)$('.pg').scrollTop=9999}return}
+ if(e.target.id==='dim'){ask=false;return draw(1)}
  if(!t)return;const [a,...r]=t.dataset.a.split(' '),v=r.join(' '),b=B();let keep=1;
- if(a==='open'){S.at=+v;page='brew';gone=null;keep=0}else if(a==='list'){page='list';gone=null;keep=0}else if(a==='edit'){const p=page;page='edit';keep=0;if(p==='pick'){draw(0);$('.pg').scrollTop=S.y||0;return}}
+ if(a==='open'){S.at=+v;page='brew';keep=0}else if(a==='list'){page='list';keep=0}else if(a==='edit'){const p=page;page='edit';keep=0;if(p==='pick'){draw(0);$('.pg').scrollTop=S.y||0;return}}
  else if(a==='done'){page='brew';ask=false;keep=0}
  else if(a==='rate'){b.rating=v;if(page==='brew'){page='edit';keep=0}}
  else if(a==='word')b.words=b.words.includes(v)?b.words.filter(w=>w!==v):[...b.words,v];
@@ -118,10 +131,9 @@ document.addEventListener('click',e=>{const s=e.target.closest('[data-s]'),t=e.t
  else if(a==='grind')b.grind=Math.max(0,b.grind+ +v);else if(a==='tww')b.tww=Math.min(100,Math.max(0,b.tww+ +v));else if(a==='kettle')b.kettle=b.kettle?Math.min(100,Math.max(80,b.kettle+ +v)):93;
  else if(a==='pick'){S.pick=v;S.y=$('.pg').scrollTop;page='pick';keep=0}
  else if(a==='set'){const k=S.pick;if(k==='grinder'&&b.grinder!==+v)b.grind=last[+v];b[k]=+v;page='edit';draw(0);$('.pg').scrollTop=S.y||0;return}
- else if(a==='ask'){ask=true;keep=2}else if(a==='no')ask=false;
- else if(a==='del'){const i=S.at;remove(!!v);gone=null;const s0=said;draw(0);requestAnimationFrame(()=>requestAnimationFrame(()=>{gone=i;said=s0;$(`[data-a="open ${i}"]`).classList.add('gone');setTimeout(()=>{if(gone===i&&page==='list')draw(1)},240)}));return}
- else if(a==='undo'){const i=gone;const q=$(`[data-a="open ${i}"]`);gone=null;q.classList.remove('gone');setTimeout(()=>draw(1),240);$('#bar').remove();return}else if(a==='bye'){$('#bar').remove();return}
+ else if(a==='ask'){ask=true;back=null;keep=2}else if(a==='no')ask=false;else if(a==='choose')back=v==='back';
+ else if(a==='del'){const i=S.at;page='list';ask=false;gone=null;draw(0);setTimeout(()=>{if(page!=='list')return;gone=i;$(`[data-a="open ${i}"]`).classList.add('gone');setTimeout(()=>{if(gone===i&&page==='list')draw(1)},240)},160);return}
  draw(keep)});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='own')$('[data-a=own]').click()});
-steps[0][1]();draw(0);
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='own')$('[data-a=own]').click();if(e.key==='Escape'&&ask){ask=false;draw(1)}});
+page='edit';draw(0);$('.pg').scrollTop=9999;
 }</script></body></html>
