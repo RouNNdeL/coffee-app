@@ -140,7 +140,7 @@ private fun LazyListScope.tiles(l: List<CoffeeView>, today: LocalDate, open: (Lo
     }
 }
 
-interface CoffeeActions { fun back(); fun edit(); fun brew(); fun split(b: Bag); fun takeOut(b: Bag); fun pick(b: Bag); fun openBrew(id: Long) }
+interface CoffeeActions { fun back(); fun edit(); fun brew(); /** False: not now, a brew is running. */ fun split(b: Bag): Boolean; fun takeOut(b: Bag); fun pick(b: Bag); fun openBrew(id: Long) }
 private fun CoffeeView.details(today: LocalDate) = (listOf(Info.Process, Info.Country, Info.Region, Info.Farm, Info.Variety, Info.Altitude, Info.Harvest, Info.Roaster, Info.RoastedFor, Info.Score).map { it.label to Facts.shown(it, coffee.fact(it)) } + listOf("In all" to if (count > 1) "$totalG g in $count bags" else "", "Decaf" to if (coffee.decaf) "Yes" else "", "Roasted" to ((large ?: frozen.firstOrNull() ?: bags.maxByOrNull { it.id })?.roasted?.let { if (it.year == today.year) it.short() else "${it.short()} ${it.year}" } ?: ""))).filter { it.second.isNotBlank() }
 
 /** One coffee: its bags, what can be done with them, and all its brews. [look0]: a frozen bag that's only looked at. [latest]: it's the large card on the first page. */
@@ -174,7 +174,7 @@ private fun CoffeeView.details(today: LocalDate) = (listOf(Info.Process, Info.Co
                 items(brews, { it.key }) { LineView(it, today, {}, on::openBrew) }
             }
         }
-        if (ask) WhichBag(v.open.filter { it.leftTenths > 0 }.inOrder(), button, today, { ask = false }) { ask = false; on.split(it) }
+        if (ask) WhichBag(v.open.filter { it.leftTenths > 0 }.inOrder(), button, today, { ask = false }) { if (!on.split(it)) ask = false }
     }
 }
 /** Only whose page it is, the whole address is long. */
@@ -187,12 +187,12 @@ private fun CoffeeView.details(today: LocalDate) = (listOf(Info.Process, Info.Co
     Layout({
         Box(Modifier.background(Color(0xAA000000)).tap("Close", onClick = close))
         @OptIn(ExperimentalLayoutApi::class) FlowRow(Modifier.background(bg, CARD).padding(8.dp), Arrangement.spacedBy(4.dp)) {
-            bags.forEach { b -> Column(Modifier.width(84.dp).tap(if (b.wasFrozen) "${b.shownLeft} g, can't be frozen again" else "Split the bag with ${b.shownLeft} g", !b.wasFrozen) { pick(b) }.padding(6.dp, 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            bags.forEach { b -> Column(Modifier.width(84.dp).origin(bg).tap(if (b.wasFrozen) "${b.shownLeft} g, can't be frozen again" else "Split the bag with ${b.shownLeft} g", !b.wasFrozen) { pick(b) }.padding(6.dp, 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(contentAlignment = Alignment.TopCenter) { BagPicture(b.shownLeft, g(b.startTenths), modifier = Modifier.alpha(if (b.wasFrozen) .35f else 1f)); if (b.wasFrozen) Ic(R.drawable.ic_flake, 23, C.ice, Modifier.padding(top = 16.dp)) }
                 b.ageDays(today)?.let { T(if (it == 1) "1 day" else "$it days", 14, if (b.wasFrozen) Color(0xFFA3A1A5) else Color(0xFFD8D5D6), modifier = Modifier.padding(top = 5.dp), lines = 1) }
             } }
         }
-        Canvas(Modifier.size(18.dp, 9.dp)) { drawPath(Path().apply { moveTo(0f, size.height); lineTo(size.width / 2, 0f); lineTo(size.width, size.height); close() }, bg) }
+        Canvas(Modifier.size(18.dp, 9.dp)) { drawPath(Path().apply { moveTo(0f, size.height); lineTo(size.width / 2, 0f); lineTo(size.width, size.height); this.close() }, bg) }
     }, Modifier.fillMaxSize()) { m, c ->
         val edge = 18.dp.roundToPx(); val gap = 12.dp.roundToPx(); val scrim = m[0].measure(Constraints.fixed(c.maxWidth, c.maxHeight)); val pop = m[1].measure(Constraints(maxWidth = c.maxWidth - 2 * edge)); val tip = m[2].measure(Constraints())
         layout(c.maxWidth, c.maxHeight) {

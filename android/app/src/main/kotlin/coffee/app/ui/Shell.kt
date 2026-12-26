@@ -99,7 +99,7 @@ private fun place(depth: Int, p: Page) = "$depth $p"
                 is Page.Pours -> lib.profiles.find { it.id == page.id }?.let { p -> ProfilePage(p, lib.profiles.size == 1, nav::back, { launch { k.repo.saveProfile(it) } }) { launch { if (k.repo.deleteProfile(p.id)) { nav.back(); notice = Notice("Deleted ${p.name}", "Undo") { launch { k.repo.saveProfile(p) } } } } } }
                 is Page.One -> lib.coffee(page.id)?.let { v -> CoffeePage(v, lib.latest?.coffee?.id == v.coffee.id, page.look, day, room, object : CoffeeActions {
                     override fun back() = nav.back(); override fun edit() = nav.go(Page.Edit(page.id)); override fun brew() = brewNow(page.id)
-                    override fun split(b: Bag) { if (running != null) stop = true else { k.ready(); k.splitter.start(b); nav.go(Page.Split) } }
+                    override fun split(b: Bag): Boolean { if (running != null) stop = true else { k.ready(); k.splitter.start(b); nav.go(Page.Split) }; return running == null }
                     override fun takeOut(b: Bag) = launch { k.repo.takeOut(b.id) }; override fun pick(b: Bag) = launch { k.repo.pick(b.id) }; override fun openBrew(id: Long) = nav.go(Page.Brew(id))
                 }) }
                 is Page.Edit -> lib.coffee(page.id)?.let { v -> EditPage(v, lib, day, running?.bagId, object : EditActions {

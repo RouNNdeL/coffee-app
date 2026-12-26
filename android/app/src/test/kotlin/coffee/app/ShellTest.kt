@@ -218,10 +218,23 @@ class ShellTest {
         // back again before it has arrived
         c.mainClock.autoAdvance = false; c.runOnUiThread { nav.back() }; c.mainClock.advanceTimeBy(100); c.runOnUiThread { nav.go(Page.One(5)) }; c.mainClock.advanceTimeBy(60); c.runOnUiThread { nav.back() }; c.mainClock.autoAdvance = true; c.waitForIdle(); c.onAllNodesWithText("Archive").assertCountEquals(1)
     }
+    /** How much of a colour, or of its dimmed version behind a popup, is seen in every single frame of a change, in the upper part of the page. */
+    private fun seen(color: Long, start: () -> Unit): List<Pair<Int, Int>> { c.waitForIdle(); c.mainClock.autoAdvance = false; start(); val full = (color and 0xFFFFFF).toInt()
+        val l = List(34) { c.mainClock.advanceTimeByFrame(); c.waitForIdle(); val p = c.onRoot().captureToImage().asAndroidBitmap(); var bright = 0; var dim = 0
+            for (y in 0 until p.height / 2 step 6) for (x in 0 until p.width step 6) { val q = p.getPixel(x, y) and 0xFFFFFF; if (q == full) bright++ else if (listOf(16, 8, 0).all { s -> kotlin.math.abs((q shr s and 255) - (full shr s and 255) / 3) <= 3 } && q != 0) dim++ }; bright to dim }
+        c.mainClock.autoAdvance = true; c.waitForIdle(); return l }
+    @Test fun `the page below never shines through one that grows over it`() {
+        fun ok(name: String, l: List<Pair<Int, Int>>) { val b = l.map { it.first }; assertTrue("$name $l", b.first() + l.first().second > 100 && b.last() == 0 && b.dropWhile { it == 0 }.zipWithNext().all { (x, y) -> y <= x + 2 } && (l.first().second == 0 || b.all { it < 50 })) }
+        open(); see("Coffees"); c.runOnUiThread { nav.go(Page.One(2)) }; see("Split"); ok("split", seen(0xFF9C1F36) { c.onNodeWithText("Split").performClick() }); backKey(); see("Details")
+        ok("brew", seen(0xFF9C1F36) { c.onNodeWithText("Brew").performClick() }); see("Weigh beans"); holder.leave(); c.runOnUiThread { nav.tab(Page.Coffees); nav.go(Page.One(1)) }; see("Split"); tap("Split")
+        // it's still open once it has been drawn
+        repeat(3) { c.onRoot().captureToImage(); c.mainClock.advanceTimeBy(200); c.waitForIdle() }; c.onNodeWithContentDescription("Split the bag with 148 g").assertIsDisplayed()
+        ok("one of two bags", seen(0xFF5B2E6E) { c.onNodeWithContentDescription("Split the bag with 148 g").performClick() }); assertEquals(Page.Split, nav.page)
+    }
     @Test fun `other pages move too, and back is the same spot`() {
         open(); see("Coffees"); c.onNode(hasScrollToIndexAction()).performScrollToIndex(4); c.waitForIdle(); val y = { c.onNodeWithText("Archive").fetchSemanticsNode().boundsInRoot.top }; val was = y()
         c.runOnUiThread { nav.go(Page.One(4)) }; see("Take it out"); backKey(); see("Archive"); assertEquals(was, y())
-        c.runOnUiThread { nav.go(Page.One(1)) }; see("Split"); way("edit-open") { c.runOnUiThread { nav.go(Page.Edit(1)) } }; way("edit-back") { c.runOnUiThread { nav.back() } }; way("details") { c.onNodeWithText("Details").performClick() }; see("Gititu factory")
+        c.runOnUiThread { nav.go(Page.One(1)) }; see("Split"); tap("Split"); c.picture("app/06b-popup"); way("popup") { c.onNodeWithContentDescription("Split the bag with 148 g").performClick() }; backKey(); see("Split"); way("edit-open") { c.runOnUiThread { nav.go(Page.Edit(1)) } }; way("edit-back") { c.runOnUiThread { nav.back() } }; way("details") { c.onNodeWithText("Details").performClick() }; see("Gititu factory")
         way("brew") { c.onNodeWithText("Brew").performClick() }; see("Weigh beans"); way("brew-back") { holder.leave(); c.runOnUiThread { nav.back() } }; see("Split"); c.onAllNodesWithText("Weigh beans").assertCountEquals(0)
         way("row-open") { c.onAllNodesWithText("Great", substring = true).onFirst().performScrollTo().performClick() }; assertTrue(nav.page is Page.Brew); way("row-back") { c.runOnUiThread { nav.back() } }; see("Split")
         c.runOnUiThread { nav.tab(Page.Settings) }; tap("Pour profiles"); way("profile") { c.onNodeWithText("3x 6x 15x").performClick() }; see("Pour 1"); way("profile-back") { c.runOnUiThread { nav.back() } }; c.onNodeWithText("New profile").assertExists()

@@ -265,6 +265,7 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
   - Brew, Split, New and the strip of a running brew: that page grows out of the button over the page before. Leaving it is at once, since pages that hold on to the scale, a tag or the camera are never there twice.
   - Tabs slide sideways in their order. Edit, Filter and a coffee opened from a brew come in from the right over the page before, and leave the same way.
   - Details and the lines in Settings fold out. The tabs and the strip above them slide in and out.
+  - The page below stays as it was (also dimmed, with the popup of Split) until the new one covers it, and never shines through.
   - Tried and dropped: a small sideways move while fading (nobody sees it), ratings and icons flying on their own.
   - The numbers and dials of a brew are not part of this and never wait for an animation.
 - **Archive:** coffees that have run out, reached from the end of the coffees screen. Name, process, when it was finished, and its latest ratings, by year, newest first. 

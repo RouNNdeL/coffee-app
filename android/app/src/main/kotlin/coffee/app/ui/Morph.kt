@@ -59,7 +59,8 @@ val LocalOrigin = staticCompositionLocalOf { Origin() }
     LaunchedEffect(Unit) { a.animateTo(1f, tween(TIME + 40, easing = FastOutSlowInEasing)); there() }
     // nothing goes through to the page below
     Box(Modifier.fillMaxSize().onGloballyPositioned { at = it.positionInRoot() }.pointerInput(Unit) { }.drawWithContent {
-        val t = a.value; if (t >= 1f) return@drawWithContent drawContent()
+        // the page below is still there for a moment after this one has arrived
+        val t = a.value; if (t >= 1f) { drawRect(Color.Black); return@drawWithContent drawContent() }
         val r = lerp(from?.translate(-at) ?: Rect(0f, size.height, size.width, size.height), Rect(Offset.Zero, size), t); path.rewind(); path.addRoundRect(RoundRect(r, CornerRadius(15.dp.toPx() * (1 - t))))
         clipPath(path) { drawRect(Color.Black); this@drawWithContent.drawContent(); if (from != null) drawRect(color, alpha = (1.15f - t * 1.7f).coerceIn(0f, 1f)) }
     }) { content() }
