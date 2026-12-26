@@ -66,7 +66,7 @@ fun BrewHolder.actions(leave: () -> Unit) = object : BrewActions {
         })) {
             if (!(low && small)) Canvas(Modifier.fillMaxSize()) {
                 val rings = f.rings.mapIndexed { i, r -> if (i == 1 && r.grind != null) r.copy(value = grind.value.toDouble()) else r }
-                inDp { c -> paint.draw(c, w, top, q, rings, soft); paint.pointer(c, w, top) }
+                inDp { c -> paint.draw(c, w, top, q, size.height / density, rings, soft); paint.pointer(c, w, top) }
             }
             if (!low) StepRing(b.step, w, top, Modifier.fillMaxWidth().height(120.dp))
             val pad = if (low && small) 52f else top + w * .06f + q * if (b.step == Step.Heat || b.step == Step.Pour) 182 else 98

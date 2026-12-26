@@ -123,7 +123,7 @@ private val SPLIT_ICONS = listOf(R.drawable.ic_split_bag, R.drawable.ic_step_bea
     BoxWithConstraints(Modifier.fillMaxSize(), Alignment.TopCenter) {
         val w = minOf(maxWidth.value, 430f); val h = maxHeight.value; val top = if (h < 700) 72f else 88f; val paint = rememberDial(); val linked = link == Link.On; val soft by soften(s.shown / 10.0, s.made.size)
         Box(Modifier.width(w.dp).fillMaxHeight()) {
-            val ring = Ring(0.0, 30 / 45.0, 1.0, 10.0, bands = listOf(1e4 to Tone.Beans)); Canvas(Modifier.fillMaxSize()) { inDp { c -> paint.draw(c, w, top, dialScale(h), listOf(ring), soft); paint.pointer(c, w, top) } }
+            val ring = Ring(0.0, 30 / 45.0, 1.0, 10.0, bands = listOf(1e4 to Tone.Beans)); Canvas(Modifier.fillMaxSize()) { inDp { c -> paint.draw(c, w, top, dialScale(h), size.height / density, listOf(ring), soft); paint.pointer(c, w, top) } }
             val n = when (s.phase) { Fill.Wait, Fill.Taring -> 0; Fill.Fill -> 1; else -> 2 }
             StepRing(n, listOf("Empty bag", "Fill", if (s.phase == Fill.Saved) "Saved" else "Scan tag")[n], if (s.phase == Fill.Saved) SPLIT_ICONS.dropLast(1) + R.drawable.ic_split_saved else SPLIT_ICONS, SPLIT_COLORS, w, top, Modifier.fillMaxWidth().height(120.dp))
             Column(Modifier.fillMaxSize().padding(18.dp, 90.dp, 18.dp, 16.dp)) {

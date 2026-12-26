@@ -35,15 +35,17 @@ private val Tone.argb get() = when (this) {
 class DialPainter(private val medium: Typeface, private val bold: Typeface) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG); private val oval = RectF()
 
-    /** [first]: what the outer ring shows right now, a little behind the number. [start]: the grind map, where the setting under the pointer lights up. */
-    fun draw(c: Canvas, w: Float, top: Float, q: Float, rings: List<Ring>, first: Double, start: Boolean = false) {
+    /** [bottom]: where the screen ends, everything below the rings belongs to the dial. [first]: what the outer ring shows right now, a little behind the number. [start]: the grind map, where the setting under the pointer lights up. */
+    fun draw(c: Canvas, w: Float, top: Float, q: Float, bottom: Float, rings: List<Ring>, first: Double, start: Boolean = false) {
         val r0 = w * RIM; val cx = w / 2; val cy = top + r0; val up = -PI / 2
-        fill(0xFF151516.toInt()); c.drawCircle(cx, cy, r0 + 12, p); line(0xFF38383B.toInt(), 1.5f); c.drawCircle(cx, cy, r0 + 12, p)
+        // Only the upper half of a ring is ever seen. From its middle down the sides go straight, or its lower end would show on a tall, narrow screen.
+        fun dome(r: Float) { val t = Path(); t.moveTo(cx - r, max(cy, bottom) + 9); t.lineTo(cx - r, cy); t.arcTo(RectF(cx - r, cy - r, cx + r, cy + r), 180f, 180f); t.lineTo(cx + r, max(cy, bottom) + 9); c.drawPath(t, p) }
+        fill(0xFF151516.toInt()); dome(r0 + 12); line(0xFF38383B.toInt(), 1.5f); dome(r0 + 12)
         rings.forEachIndexed { ix, o ->
             val v = if (ix == 0) first else o.value; val r = r0 + 7 - ix * 112 * q; val z = q * if (ix > 0) .84f else 1f
             val lim = asin(min(.985f, (w / 2 + 45) / (r - 90 * z)).toDouble()); val k = o.per * PI / 180 * if (ix > 0) 1.18 else 1.0
             fun an(x: Double) = (x - v) * k + up
-            if (ix > 0) { line(0xFF38383B.toInt(), 1.5f); c.drawCircle(cx, cy, r + 6, p) }
+            if (ix > 0) { line(0xFF38383B.toInt(), 1.5f); dome(r + 6) }
             fun band(from: Double, to: Double, color: Int) {
                 val a = max(an(from), up - lim); val b = min(an(to), up + lim); if (b <= a) return
                 line(color, 28 * z); val e = r - 14 * z; oval.set(cx - e, cy - e, cx + e, cy + e)

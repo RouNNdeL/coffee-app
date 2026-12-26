@@ -45,7 +45,7 @@ private const val PER_ROW = 7
     val paint = rememberDial(); val ring = Ring(turn.value.toDouble(), scale.degrees(), 1.0, 1.0, min = scale.range.first.toDouble(), max = scale.range.last.toDouble(), grind = scale)
     Box(Modifier.width(w.dp).fillMaxHeight()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = h.dp).height(IntrinsicSize.Max).drawBehind { val d = this
-            d.inDp { c -> paint.draw(c, w, top, q, listOf(ring), ring.value, true); paint.pointer(c, w, top) }
+            d.inDp { c -> paint.draw(c, w, top, q, d.size.height / d.density, listOf(ring), ring.value, true); paint.pointer(c, w, top) }
             // the small circles are only an overview: at most twelve per setting
             val r0 = w * RIM; val cy = top + r0
             at.forEach { (g, l) ->

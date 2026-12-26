@@ -48,6 +48,7 @@ class BrewScreenTest {
     private fun all(suffix: String) { val l = states(); screen(Bag(10, 1, 2500, 2460)); l.forEach { (n, b) -> link = if (n == "22-lost") Link.Connecting else Link.On; set(b); c.picture("brew$suffix/$n") } }
 
     @Test fun `all steps`() = all("")
+    @Test @Config(qualifiers = "w360dp-h800dp-xhdpi") fun `a tall, narrow phone`() { val l = states(); screen(); listOf("11-cooling", "18-pour").forEach { set(l[it]!!); c.picture("brew-tall/$it") } }
     @Test @Config(qualifiers = "w360dp-h616dp-xhdpi") fun `all steps on a small phone`() = all("-small")
 
     @Test fun `buttons`() {
