@@ -203,6 +203,13 @@ class ShellTest {
         nav.tab(Page.Coffees); see("Only in the freezer"); c.onAllNodesWithText("Brew").onFirst().performClick(); c.waitForIdle(); assertEquals(1L, holder.brew.value!!.coffeeId); assertEquals(Page.Flow, nav.page)
     }
     /** Pictures on the way from one page to the next. */
+    @Test fun `from tab to tab is over in a fifth of a second`() {
+        open(); fun at(t: String) = c.onNodeWithText(t).fetchSemanticsNode().positionInRoot.x
+        fun quick(p: Page, old: String, new: String) { see(old); c.mainClock.autoAdvance = false; c.runOnUiThread { nav.tab(p) }; repeat(14) { c.mainClock.advanceTimeByFrame(); c.waitForIdle() }
+            c.onAllNodesWithText(old).fetchSemanticsNodes().forEach { assertTrue(it.boundsInRoot.isEmpty) }; val x = at(new); c.mainClock.autoAdvance = true; c.waitForIdle(); assertEquals(at(new), x, .5f) }
+        quick(Page.Settings, "Only in the freezer", "Gear"); quick(Page.Brews, "Gear", "December"); quick(Page.Coffees, "December", "Only in the freezer")
+    }
+
     private fun way(name: String, start: () -> Unit) {
         c.waitForIdle(); c.mainClock.autoAdvance = false; start(); var at = 0L
         listOf(32L, 80L, 144L, 208L, 288L).forEach { t -> c.mainClock.advanceTimeBy(t - at); at = t; val f = File("build/pictures/way/$name-$t.png"); f.parentFile!!.mkdirs(); f.outputStream().use { c.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }

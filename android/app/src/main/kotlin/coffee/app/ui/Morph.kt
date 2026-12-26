@@ -23,6 +23,8 @@ val LocalMotion = staticCompositionLocalOf { true }
 private class Morph(val shared: SharedTransitionScope, val visible: AnimatedVisibilityScope)
 private val LocalMorph = compositionLocalOf<Morph?> { null }
 private const val TIME = 340
+/** From tab to tab: used all the time, so it sets off at full speed and is over before anyone waits for it. */
+private const val TAB = 180
 private val MOVE = BoundsTransform { _, _ -> tween(TIME, easing = FastOutSlowInEasing) }
 
 private val ORDER = listOf(Page.Coffees, Page.Brews, Page.Settings)
@@ -32,7 +34,7 @@ private fun grows(deep: Page, from: Page) = when (deep) { is Page.One -> from is
 private fun change(moves: Boolean, from: Pair<Int, Page>, to: Pair<Int, Page>): ContentTransform {
     val (d0, a) = from; val (d1, b) = to; val t = tween<IntOffset>(TIME, easing = FastOutSlowInEasing); val top = d1.toFloat()
     return if (!moves || a is Page.One && b is Page.One && a.id == b.id) ContentTransform(EnterTransition.None, ExitTransition.None, top, null)
-    else if (a in ORDER && b in ORDER) { val s = if (ORDER.indexOf(b) > ORDER.indexOf(a)) 1 else -1; ContentTransform(slideInHorizontally(t) { it * s }, slideOutHorizontally(t) { -it * s }, top, null) }
+    else if (a in ORDER && b in ORDER) { val s = if (ORDER.indexOf(b) > ORDER.indexOf(a)) 1 else -1; val q = tween<IntOffset>(TAB, easing = LinearOutSlowInEasing); ContentTransform(slideInHorizontally(q) { it * s }, slideOutHorizontally(q) { -it * s }, top, null) }
     else if (d1 > d0 && grows(b, a) || d1 < d0 && grows(a, b)) ContentTransform(fadeIn(tween(190, 60)), fadeOut(tween(if (a is Page.One || b is Page.One) 110 else 240)), top, null)
     else if (d1 >= d0) ContentTransform(slideInHorizontally(t) { it }, slideOutHorizontally(t) { -it / 4 } + fadeOut(tween(TIME), .35f), top, null)
     else ContentTransform(slideInHorizontally(t) { -it / 4 } + fadeIn(tween(TIME), .35f), slideOutHorizontally(t) { it }, top, null)
