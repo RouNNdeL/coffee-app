@@ -86,6 +86,9 @@ class Converters {
 
     @Query("select * from DrawRow") suspend fun draws(): List<DrawRow>
     @Query("delete from DrawRow") suspend fun dropDraws()
+    @Query("select * from DrawRow where brewId = :id") suspend fun draws(id: Long): List<DrawRow>
+    @Query("delete from DrawRow where brewId = :id") suspend fun dropDraws(id: Long)
+    @Query("delete from BrewRow where id = :id") suspend fun dropBrew(id: Long)
     @Query("delete from BrewRow") suspend fun dropBrews()
     @Query("delete from BagRow") suspend fun dropBags()
     @Query("delete from Coffee") suspend fun dropCoffees()

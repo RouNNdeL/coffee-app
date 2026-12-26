@@ -32,7 +32,7 @@ class CoffeeApp : Application() {
         splitter = Splitter(repo, scale, scope)
         holder = BrewHolder(repo, scale, thermometer, File(filesDir, "brew.json"), scope,
             onSaved = { row -> reminder.plan(row, repo.library.value.coffee(row.coffeeId)?.coffee?.name.orEmpty(), repo.library.value.settings.reminderMin) },
-            onReady = { getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 180, 120, 180), -1)) })
+            onReady = { getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 180, 120, 180), -1)) }, onUndone = { reminder.cancel() })
         server = Server(db, repo, getSharedPreferences("server", MODE_PRIVATE), scope, filesDir, { holder.brew.value != null || splitter.state.value != null })
         scope.launch { repo.prepare(); repo.library.first { it.loaded }; holder.resume() }
         scope.launch { holder.brew.map { it?.live == true }.distinctUntilChanged().filter { it }.collect { keepAlive() } }

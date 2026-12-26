@@ -28,9 +28,9 @@ class HolderTest {
         val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), Db::class.java).allowMainThreadQueries().setQueryExecutor { it.run() }.setTransactionExecutor { it.run() }.build()
         val bg = t.backgroundScope
         val repo = Repo(db, bg, now); val dot = FakeDot(bg, now); val bbq = FakeThermo()
-        val file = File(dir.root, "brew.json"); var ready = 0; val saved = mutableListOf<BrewRow>()
+        val file = File(dir.root, "brew.json"); var ready = 0; var undone = 0; val saved = mutableListOf<BrewRow>()
         var life = CoroutineScope(bg.coroutineContext + SupervisorJob(bg.coroutineContext[Job]))
-        fun make() = BrewHolder(repo, Scale(dot, life, now), Thermometer(bbq, life), file, life, now, { saved += it }, { ready++ })
+        fun make() = BrewHolder(repo, Scale(dot, life, now), Thermometer(bbq, life), file, life, now, { saved += it }, { ready++ }, { undone++ })
         var h = make(); var coffee = 0L; var bag = 0L
         val b get() = h.brew.value!!
 
@@ -101,8 +101,22 @@ class HolderTest {
         open(); toHeat(); val was = b; wait(1.5); restart(); assertEquals(was.dose, b.dose); assertEquals(was.mixed, b.mixed); assertEquals(Step.Heat, b.step)
     }
 
-    @Test fun `back never stops a running pour`() = kitchen {
-        open(); toPour(); pour(45.0); h.back(); wait(1.0); assertEquals(Step.Pour, b.step); pour(5.0); assertEquals("50", b.face(now(), true).number)
+    @Test fun `a pour that started by itself, back, and once more`() = kitchen {
+        open(); toPour(); pour(5.0); assertEquals(Phase.Running, b.track!!.phase); h.back(); wait(2.0)
+        assertEquals(Step.Ground, b.step); assertNull(b.track); assertEquals(1, dot.stage); assertEquals("Keep 14.8 g", b.face(now(), true).next); assertEquals(150, b.dose)
+        put(700.0, 3.0); assertEquals(Step.Ground, b.step); next(4.0); assertEquals(Phase.Armed, b.track!!.phase); assertEquals("0", b.face(now(), true).number)
+        pour(45.0); until(33.0); pour(44.0); until(64.0); pour(134.0); until(120.0); dot.load = 0.0; wait(4.0)
+        val r = row(); assertEquals(listOf(45, 89, 223), r.pours.map { it.tenths / 10 }); assertEquals(120.0, r.seconds, 1.0); assertEquals(150, r.dose); assertEquals(148, r.ground)
+        assertEquals(1, repo.library.value.brews.size)
+    }
+
+    @Test fun `a brew that ended by itself is taken back from the summary`() = kitchen {
+        open(190); toPour(); pour(8.0); dot.load = 0.0; wait(25.0); assertEquals(Step.Done, b.step); assertNotNull(h.askEmpty.value); row()
+        h.back(); wait(1.0); assertEquals(Step.Ground, b.step); assertEquals(148, b.ground); assertNull(h.last.value); assertNull(h.askEmpty.value); assertEquals(1, undone)
+        repo.library.first { it.brews.isEmpty() && it.bag(bag)!!.usedTenths == 0 }; assertNull(repo.library.value.bag(bag)!!.emptied); assertTrue(db.rows().draws().isEmpty())
+        wait(70.0); assertEquals(Link.On, dot.link.value)
+        put(520.0); next(4.0); pour(45.0); until(33.0); pour(44.0); until(64.0); pour(134.0); until(120.0); dot.load = 0.0; wait(4.0)
+        assertEquals(2230, row().tenths); assertEquals(1, repo.library.value.brews.size); assertEquals(35, repo.library.first { it.bag(bag)!!.usedTenths > 0 }.bag(bag)!!.leftTenths)
     }
 
     @Test fun `back before the pour puts the scale back to weighing`() = kitchen {

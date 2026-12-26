@@ -61,7 +61,8 @@ class BrewScreenTest {
         assertEquals(listOf("tare", "next", "leave", "back", "strength 5", "target -1", "grind 17"), did); assertEquals(17, brew.grind)
     }
     @Test fun `nothing to press by mistake while pouring`() {
-        screen(); set(states()["18-pour"]!!); c.waitForIdle(); c.onNodeWithContentDescription("Back").assertDoesNotExist(); c.onNodeWithText("Next").assertDoesNotExist(); c.onNodeWithText("Tare").assertDoesNotExist(); c.onNodeWithText("70 g").assertExists()
+        screen(); set(states()["18-pour"]!!); c.waitForIdle(); c.onNodeWithText("Next").assertDoesNotExist(); c.onNodeWithText("Tare").assertDoesNotExist(); c.onNodeWithText("70 g").assertExists()
+        c.onNodeWithContentDescription("Back").performClick(); set(states()["23-done"]!!.let { (b, t) -> b.copy(savedId = 7) to t }); c.waitForIdle(); c.onNodeWithContentDescription("Back").performClick(); assertEquals(listOf("back", "back"), did); c.picture("brew/25-done-back")
     }
     @Test fun `the grind dial follows the finger and stops on whole settings`() {
         screen(); set(states()["11-cooling"]!!); c.waitForIdle()

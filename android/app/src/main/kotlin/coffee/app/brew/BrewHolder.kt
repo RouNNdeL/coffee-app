@@ -14,7 +14,7 @@ import java.io.File
 class BrewHolder(
     private val repo: Repo, private val scale: Scale, private val thermo: Thermometer, private val file: File,
     private val scope: CoroutineScope, private val now: () -> Long = System::currentTimeMillis,
-    private val onSaved: (BrewRow) -> Unit = {}, private val onReady: () -> Unit = {},
+    private val onSaved: (BrewRow) -> Unit = {}, private val onReady: () -> Unit = {}, private val onUndone: () -> Unit = {},
 ) {
     private val _brew = MutableStateFlow<Brew?>(null)
     val brew: StateFlow<Brew?> = _brew
@@ -121,10 +121,22 @@ class BrewHolder(
     fun target(by: Int) = change { it.copy(target = (it.target + by).coerceIn(80, 100)) }
 
     fun tare() { scope.launch { val b = _brew.value ?: return@launch; if (b.canTare && scale.tare()) change { if (it.step == b.step) it.tare() else it } } }
+    /** One step back, at any time. A finished brew leaves the history again, and its beans go back into the bag. */
     fun back() {
         val b = _brew.value ?: return; val n = b.back(); if (n === b) return
+        if (b.step == Step.Done) return undo(b.savedId!!)
         set(n)
         if (b.step == Step.Pour) { tracker = null; armed = false; scope.launch { scale.rest() } }
+    }
+    private fun undo(id: Long) {
+        scope.launch {
+            saving.lock()
+            try {
+                val b = _brew.value?.takeIf { it.savedId == id } ?: return@launch
+                repo.undo(id); last.value = null; askEmpty.value = null; set(b.back()); onUndone()
+            } finally { saving.unlock() }
+            scale.connect(); thermo.connect()
+        }
     }
     fun next() {
         val b = _brew.value ?: return

@@ -88,6 +88,11 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
         b.mixed?.let { m -> settings { it.copy(lastMix = m.strength) } }
         row.copy(id = id)
     }
+    /** Takes a brew back that was only just saved: its beans are in the bags again. */
+    suspend fun undo(brewId: Long) = db.withTransaction {
+        rows.draws(brewId).forEach { d -> rows.bag(d.bagId)?.let { r -> rows.set(r.copy(usedTenths = r.usedTenths - d.tenths, emptied = if (d.finished) null else r.emptied)) } }
+        rows.dropDraws(brewId); rows.dropBrew(brewId)
+    }
     /** Stopped, but the beans are used. */
     suspend fun use(b: Brew) = db.withTransaction { take(b, now()); Unit }
     private suspend fun take(b: Brew, at: Long): List<Draw> {

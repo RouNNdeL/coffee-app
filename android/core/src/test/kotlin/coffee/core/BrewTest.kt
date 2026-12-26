@@ -43,11 +43,40 @@ class BrewTest {
     }
 
     @Test fun `back keeps what was measured until the next tare`() {
-        val b = dosed.back()
+        val b = dosed.tare().back()
         assertEquals("Keep 15.0 g", b.f().next); assertEquals(dosed.dose, b.next().dose); assertEquals(Step.Concentrate, b.next().step)
         assertNull(b.tare().dose); assertEquals(emptyList<Pair<Long, Int>>(), b.tare().used())
         val p = fresh.next().tare().on(155).next()
         assertEquals(listOf(10L to 155), p.back().on(155).used()); assertEquals(155, p.back().on(155).next().weighed)
+    }
+
+    @Test fun `Next too early, back, and the rest goes on top`() {
+        // beans, then the start screen for the grinder
+        fresh.next().tare().on(100).back().next().run { assertEquals("10.0", f().number); assertEquals(155, on(155).next().weighed) }
+        // the purge forgotten
+        fresh.next().tare().on(155).next().next().back().run { assertEquals(Step.Purge, step); assertEquals("15.5", f().number); on(150).next().run { assertEquals(150, dose); assertEquals(listOf(10L to 155), used()) } }
+        // concentrate
+        val c = dosed.tare().on(121).next().on(122).back(); assertEquals(Step.Concentrate, c.step); assertEquals("12.2", c.on(122).f().number); assertEquals(194, c.on(194).next().concentrate)
+        // distilled water in already: it stays mixed
+        assertEquals("Keep 131 g", dosed.tare().on(121).next().on(1312).back().f().next)
+        // distilled water, with the glass still there, lifted off, or emptied into the kettle and put back
+        val w = dosed.tare().on(194).next().on(2000).next().back(); assertEquals(Step.Distilled, w.step); assertEquals("200", w.f().number)
+        assertEquals(2450, w.on(2450).next().mixed!!.tenths); assertEquals(2000, w.on(-4126).next().mixed!!.tenths); assertEquals(w.mixed, w.on(3).next().mixed)
+        // ground coffee, then a look at the grind
+        val g = dosed.next().next().tare().on(100).back(); assertEquals(Step.Heat, g.step); assertEquals(148, g.next().on(148).next().ground)
+    }
+
+    @Test fun `every step has a way back, down to the start, and nothing weighed is lost`() {
+        val run = Track(phase = Phase.Running, t0 = 5, pouring = true, level = 30.0)
+        val pour = dosed.tare().on(194).next().on(2450).next().next().tare().on(148).next().pouring(run)
+        for (b in listOf(pour, pour.done(run.copy(phase = Phase.Ended)).copy(savedId = 7))) {
+            val way = generateSequence(b) { it.back().takeIf { n -> n.step != it.step } }.toList()
+            assertEquals(listOf(b.step, Step.Ground, Step.Heat, Step.Concentrate, Step.Beans, Step.Start), way.map { it.step })
+            assertNull(way[1].track); assertNull(way[1].savedId); assertNull(way[1].kettleAt); assertEquals("Keep 14.8 g", way[1].f().next)
+            way.last().run { assertEquals(150, dose); assertEquals(148, ground); assertEquals(2450, mixed!!.tenths); assertTrue(live) }
+            assertEquals(pour.copy(track = null), generateSequence(way.last()) { it.next() }.first { it.step == Step.Pour })
+        }
+        assertFalse(pour.done(run).canBack)
     }
 
     @Test fun `one dose from two bags`() {
@@ -68,7 +97,7 @@ class BrewTest {
         assertEquals(60, d.on(2450).next().mixed!!.strength)
         // too little concentrate: the total stays, a mark shows where the strength is right
         c.tare().on(140).next().f().run { assertEquals("of *235* g", sub); assertEquals(1, fields.size); assertEquals("60%", rings[0].names.values.single()) }
-        assertEquals("Keep 245 g", d.on(2450).next().back().f().next)
+        assertEquals("Keep 245 g", d.on(2450).next().next().tare().on(148).back().back().f().next)
     }
 
     @Test fun `same water has the strength mixed last, not the one wanted here`() {
@@ -139,6 +168,7 @@ class BrewTest {
 
     @Test fun `only a brew with something weighed goes on after leaving`() {
         assertFalse(fresh.live); assertFalse(fresh.next().on(1824).live); assertTrue(fresh.next().tare().on(80).live); assertTrue(dosed.back().live)
+        val start = fresh.next().tare().on(80).back(); assertEquals(Step.Start, start.step); assertTrue(start.live); assertEquals(listOf(10L to 80), start.used()); assertFalse(fresh.next().on(1824).back().live)
     }
 
     @Test fun `every step survives being written to disk`() {
