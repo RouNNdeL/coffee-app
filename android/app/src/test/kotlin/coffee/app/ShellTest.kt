@@ -68,7 +68,7 @@ class ShellTest {
         press("Grinder "); tap("Fellow Ode Gen 2"); until("the Ode") { holder.brew.value!!.grinder == Grinder.Ode2 }
         c.onNodeWithContentDescription("Grind 4", substring = true).performTouchInput { swipe(center, center.copy(x = center.x - 200), 400) }; until("the dial sets the grind") { holder.brew.value!!.grind > 14 }; val grind = holder.brew.value!!.grind; c.picture("app/27-turned")
         tap("Weigh beans"); assertEquals(grind, holder.brew.value!!.grind); until("the beans") { holder.brew.value!!.step == Step.Beans && scale.link.value == Link.On }; dot.load = 182.0; until("the cup") { scale.weight.value.let { it != null && it.tenths > 1800 } }; holder.tare(); until("tared") { holder.brew.value!!.tared }; dot.load = 197.2; until("beans") { holder.brew.value!!.live && holder.brew.value!!.hold.shown == 152 }; backKey(); assertEquals(Page.One(1), nav.page); see("Peaberry"); c.picture("app/25-strip")
-        tap("Brew"); assertEquals(Page.Flow, nav.page); backKey(); press("Stop this brew"); c.picture("app/26-stop"); tap("Beans used"); until("no brew") { holder.brew.value == null }; until("the beans are off the bag") { lib.bag(1)!!.usedTenths == 1020 + 152 }
+        tap("Brew"); assertEquals(Page.Flow, nav.page); backKey(); press("Stop this brew"); press("No"); see("15.2"); dot.load = 199.2; see("17.2"); dot.load = 197.2; see("15.2"); press("Stop this brew"); c.picture("app/26-stop"); tap("Beans used"); until("no brew") { holder.brew.value == null }; until("the beans are off the bag") { lib.bag(1)!!.usedTenths == 1020 + 152 }
     }
 
     @Test fun `scanning tags`() {

@@ -111,7 +111,7 @@ private fun place(depth: Int, p: Page) = "$depth $p"
                 val n = notice; val l = last; when {
                     n != null -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { T(n.text, 17, weight = W6, modifier = Modifier.weight(1f).padding(start = 9.dp), height = 1.2); Small(n.action, color = Color(0xFF4A4A51)) { notice = null; n.run() }; Close("Close") { notice = null } }
                     running != null && stop -> StopIt(running, { stop = false }) { used -> stop = false; k.holder.stop(used) }
-                    running != null -> Running(running, k.now, { nav.go(Page.Flow) }) { stop = true }
+                    running != null -> Running(running, link, k.now, { nav.go(Page.Flow) }) { stop = true }
                     l != null -> HowWasIt(l, lib.coffee(l.coffeeId)?.coffee?.name.orEmpty(), { rate(l.id, it) }, { k.holder.last.value = null; nav.go(Page.Brew(l.id, true)) }) { k.holder.last.value = null }
                 }
             }
@@ -123,9 +123,11 @@ private fun place(depth: Int, p: Page) = "$depth $p"
 // the strip that keeps a brew in sight
 
 @Composable private fun Close(label: String, tap: () -> Unit) = Box(Modifier.size(44.dp, 52.dp).tap(label, onClick = tap), Alignment.Center) { Ic(R.drawable.ic_cross, 19, Color(0xFFB5B2B5)) }
-@Composable private fun Running(b: Brew, now: () -> Long, open: () -> Unit, ask: () -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-    val t by produceState(now()) { while (true) { value = now(); delay(250) } }; val n = maxOf(0, b.step.place())
-    Row(Modifier.weight(1f).heightIn(56.dp).tap(onClick = open).padding(start = 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Ic(STEP_ICONS[n], 26, STEP_COLORS[n]); Column { T(b.label(t), 17, weight = W6, height = 1.2, lines = 1); T(b.coffee, 14, Color(0xFFB5B2B5), height = 1.2, lines = 1) } }
+@Composable private fun Running(b: Brew, link: Link, now: () -> Long, open: () -> Unit, ask: () -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val t by produceState(now()) { while (true) { value = now(); delay(250) } }; val n = maxOf(0, b.step.place()); val f = b.face(t, link == Link.On, link == Link.Connecting)
+    Row(Modifier.weight(1f).heightIn(56.dp).tap(onClick = open).padding(start = 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Ic(STEP_ICONS[n], 26, STEP_COLORS[n]); Column(Modifier.weight(1f)) { T(b.label(t), 17, weight = W6, height = 1.2, lines = 1); T(b.coffee, 14, Color(0xFFB5B2B5), height = 1.2, lines = 1) }
+        // the same number as on the brew screen; while heating there's nothing to weigh
+        if (f.unit == "g") T(unit(f.number, "g", 15.sp), 24, if (link == Link.On) C.ink else Color(0xFFB5B2B5), W5, font = Mono, spacing = -.05, lines = 1) }
     Close("Stop this brew", ask)
 }
 @Composable private fun StopIt(b: Brew, keep: () -> Unit, stop: (Boolean) -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
