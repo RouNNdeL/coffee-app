@@ -1,12 +1,14 @@
 package coffee.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.*
@@ -54,6 +56,11 @@ class Kitchen(val repo: Repo, val holder: BrewHolder, val scale: Scale, val ther
     /** Asks for what Bluetooth needs, if it's missing. */ val ready: () -> Unit = {}, /** Null: this phone has no NFC. */ val nfc: () -> Boolean? = { true }, val turnOnNfc: () -> Unit = {}, /** The camera, reading. Null: there's none, or it's not allowed. */ val camera: @Composable () -> (@Composable ((List<Seen>, String?) -> Unit) -> Unit)? = { null }, val page: @Composable (String, (Site) -> Unit) -> Unit = { u, see -> Browser(u, see) }, val rated: () -> Unit = {})
 private class Notice(val text: String, val action: String, val run: () -> Unit)
 
+private val TAB_BAR = 66.dp
+private enum class Bar { Notice, Stop, Brew, Rate }
+/** [x], or once it's null what it was before. */
+@Composable private fun <X : Any> lately(x: X?): X? { val k = remember { arrayOfNulls<Any>(1) }; if (x != null) k[0] = x; @Suppress("UNCHECKED_CAST") return k[0] as X? }
+
 private fun place(depth: Int, p: Page) = "$depth $p"
 
 @Composable fun Shell(k: Kitchen, nav: Nav) {
@@ -80,9 +87,9 @@ private fun place(depth: Int, p: Page) = "$depth $p"
 
     val page = nav.page; val tabs = page is Page.Coffees || page is Page.Brews || page is Page.Settings; val strip = page is Page.Coffees || page is Page.Archive || page is Page.One || page is Page.Brews || page is Page.Settings
     val running = brew?.takeIf { it.live }; val room = if (strip && (running != null || last != null || notice != null)) 84.dp else 0.dp
-    Box(Modifier.fillMaxSize().background(C.black).safeDrawingPadding(), Alignment.TopCenter) { Column(Modifier.fillMaxSize().widthIn(max = 640.dp)) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            kept.SaveableStateProvider(place(nav.stack.size, page)) { when (page) {
+    CompositionLocalProvider(LocalMotion provides lib.settings.motion) { Box(Modifier.fillMaxSize().background(C.black).safeDrawingPadding(), Alignment.TopCenter) { Box(Modifier.fillMaxSize().widthIn(max = 640.dp).clipToBounds()) {
+            val moves = LocalMotion.current
+            val show: @Composable (Int, Page) -> Unit = { depth, page -> kept.SaveableStateProvider(place(depth, page)) { Box(Modifier.fillMaxSize().padding(bottom = if (page in TABS) TAB_BAR else 0.dp)) { when (page) {
                 Page.Coffees -> CoffeesPage(lib, day, room, { nav.go(Page.New()) }, { nav.go(Page.Archive) }, ::brewNow) { nav.go(Page.One(it)) }
                 Page.Archive -> ArchivePage(lib, nav::back, room) { nav.go(Page.One(it)) }
                 Page.Brews -> BrewsPage(lib, filters, day, room, { filters = it }, { nav.go(Page.Filter) }, { nav.go(Page.One(it)) }) { nav.go(Page.Brew(it)) }
@@ -90,7 +97,7 @@ private fun place(depth: Int, p: Page) = "$depth $p"
                 Page.Settings -> { val sb by k.scale.battery.collectAsState(); val tb by k.thermometer.battery.collectAsState(); val tl by k.thermometer.link.collectAsState(); val sync by k.server.state.collectAsState(); val at by k.server.address.collectAsState()
                     SettingsPage(lib, Device("Timemore Dot", link, sb) { if (it) { k.ready(); k.scale.connect() } else k.scale.disconnect() }, Device("Deiss TMWR1516U", tl, tb) { if (it) { k.ready(); k.thermometer.connect() } else k.thermometer.disconnect() }, ServerLine(at, sync, day, running != null, k.server::connect, k.server::disconnect, { k.server.keepPhone() }, { k.server.takeServer() }, { k.server.retry() }), room, { f -> launch { k.repo.settings(f) } }, { nav.go(Page.Pours(it)) }) { launch { nav.go(Page.Pours(k.repo.saveProfile(Profile(0, listOf(Pour(3.0, 30), Pour(15.0, 90)))))) } } }
                 is Page.Pours -> lib.profiles.find { it.id == page.id }?.let { p -> ProfilePage(p, lib.profiles.size == 1, nav::back, { launch { k.repo.saveProfile(it) } }) { launch { if (k.repo.deleteProfile(p.id)) { nav.back(); notice = Notice("Deleted ${p.name}", "Undo") { launch { k.repo.saveProfile(p) } } } } } }
-                is Page.One -> lib.coffee(page.id)?.let { v -> CoffeePage(v, page.look, day, room, object : CoffeeActions {
+                is Page.One -> lib.coffee(page.id)?.let { v -> CoffeePage(v, lib.latest?.coffee?.id == v.coffee.id, page.look, day, room, object : CoffeeActions {
                     override fun back() = nav.back(); override fun edit() = nav.go(Page.Edit(page.id)); override fun brew() = brewNow(page.id)
                     override fun split(b: Bag) { if (running != null) stop = true else { k.ready(); k.splitter.start(b); nav.go(Page.Split) } }
                     override fun takeOut(b: Bag) = launch { k.repo.takeOut(b.id) }; override fun pick(b: Bag) = launch { k.repo.pick(b.id) }; override fun openBrew(id: Long) = nav.go(Page.Brew(id))
@@ -106,18 +113,22 @@ private fun place(depth: Int, p: Page) = "$depth $p"
                 Page.Flow -> FlowPage(k, nav, lib, brew, link, day)
                 is Page.New -> AddPage(k, nav, lib, day, page.tag, page.link)
                 Page.Split -> Splitting(k, nav, lib, link, day)
-            } }
-            if (strip) Box(Modifier.align(Alignment.BottomCenter).padding(10.dp).fillMaxWidth().then(if (room > 0.dp) Modifier.background(Color(0xFF323238), RoundedCornerShape(20.dp)).padding(6.dp, 4.dp, 4.dp, 4.dp).heightIn(60.dp) else Modifier), Alignment.CenterStart) {
-                val n = notice; val l = last; when {
-                    n != null -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { T(n.text, 17, weight = W6, modifier = Modifier.weight(1f).padding(start = 9.dp), height = 1.2); Small(n.action, color = Color(0xFF4A4A51)) { notice = null; n.run() }; Close("Close") { notice = null } }
-                    running != null && stop -> StopIt(running, { stop = false }) { used -> stop = false; k.holder.stop(used) }
-                    running != null -> Running(running, link, k.now, { nav.go(Page.Flow) }) { stop = true }
-                    l != null -> HowWasIt(l, lib.coffee(l.coffeeId)?.coffee?.name.orEmpty(), { rate(l.id, it) }, { k.holder.last.value = null; nav.go(Page.Brew(l.id, true)) }) { k.holder.last.value = null }
-                }
-            }
-        }
-        if (tabs) Row(Modifier.fillMaxWidth().height(66.dp)) { listOf(Triple(Page.Coffees, "Coffees", R.drawable.ic_step_bean), Triple(Page.Brews, "Brews", R.drawable.ic_nav_brews), Triple(Page.Settings, "Settings", R.drawable.ic_nav_settings)).forEach { (p, t, i) -> val c = if (p == page) C.ink else Color(0xFF8B898D); Column(Modifier.weight(1f).fillMaxHeight().tap(selected = p == page) { nav.tab(p) }, Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { Ic(i, 24, c); T(t, 14, c, W5) } } }
-    } }
+            } } } }
+            // brewing, splitting and adding hold on to the scale, tags or the camera, so no other page is ever there at the same time
+            val busy = page is Page.Flow || page is Page.New || page is Page.Split; val first = remember { booleanArrayOf(true) }; val start = first[0]; SideEffect { first[0] = false }
+            if (busy) key(place(nav.stack.size, page)) { Arriving(!start && page !is Page.New, true) { show(nav.stack.size, page) } } else Arriving(!start, false) { Turning(nav.stack.size, page, show) }
+            val low by animateDpAsState(if (tabs) TAB_BAR else 0.dp, if (moves) tween(260) else snap()); val what = if (!strip) null else if (notice != null) Bar.Notice else if (running != null && stop) Bar.Stop else if (running != null) Bar.Brew else if (last != null) Bar.Rate else null
+            // what's on its way out still shows what it was
+            val n = lately(notice); val b = lately(running); val l = lately(last)
+            Strip(what, Modifier.align(Alignment.BottomCenter).offset { IntOffset(0, -low.roundToPx()) }.fillMaxWidth()) { w -> Box(Modifier.padding(10.dp).fillMaxWidth().background(Color(0xFF323238), RoundedCornerShape(20.dp)).padding(6.dp, 4.dp, 4.dp, 4.dp).heightIn(60.dp), Alignment.CenterStart) { when (w) {
+                Bar.Notice -> if (n != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { T(n.text, 17, weight = W6, modifier = Modifier.weight(1f).padding(start = 9.dp), height = 1.2); Small(n.action, color = Color(0xFF4A4A51)) { notice = null; n.run() }; Close("Close") { notice = null } }
+                Bar.Stop -> if (b != null) StopIt(b, { stop = false }) { used -> stop = false; k.holder.stop(used) }
+                Bar.Brew -> if (b != null) Running(b, link, k.now, { nav.go(Page.Flow) }) { stop = true }
+                Bar.Rate -> if (l != null) HowWasIt(l, lib.coffee(l.coffeeId)?.coffee?.name.orEmpty(), { rate(l.id, it) }, { k.holder.last.value = null; nav.go(Page.Brew(l.id, true)) }) { k.holder.last.value = null }
+            } } }
+            val tab = lately(page.takeIf { tabs })
+            Rising(tabs, Modifier.align(Alignment.BottomCenter)) { Row(Modifier.fillMaxWidth().height(TAB_BAR).background(C.black)) { listOf(Triple(Page.Coffees, "Coffees", R.drawable.ic_step_bean), Triple(Page.Brews, "Brews", R.drawable.ic_nav_brews), Triple(Page.Settings, "Settings", R.drawable.ic_nav_settings)).forEach { (p, t, i) -> val c = if (p == tab) C.ink else Color(0xFF8B898D); Column(Modifier.weight(1f).fillMaxHeight().tap(selected = p == tab) { nav.tab(p) }, Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { Ic(i, 24, c); T(t, 14, c, W5) } } } }
+    } } }
 }
 
 // the strip that keeps a brew in sight

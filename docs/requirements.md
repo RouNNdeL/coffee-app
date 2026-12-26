@@ -61,7 +61,7 @@ Track how good or bad a coffee was when brewed a certain way, with as little eff
   - Needed: name, roast date and bag weight.
   - Optional: taste, process, variety, country, region, farm or station, altitude, harvest, roaster, roasted for (filter or espresso), Q score, and decaf, which only shows when it applies. Origin is split so coffees can later be filtered by country. Left out for now: lot number, price, the roaster's own recipe. No special handling for blends.
 - The app works out days since roast, grams left, and how its brews were rated.
-- Scanning a frozen bag never takes it out of the freezer by itself, because the scan is often just to see what it is before putting it back. It opens the coffee's page with that bag large, in blue and marked "Frozen", with no question first. "Take it out" stands where Brew usually is; leaving the page changes nothing. Tapping a small frozen bag on the coffee's page shows it the same way (open, shown in the preview).
+- Scanning a frozen bag never takes it out of the freezer by itself, because the scan is often just to see what it is before putting it back. It opens the coffee's page with that bag large and marked "Frozen", with no question first. "Take it out" stands where Brew usually is; leaving the page changes nothing. Tapping a frozen bag on the coffee's page shows it the same way (open, shown in the preview).
 - Age stops counting while a bag is frozen and carries on once it's taken out. Each brew records the age and whether the beans had been frozen.
 - Buying the same coffee again adds a new bag to it, so its brews and ratings stay together.
 
@@ -232,12 +232,14 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
   - A thin line connects these brews. The brewer sits on the line as an icon next to the coffee's name, and shows again, with its name, only where it changes.
   - Each brew: rating circle on the line, rating and words with the date small below them; at the right the grinder icon, the grind, and the dose in grams below it. (A date column on either side was tried and rejected.)
   - **One coffee only:** the same timeline is on each coffee's page, below its bags, with the same three rating circles as filter. The coffee's name is left out there; the brewer's name takes its place. The page opens from Coffees (open, frozen and archived ones), by tapping a coffee's name in the timeline, and by tapping the name on a brew. Back returns to the same spot, also with the phone's own back. (open, shown in the preview)
-  - **The part above the timeline:** a card with the drawn bag (process and age, taste, grams in all bags together, frozen bags), then a row with Brew, Split and Details. Five other ideas were tried and not chosen.
+  - **The part above the timeline** (mockup: `mockups/coffee/`, chosen 26 Dec as "1"; it replaces the card with the drawn bag): the same card as the large one on the first page, in the same colour, with everything in the same place: name, taste, process and age, the latest great brew (or the last one), grams and Brew. Below it Split and Details. Not chosen: the colour up to the edge, bags on a shelf, tiles, the whole page in colour, a short card that stays while scrolling.
+    - The rows with the other open bags and the frozen ones are taller here, so each bag can be tapped.
+    - The grams in all bags together are in Details ("In all").
     - Details fold out below the row: everything recorded, empty ones left out.
     - Brew starts a brew without scanning a tag. It shows whenever there's an open bag. If the coffee is only in the freezer, one frozen bag is shown large with "Take it out" in Brew's place; tapping another small bag shows that one instead (open, shown in the preview). Split only shows if there's an open bag that hasn't been frozen before.
     - Edit changes all details. What's typed counts at once.
     - "This bag is empty" is at the very end of the edit page, since it's rare: normally the app notices and asks. Then the next bag takes its place, or only the frozen bags stay, or the coffee goes to the archive. The same place undoes it.
-    - The latest great brew (brewer, grinder, grind) is the last line of the card, below all bags and right above Brew. A tap opens it.
+    - A tap on the brew in the card opens it.
     - **Several bags outside the freezer** (a second bag bought, or small ones taken out) must work everywhere. One is large, the others are a row of small bags above the frozen ones. The list and the coffee's page show exactly the same bags, none twice (a highlighted row with all of them was tried and rejected). Small bags get wider with the number of digits, so 250 or 1000 fits at the same text size.
       - Tapping a small bag makes it the large one; Brew and "empty" are about the large one. The edit page then names it: "The bag with 134 g is empty".
       - Splitting: bags that were frozen before can't be split. With one open bag, Split starts right away. With several, a small popup at the Split button shows all open bags with their total days outside the freezer (before freezing plus after taking out, the same age as everywhere else). The ones that came out of the freezer are grayed out with a snowflake on the bag. A tap starts splitting that bag, a tap outside (or the phone's Back) closes it. Afterwards the large bag is the same as before.
@@ -257,6 +259,12 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
   - A frozen coffee's age reads "15 days old", not "frozen at 15 days", since age stops counting in the freezer.
   - Without photos: bag pictures have different shapes, and cutting them out by hand is no option.
   - Tried and not chosen: one coffee at a time, a dial, bands, photos in several shapes, shelves, drawn bags, sizes by amount, all the same size, dark tiles, two large ones, slim full-width rows, three columns, the last three brews on the card, unopened ones apart.
+- **Animations** (one switch in Settings under App, on by default; off means every page is there at once):
+  - A coffee's card grows into the one on its own page and shrinks back, from the first page, the freezer part and the archive. Its colour never fades on the way.
+  - Tabs fade. Other pages come in a little from the side, and go back the other way.
+  - Brew and Split come up from below, once the page before is gone: pages that hold on to the scale, a tag or the camera never overlap with another one.
+  - Details and the lines in Settings fold out. The tabs and the strip above them slide in and out.
+  - The numbers and dials of a brew are not part of this and never wait for an animation.
 - **Archive:** coffees that have run out, reached from the end of the coffees screen. Name, process, when it was finished, and its latest ratings, by year, newest first. 
   - When a brew leaves less than about 5 g in a bag, the summary asks "Is this bag empty?". A bag can also be marked empty at any time, at the end of the coffee's edit page.
   - A coffee with no open or frozen bags left moves to the archive by itself. Buying it again brings it back with its brews and ratings.

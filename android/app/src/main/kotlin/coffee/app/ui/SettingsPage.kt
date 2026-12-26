@@ -54,17 +54,25 @@ private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp t
                 WordInput("New word") { w -> set { x -> if (x.words.any { it.equals(w, true) }) x else x.copy(words = x.words + w) } }
             }
         }
-        head("App"); Column(box) { line("Server", { icon(R.drawable.ic_set_server) }, { ServerState(server) }, true) { ServerBody(server) } }
+        head("App"); Column(box) {
+            Switch("Animations", R.drawable.ic_set_motion, s.motion) { set { it.copy(motion = !it.motion) } }
+            line("Server", { icon(R.drawable.ic_set_server) }, { ServerState(server) }) { ServerBody(server) }
+        }
     }
+}
+/** A line that's only on or off: a tap changes it, nothing folds out. */
+@Composable private fun Switch(name: String, icon: Int, on: Boolean, tap: () -> Unit) = Row(Modifier.fillMaxWidth().heightIn(56.dp).tap(onClick = tap).semantics { stateDescription = if (on) "On" else "Off" }.padding(14.dp, 8.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) {
+    Ic(icon, 27, C.soft); T(name, 17, weight = W5, modifier = Modifier.weight(1f))
+    Box(Modifier.size(50.dp, 30.dp).background(if (on) C.ink else Color(0xFF3D3D43), RoundedCornerShape(10.dp)).padding(4.dp), if (on) Alignment.CenterEnd else Alignment.CenterStart) { Box(Modifier.size(22.dp).background(if (on) C.dark else Color(0xFFA3A1A5), RoundedCornerShape(7.dp))) }
 }
 @Composable private fun Rule() = Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF3A3A40)))
 @OptIn(ExperimentalFoundationApi::class)
 @Composable private fun Fold(name: String, icon: @Composable () -> Unit, value: @Composable () -> Unit, open: Boolean, first: Boolean, tap: () -> Unit, body: @Composable ColumnScope.() -> Unit) {
-    val into = remember { BringIntoViewRequester() }; LaunchedEffect(open) { if (open) into.bringIntoView() }
+    val into = remember { BringIntoViewRequester() }; val moves = LocalMotion.current; LaunchedEffect(open) { if (open) { if (moves) kotlinx.coroutines.delay(FOLD + 30L); into.bringIntoView() } }
     Column(Modifier.fillMaxWidth().bringIntoViewRequester(into)) {
         if (!first) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF2F2F34)))
-        Row(Modifier.fillMaxWidth().heightIn(56.dp).tap(onClick = tap).semantics { stateDescription = if (open) "Open" else "Closed" }.padding(14.dp, 8.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) { icon(); T(name, 17, weight = W5, modifier = Modifier.weight(1f)); if (!open) value(); Ic(R.drawable.ic_down, 20, C.mut, Modifier.rotate(if (open) 180f else 0f)) }
-        if (open) Column(Modifier.fillMaxWidth().padding(12.dp, 2.dp, 12.dp, 14.dp), content = body)
+        Row(Modifier.fillMaxWidth().heightIn(56.dp).tap(onClick = tap).semantics { stateDescription = if (open) "Open" else "Closed" }.padding(14.dp, 8.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) { icon(); T(name, 17, weight = W5, modifier = Modifier.weight(1f)); if (!open) value(); Ic(R.drawable.ic_down, 20, C.mut, Modifier.rotate(turned(open))) }
+        Unfold(open) { Column(Modifier.fillMaxWidth().padding(12.dp, 2.dp, 12.dp, 14.dp), content = body) }
     }
 }
 private fun time(at: Long, today: LocalDate) = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).let { if (it.toLocalDate() == today) "%d:%02d".format(it.hour, it.minute) else it.toLocalDate().short() }

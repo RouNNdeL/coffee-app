@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
@@ -34,6 +35,8 @@ private val CoffeeView.color get() = TasteGroup.of(coffee.taste).color
 /** "5 days old" never breaks in the middle. */
 private fun String.together() = replace(Regex("(\\d+) (days?) old"), "$1\u00A0$2\u00A0old")
 private val QUIET = C.ink.copy(alpha = .84f)
+private val COLD = Color(0xFFDCEBFB)
+private val ARCHIVED = Color(0xFF18181A)
 
 /** The first page: the coffee brewed last as a large card, all others as tiles in two columns below it. */
 @Composable fun CoffeesPage(lib: Library, today: LocalDate, room: Dp, new: () -> Unit, archive: () -> Unit, brew: (Long) -> Unit, open: (Long) -> Unit) = Column(Modifier.fillMaxSize()) {
@@ -41,7 +44,7 @@ private val QUIET = C.ink.copy(alpha = .84f)
     val latest = lib.latest; val id = latest?.coffee?.id
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp, 0.dp, 18.dp, 18.dp + room), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         if (lib.loaded && lib.coffees.isEmpty()) item { T("No coffees", 19, C.mut, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 90.dp)) }
-        if (latest != null) item(id) { LargeCard(latest, today, { open(latest.coffee.id) }) { if (latest.large != null) brew(latest.coffee.id) else open(latest.coffee.id) } }
+        if (latest != null) item(id) { LatestCard(latest, today, { open(latest.coffee.id) }) { if (latest.large != null) brew(latest.coffee.id) else open(latest.coffee.id) } }
         tiles(lib.open.filter { it.coffee.id != id }, today, open)
         val cold = lib.frozenOnly.filter { it.coffee.id != id }
         if (cold.isNotEmpty()) {
@@ -59,23 +62,26 @@ private val QUIET = C.ink.copy(alpha = .84f)
 private fun LazyListScope.tiles(l: List<CoffeeView>, today: LocalDate, open: (Long) -> Unit) = items(l.chunked(2), { it[0].coffee.id }) { two ->
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(5.dp)) { two.forEach { v -> SmallTile(v, today, Modifier.weight(1f).fillMaxHeight()) { open(v.coffee.id) } }; if (two.size == 1) Spacer(Modifier.weight(1f)) }
 }
-@Composable private fun Name(s: String, size: Number, height: Double) = BasicText(s, style = TextStyle(C.ink, size.toFloat().sp, W6, fontFamily = Geist, lineHeight = height.em, lineBreak = LineBreak.Heading))
-@Composable private fun LargeCard(v: CoffeeView, today: LocalDate, tap: () -> Unit, go: () -> Unit) = Column(Modifier.fillMaxWidth().clip(CARD).background(v.color).tap(onClick = tap)) {
-    Column(Modifier.fillMaxWidth().padding(17.dp, 17.dp, 17.dp, 16.dp)) {
-        Name(v.coffee.name, 26, 1.12); val taste = v.coffee.fact(Info.Taste); val about = v.about(today).together()
-        if (taste.isNotEmpty()) T(taste, 17, modifier = Modifier.padding(top = 5.dp)); if (about.isNotEmpty()) T(about, 17, QUIET, modifier = Modifier.padding(top = 3.dp))
-        // how it was great the last time, or how it was made last
-        (v.latestGreat ?: v.last)?.let { b -> Row(Modifier.padding(top = 11.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
-            if (b.rating != null) Circle(b.rating, 22, color = C.ink); Ic(b.brewer.icon, 33); Ic(b.grinder.icon, 33); T(b.grindText, 23, weight = W5, font = Mono, spacing = 0.0, lines = 1); T(b.date.dayName(today).replaceFirstChar(Char::uppercase), 17, QUIET, lines = 1)
-        } }
-        Row(Modifier.fillMaxWidth().padding(top = 15.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            v.large?.let { Grams(it.shownLeft, 47) } ?: Spacer(Modifier)
-            Box(Modifier.heightIn(52.dp).background(C.ink, RoundedCornerShape(15.dp)).tap(onClick = go).padding(horizontal = 32.dp), Alignment.Center) { T(if (v.large != null) "Brew" else "Take one out", 18, C.dark, W6, lines = 1) }
-        }
-    }
-    Bags(v, true)
+@Composable private fun Name(s: String, size: Number, height: Double, modifier: Modifier = Modifier) = BasicText(s, modifier, style = TextStyle(C.ink, size.toFloat().sp, W6, fontFamily = Geist, lineHeight = height.em, lineBreak = LineBreak.Heading))
+@Composable private fun LatestCard(v: CoffeeView, today: LocalDate, tap: () -> Unit, go: () -> Unit) = CoffeeCard(v.coffee.id, v.color, CARD, true, Modifier.fillMaxWidth().tap(onClick = tap)) {
+    CardText(v, v.about(today), today, v.large?.shownLeft, false, if (v.large != null) "Brew" else "Take one out", go); Bags(v, true)
 }
-@Composable private fun SmallTile(v: CoffeeView, today: LocalDate, modifier: Modifier, tap: () -> Unit) = Column(modifier.clip(RoundedCornerShape(16.dp)).background(v.color).tap(onClick = tap)) {
+/** What a large card says, in the same places on the first page and on the coffee's own. [grams] of the bag that [button] is about. */
+@Composable private fun CardText(v: CoffeeView, about: String, today: LocalDate, grams: Int?, frozen: Boolean, button: String?, go: () -> Unit, openBrew: ((Long) -> Unit)? = null) = Column(Modifier.fillMaxWidth().padding(17.dp, 17.dp, 17.dp, 16.dp)) {
+    val taste = v.coffee.fact(Info.Taste); val made = v.latestGreat ?: v.last
+    Name(v.coffee.name, 26, 1.12, if (openBrew != null) Modifier.semantics { heading() } else Modifier)
+    if (taste.isNotEmpty()) T(taste, 17, modifier = Modifier.padding(top = 5.dp)); if (about.isNotEmpty()) T(about.together(), 17, QUIET, modifier = Modifier.padding(top = 3.dp))
+    if (frozen) Row(Modifier.padding(top = 9.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { Ic(R.drawable.ic_flake, 20, COLD); T("Frozen", 17, COLD, W6) }
+    // how it was great the last time, or how it was made last
+    if (made != null) Row(Modifier.padding(top = 4.dp).then(if (openBrew != null) Modifier.tap { openBrew(made.id) } else Modifier).padding(vertical = 7.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
+        if (made.rating != null) Circle(made.rating, 22, color = C.ink); Ic(made.brewer.icon, 33); Ic(made.grinder.icon, 33); T(made.grindText, 23, weight = W5, font = Mono, spacing = 0.0, lines = 1); T(made.date.dayName(today).replaceFirstChar(Char::uppercase), 17, QUIET, lines = 1)
+    }
+    if (button != null) Row(Modifier.fillMaxWidth().padding(top = if (made != null) 8.dp else 15.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        if (grams != null) Grams(grams, 47) else Spacer(Modifier)
+        Box(Modifier.heightIn(52.dp).background(C.ink, RoundedCornerShape(15.dp)).tap(onClick = go).padding(horizontal = 32.dp), Alignment.Center) { T(button, 18, C.dark, W6, lines = 1) }
+    }
+}
+@Composable private fun SmallTile(v: CoffeeView, today: LocalDate, modifier: Modifier, tap: () -> Unit) = CoffeeCard(v.coffee.id, v.color, RoundedCornerShape(16.dp), false, modifier.tap(onClick = tap)) {
     Column(Modifier.fillMaxWidth().weight(1f).padding(12.dp, 11.dp, 12.dp, 12.dp)) {
         Name(v.coffee.name, 16, 1.15); val taste = v.coffee.fact(Info.Taste); val about = v.about(today).together()
         if (taste.isNotEmpty()) T(taste, 14.5, height = 1.22, modifier = Modifier.padding(top = 4.dp)); if (about.isNotEmpty()) T(about, 14.5, QUIET, height = 1.22, modifier = Modifier.padding(top = 4.dp))
@@ -87,7 +93,7 @@ private fun LazyListScope.tiles(l: List<CoffeeView>, today: LocalDate, open: (Lo
 /** The other open bags, and the frozen ones, each in a row at the bottom. */
 @Composable private fun Bags(v: CoffeeView, large: Boolean) {
     if (v.others.isNotEmpty()) BagStrip(v.others.inOrder(), large, R.drawable.ic_bag, C.ink, Color(0x24000000), Color(0x33FFFFFF))
-    if (v.frozen.isNotEmpty()) BagStrip(v.frozen.sortedBy { it.id }, large, R.drawable.ic_flake, Color(0xFFDCEBFB), Color(0x47000000), Color(0xFF2F5F8E))
+    if (v.frozen.isNotEmpty()) BagStrip(v.frozen.sortedBy { it.id }, large, R.drawable.ic_flake, COLD, Color(0x47000000), Color(0xFF2F5F8E))
 }
 /** Every bag with its grams, or if they don't fit how many there are and the grams together. */
 @Composable private fun BagStrip(bags: List<Bag>, large: Boolean, icon: Int, tint: Color, back: Color, chip: Color) = FixedText {
@@ -98,8 +104,15 @@ private fun LazyListScope.tiles(l: List<CoffeeView>, today: LocalDate, open: (Lo
         else { T("${bags.size}", 16, tint, W5, lines = 1); Spacer(Modifier.weight(1f)); T(unit("${wholeGrams(bags.sumOf { it.leftTenths })}", "g", .62.em, tint), 17, tint, W5, font = Mono, lines = 1) }
     }
 }
-@Composable private fun About(line: String, taste: String, color: Color = Color(0xFFA3A1A5)) {
-    if (line.isNotEmpty()) T(line, 14, color, modifier = Modifier.padding(top = 2.dp)); if (taste.isNotEmpty()) T(taste, 15, Color(0xFFDCD9D6), height = 1.22, modifier = Modifier.padding(top = 3.dp))
+/** The same row on the coffee's own page: every bag can be tapped. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable private fun BagTaps(bags: List<Bag>, frozen: Boolean, tap: (Bag) -> Unit) = FixedText {
+    Row(Modifier.fillMaxWidth().background(Color(if (frozen) 0x47000000 else 0x24000000)).heightIn(56.dp).padding(start = 17.dp, end = 12.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
+        Ic(if (frozen) R.drawable.ic_flake else R.drawable.ic_bag, 19, if (frozen) COLD else C.ink)
+        FlowRow { bags.forEach { b -> Box(Modifier.height(52.dp).tap(if (frozen) "Look at the frozen bag with ${b.shownLeft} g" else "Use the bag with ${b.shownLeft} g") { tap(b) }.padding(horizontal = 4.dp), Alignment.Center) {
+            T("${b.shownLeft}", 18, C.ink, W5, Modifier.background(if (frozen) Color(0xFF2F5F8E) else Color(0x33FFFFFF), RoundedCornerShape(8.dp)).widthIn(42.dp).padding(8.dp, 5.dp), Mono, spacing = -.05, lines = 1, align = TextAlign.Center)
+        } } }
+    }
 }
 
 @Composable fun ArchivePage(lib: Library, back: () -> Unit, room: Dp, open: (Long) -> Unit) = Column(Modifier.fillMaxSize()) {
@@ -109,24 +122,24 @@ private fun LazyListScope.tiles(l: List<CoffeeView>, today: LocalDate, open: (Lo
         years.forEach { (y, l) ->
             item { T("$y", 17, C.mut, W5, Modifier.padding(top = 10.dp), Mono) }
             items(l, { it.coffee.id }) { v ->
-                Row(Modifier.fillMaxWidth().background(Color(0xFF18181A), RoundedCornerShape(18.dp)).tap(onClick = { open(v.coffee.id) }).padding(14.dp, 12.dp), Arrangement.spacedBy(13.dp)) {
+                CoffeeCard(v.coffee.id, ARCHIVED, RoundedCornerShape(18.dp), false, Modifier.fillMaxWidth().tap(onClick = { open(v.coffee.id) }), v.color) { Row(Modifier.padding(14.dp, 12.dp), Arrangement.spacedBy(13.dp)) {
                     Ic(R.drawable.ic_husk, 30, Color(0xFF6D6B71), h = 36)
                     Column(Modifier.weight(1f)) {
                         T(v.coffee.name, 17, weight = W6, height = 1.18); val d = "finished ${v.bags.maxOf { it.emptied!! }.short()}"
                         T(if (v.coffee.process.isBlank()) d.replaceFirstChar(Char::uppercase) else "${v.coffee.process}, $d", 14, C.mut, modifier = Modifier.padding(top = 2.dp))
                         Row(Modifier.padding(top = 5.dp), Arrangement.spacedBy(6.dp)) { v.brews.mapNotNull { it.rating }.take(5).forEach { Circle(it, 17) } }
                     }
-                }
+                } }
             }
         }
     }
 }
 
 interface CoffeeActions { fun back(); fun edit(); fun brew(); fun split(b: Bag); fun takeOut(b: Bag); fun pick(b: Bag); fun openBrew(id: Long) }
-private fun CoffeeView.details(today: LocalDate) = (listOf(Info.Process, Info.Country, Info.Region, Info.Farm, Info.Variety, Info.Altitude, Info.Harvest, Info.Roaster, Info.RoastedFor, Info.Score).map { it.label to Facts.shown(it, coffee.fact(it)) } + listOf("Decaf" to if (coffee.decaf) "Yes" else "", "Roasted" to ((large ?: frozen.firstOrNull() ?: bags.maxByOrNull { it.id })?.roasted?.let { if (it.year == today.year) it.short() else "${it.short()} ${it.year}" } ?: ""))).filter { it.second.isNotBlank() }
+private fun CoffeeView.details(today: LocalDate) = (listOf(Info.Process, Info.Country, Info.Region, Info.Farm, Info.Variety, Info.Altitude, Info.Harvest, Info.Roaster, Info.RoastedFor, Info.Score).map { it.label to Facts.shown(it, coffee.fact(it)) } + listOf("In all" to if (count > 1) "$totalG g in $count bags" else "", "Decaf" to if (coffee.decaf) "Yes" else "", "Roasted" to ((large ?: frozen.firstOrNull() ?: bags.maxByOrNull { it.id })?.roasted?.let { if (it.year == today.year) it.short() else "${it.short()} ${it.year}" } ?: ""))).filter { it.second.isNotBlank() }
 
-/** One coffee: its bags, what can be done with them, and all its brews. [look]: a frozen bag that's only looked at. */
-@Composable fun CoffeePage(v: CoffeeView, look0: Long?, today: LocalDate, room: Dp, on: CoffeeActions) {
+/** One coffee: its bags, what can be done with them, and all its brews. [look0]: a frozen bag that's only looked at. [latest]: it's the large card on the first page. */
+@Composable fun CoffeePage(v: CoffeeView, latest: Boolean, look0: Long?, today: LocalDate, room: Dp, on: CoffeeActions) {
     var look by remember(look0) { mutableStateOf(look0) }; var details by remember { mutableStateOf(false) }; var ratings by remember { mutableStateOf(setOf<Rating>()) }; var ask by remember { mutableStateOf(false) }
     // a coffee that's only in the freezer shows one of its frozen bags large
     val frozen = v.frozen.find { it.id == look } ?: if (v.large == null) v.frozen.minByOrNull { it.id } else null
@@ -136,18 +149,21 @@ private fun CoffeeView.details(today: LocalDate) = (listOf(Info.Process, Info.Co
         Column(Modifier.fillMaxSize()) {
             BackBar(on::back, "Edit", on::edit)
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp, 0.dp, 18.dp, 18.dp + room)) {
-                item { Title(v.coffee.name) }
-                item { TheCard(v, frozen, today, { look = null; on.pick(it) }, { look = it.id }, on::openBrew) }
+                item { CoffeeCard(v.coffee.id, v.color, CARD, latest, Modifier.fillMaxWidth(), if (v.archived) ARCHIVED else v.color) {
+                    val b = frozen ?: v.large; val end = v.bags.mapNotNull { it.emptied }.maxOrNull()
+                    val about = if (b == null && end != null) listOfNotNull(v.coffee.process.ifBlank { null }, "finished ${end.short()}").joinToString().replaceFirstChar(Char::uppercase) else v.about(today, b)
+                    CardText(v, about, today, b?.shownLeft, frozen != null, if (frozen != null) "Take it out" else if (b != null) "Brew" else null, { if (frozen != null) { on.takeOut(frozen); look = null } else on.brew() }, on::openBrew)
+                    val outside = if (frozen != null) v.open else v.others; val cold = v.frozen.filter { it.id != frozen?.id }.sortedBy { it.id }
+                    if (outside.isNotEmpty()) BagTaps(outside.inOrder(), false) { look = null; on.pick(it) }; if (cold.isNotEmpty()) BagTaps(cold, true) { look = it.id }
+                } }
                 val facts = v.details(today); val web = link(v.coffee.website); val splittable = v.open.filter { !it.wasFrozen && it.leftTenths > 0 }
                 item {
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(9.dp)) {
-                        if (frozen != null) Tile(Modifier.weight(1.3f), C.ink, onClick = { on.takeOut(frozen); look = null }) { T("Take it out", 17, C.dark, W6, lines = 1) }
-                        else if (v.large != null) Tile(Modifier.weight(1f), C.ink, onClick = on::brew) { T("Brew", 17, C.dark, W6) }
                         if (frozen == null && splittable.isNotEmpty()) Tile(Modifier.weight(1f).onGloballyPositioned { c -> page?.takeIf { it.isAttached }?.let { button = it.localBoundingBoxOf(c) } }, onClick = { if (v.open.count { it.leftTenths > 0 } > 1) ask = true else on.split(splittable[0]) }) { Ic(R.drawable.ic_flake, 21, C.soft); T("Split", 17, weight = W5) }
-                        if (facts.isNotEmpty() || web != null) Tile(Modifier.weight(1f), onClick = { details = !details }) { Ic(R.drawable.ic_down, 20, C.soft, Modifier.rotate(if (details) 180f else 0f)); T("Details", 17, weight = W5, lines = 1) }
+                        if (facts.isNotEmpty() || web != null) Tile(Modifier.weight(1f), onClick = { details = !details }) { Ic(R.drawable.ic_down, 20, C.soft, Modifier.rotate(turned(details))); T("Details", 17, weight = W5, lines = 1) }
                     }
                 }
-                if (details) item { Column(Modifier.padding(2.dp, 18.dp, 2.dp, 0.dp), Arrangement.spacedBy(15.dp)) { Pairs(facts) { (l, x), m -> Column(m) { T(l, 14, Color(0xFFA3A1A5)); T(x, 17, modifier = Modifier.padding(top = 2.dp)) } }; if (web != null) Website(web) } }
+                item { Unfold(details) { Column(Modifier.padding(2.dp, 18.dp, 2.dp, 0.dp), Arrangement.spacedBy(15.dp)) { Pairs(facts) { (l, x), m -> Column(m) { T(l, 14, Color(0xFFA3A1A5)); T(x, 17, modifier = Modifier.padding(top = 2.dp)) } }; if (web != null) Website(web) } } }
                 item { Row(Modifier.fillMaxWidth().padding(top = 20.dp).heightIn(48.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { T("Brews", 22, weight = W6); if (v.brews.map { it.rating }.distinct().size > 1) Ratings(ratings) { ratings = if (it in ratings) ratings - it else ratings + it } } }
                 if (brews.isEmpty()) item { T("No brews", 19, C.mut, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 60.dp)) }
                 items(brews, { it.key }) { LineView(it, today, {}, on::openBrew) }
@@ -159,29 +175,6 @@ private fun CoffeeView.details(today: LocalDate) = (listOf(Info.Process, Info.Co
 /** Only whose page it is, the whole address is long. */
 @Composable private fun Website(url: String) { val open = LocalUriHandler.current; val host = android.net.Uri.parse(url).host.orEmpty().lowercase().removePrefix("www.")
     Column(Modifier.tap("Open $host") { runCatching { open.openUri(url) } }) { T("Website", 14, Color(0xFFA3A1A5)); Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { T(host, 17, modifier = Modifier.drawBehind { drawLine(C.dim, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }) } }
-}
-@Composable private fun TheCard(v: CoffeeView, frozen: Bag?, today: LocalDate, pick: (Bag) -> Unit, look: (Bag) -> Unit, openBrew: (Long) -> Unit) {
-    val total = if (v.count > 1) "${v.totalG} g in ${v.count} bags" else ""; val best = v.latestGreat
-    if (frozen == null && v.large == null) Column(Modifier.padding(bottom = if (best != null) 12.dp else 0.dp)) {
-        val end = v.bags.mapNotNull { it.emptied }.maxOrNull()?.let { "finished ${it.short()}" }; T(listOfNotNull(v.coffee.process.ifBlank { null }, end).joinToString().replaceFirstChar(Char::uppercase), 17, C.soft); if (v.coffee.taste.isNotEmpty()) T(v.coffee.fact(Info.Taste), 17, C.soft)
-    }
-    if (frozen == null && v.large == null && best == null) return
-    Column(Modifier.fillMaxWidth().clip(CARD).background(C.card)) {
-        val b = frozen ?: v.large
-        if (b != null) Row(Modifier.fillMaxWidth().background(if (frozen != null) C.iceTile else C.card).padding(12.dp, 12.dp, 14.dp, 12.dp), Arrangement.spacedBy(13.dp)) {
-            BagPicture(b.shownLeft, g(b.startTenths), frozen != null); val c = if (frozen != null) Color(0xFF9FB3C8) else Color(0xFFA3A1A5)
-            Column(Modifier.weight(1f)) {
-                if (frozen != null) Row(Modifier.padding(bottom = 1.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { Ic(R.drawable.ic_flake, 19, C.ice); T("Frozen", 17, C.ice, W6) }
-                About(v.about(today, b), v.coffee.fact(Info.Taste), c); if (total.isNotEmpty()) T(total, 14, c, modifier = Modifier.padding(top = 6.dp))
-            }
-        }
-        val outside = if (frozen != null) v.open else v.others; val cold = v.frozen.filter { it.id != frozen?.id }.sortedBy { it.id }
-        if (outside.isNotEmpty()) BagRowView(R.drawable.ic_bag, Color(0xFF29292D), Color(0xFFB9A898), outside.inOrder(), false, pick)
-        if (cold.isNotEmpty()) BagRowView(R.drawable.ic_flake, C.iceTile, C.ice, cold, true, look)
-        if (best != null) Row(Modifier.fillMaxWidth().heightIn(54.dp).drawBehind { drawLine(Color(0xFF323238), Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }.tap(onClick = { openBrew(best.id) }).padding(16.dp, 6.dp, 14.dp, 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            Circle(best.rating, 24); T("Great", 17, weight = W6, modifier = Modifier.weight(1f)); Ic(best.brewer.icon, 33, C.soft); Ic(best.grinder.icon, 33, C.soft); T(best.grindText, 22, weight = W5, font = Mono)
-        }
-    }
 }
 /** With several open bags: a small popup at the button. Bags that were frozen before can't be frozen again. */
 @Composable private fun WhichBag(bags: List<Bag>, at: Rect, today: LocalDate, close: () -> Unit, pick: (Bag) -> Unit) {

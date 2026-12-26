@@ -10,6 +10,8 @@ import java.time.LocalDate
     val scale: String? = null, val thermometer: String? = null,
     /** Strength of the water mixed last. */
     val lastMix: Int? = null,
+    /** Pages move when they change. */
+    val motion: Boolean = true,
 )
 
 /** One coffee with everything that belongs to it. [large]: the open bag used or tapped last. */

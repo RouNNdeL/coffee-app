@@ -1,5 +1,6 @@
 package coffee.app
 
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.nativeCanvas
@@ -194,6 +195,35 @@ class ShellTest {
         tap("Brew"); see("Weigh beans"); assertEquals(Page.Flow, nav.page); assertEquals(1L, holder.brew.value!!.coffeeId)
         // while that brew runs, its button leads back to it
         nav.tab(Page.Coffees); see("Only in the freezer"); c.onAllNodesWithText("Brew").onFirst().performClick(); c.waitForIdle(); assertEquals(1L, holder.brew.value!!.coffeeId); assertEquals(Page.Flow, nav.page)
+    }
+    /** Pictures on the way from one page to the next. */
+    private fun way(name: String, start: () -> Unit) {
+        c.waitForIdle(); c.mainClock.autoAdvance = false; start(); var at = 0L
+        listOf(32L, 80L, 144L, 208L, 288L).forEach { t -> c.mainClock.advanceTimeBy(t - at); at = t; val f = File("build/pictures/way/$name-$t.png"); f.parentFile!!.mkdirs(); f.outputStream().use { c.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+        c.mainClock.autoAdvance = true; c.waitForIdle()
+    }
+    @Test fun `a card grows into its page and back`() {
+        open(); see("Coffees"); val bean = lib.open.first { it.coffee.id != 1L }.coffee
+        way("large-open") { c.runOnUiThread { nav.go(Page.One(1)) } }; see("Split"); c.onAllNodesWithText("Only in the freezer").assertCountEquals(0); c.onAllNodesWithText("Brew").assertCountEquals(1)
+        way("large-back") { c.runOnUiThread { nav.back() } }; see("Only in the freezer"); c.onAllNodesWithText("Split").assertCountEquals(0)
+        way("small-open") { c.runOnUiThread { nav.go(Page.One(bean.id)) } }; c.onAllNodesWithText(bean.name).assertCountEquals(1)
+        way("small-back") { c.runOnUiThread { nav.back() } }; see("Only in the freezer"); c.onAllNodesWithText(bean.name).assertCountEquals(1)
+        c.runOnUiThread { nav.go(Page.Archive) }; see("Archive"); way("archive-open") { c.runOnUiThread { nav.go(Page.One(5)) } }; see("finished")
+        // back again before it has arrived
+        c.mainClock.autoAdvance = false; c.runOnUiThread { nav.back() }; c.mainClock.advanceTimeBy(100); c.runOnUiThread { nav.go(Page.One(5)) }; c.mainClock.advanceTimeBy(60); c.runOnUiThread { nav.back() }; c.mainClock.autoAdvance = true; c.waitForIdle(); c.onAllNodesWithText("Archive").assertCountEquals(1)
+    }
+    @Test fun `other pages move too, and back is the same spot`() {
+        open(); see("Coffees"); c.onNode(hasScrollToIndexAction()).performScrollToIndex(4); c.waitForIdle(); val y = { c.onNodeWithText("Archive").fetchSemanticsNode().boundsInRoot.top }; val was = y()
+        c.runOnUiThread { nav.go(Page.One(4)) }; see("Take it out"); backKey(); see("Archive"); assertEquals(was, y())
+        c.runOnUiThread { nav.go(Page.One(1)) }; see("Split"); way("edit-open") { c.runOnUiThread { nav.go(Page.Edit(1)) } }; way("edit-back") { c.runOnUiThread { nav.back() } }; way("details") { c.onNodeWithText("Details").performClick() }; see("Gititu factory")
+        way("brew") { c.onNodeWithText("Brew").performClick() }; see("Weigh beans"); way("brew-back") { holder.leave(); c.runOnUiThread { nav.back() } }; see("Split"); c.onAllNodesWithText("Weigh beans").assertCountEquals(0)
+        way("tab") { c.runOnUiThread { nav.tab(Page.Brews) } }; see("December")
+    }
+    @Test fun `without animations everything is there at once`() {
+        open(Page.Settings); see("Gear"); assertTrue(lib.settings.motion); c.onNodeWithText("Animations").performScrollTo(); c.picture("app/17b-animations"); val y = { c.onNodeWithText("Animations").fetchSemanticsNode().boundsInRoot.top }; val was = y(); tap("Animations"); until("off") { !lib.settings.motion }; c.waitForIdle(); assertEquals(was, y()); c.picture("app/17c-animations-off")
+        c.mainClock.autoAdvance = false; fun soon(f: () -> Unit) { c.runOnUiThread(f); repeat(4) { c.mainClock.advanceTimeByFrame(); c.waitForIdle() } }
+        soon { nav.tab(Page.Coffees) }; c.onAllNodesWithText("Gear").assertCountEquals(0); c.onNodeWithText("Only in the freezer").assertExists(); soon { nav.go(Page.One(1)) }; c.onAllNodesWithText("Only in the freezer").assertCountEquals(0); c.onNodeWithText("Split").assertIsDisplayed(); c.onAllNodesWithText("Settings").assertCountEquals(0)
+        c.onNodeWithText("Details").performClick(); repeat(9) { c.mainClock.advanceTimeByFrame(); c.waitForIdle() }; c.onNodeWithText("Gititu factory").assertExists(); soon { nav.back() }; c.onAllNodesWithText("Split").assertCountEquals(0); c.mainClock.autoAdvance = true
     }
     @Test fun `the coffee brewed last is only in the freezer`() {
         open(); runBlocking { listOf(1L, 2L).forEach { repo.empty(it) } }; until("only frozen") { lib.latest!!.let { it.coffee.id == 1L && it.large == null } }

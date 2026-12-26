@@ -52,13 +52,6 @@ val CoffeeView.last get() = brews.firstOrNull()
         T("$left", if (large) 25 else if (card) 15 else 17, if (frozen) Color(0xFFE8F2FC) else C.ink, W5, Modifier.align(Alignment.Center).padding(top = if (large) 15.dp else if (card) 8.dp else 10.dp), Mono, lines = 1)
     } }
 }
-@OptIn(ExperimentalLayoutApi::class)
-@Composable fun BagRowView(icon: Int, color: Color, tint: Color, bags: List<Bag>, frozen: Boolean, onTap: ((Bag) -> Unit)? = null) = Row(Modifier.fillMaxWidth().background(color).padding(14.dp, 8.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) {
-    Ic(icon, 21, tint)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        bags.forEach { b -> MiniBag(b.shownLeft, frozen, card = true, modifier = if (onTap == null) Modifier else Modifier.tap(if (frozen) "Look at the frozen bag with ${b.shownLeft} g" else "Use the bag with ${b.shownLeft} g") { onTap(b) }) }
-    }
-}
 fun List<Bag>.inOrder() = sortedWith(compareByDescending<Bag> { it.startTenths }.thenByDescending { it.leftTenths }.thenBy { it.id })
 
 // headings, rows and boxes
