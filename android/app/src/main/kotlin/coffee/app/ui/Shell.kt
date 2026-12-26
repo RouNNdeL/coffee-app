@@ -31,7 +31,7 @@ import java.time.*
     @Serializable data class One(val id: Long, val look: Long? = null) : Page
     @Serializable data class Edit(val id: Long) : Page
     @Serializable data class Brew(val id: Long, val edit: Boolean = false) : Page
-    @Serializable data class Pours(val id: Long) : Page
+    @Serializable data class Pours(val id: Long) : Page; @Serializable data object Words : Page
     @Serializable data object Flow : Page; @Serializable data class New(val tag: String? = null, val link: String? = null) : Page; @Serializable data object Split : Page
 }
 private val TABS = setOf(Page.Coffees, Page.Brews, Page.Settings)
@@ -99,7 +99,8 @@ private fun place(depth: Int, p: Page) = "$depth $p"
                 Page.Brews -> BrewsPage(lib, filters, day, room, { filters = it }, { nav.go(Page.Filter) }, { nav.go(Page.One(it)) }) { nav.go(Page.Brew(it)) }
                 Page.Filter -> FilterPage(lib, filters, { filters = it }, nav::back)
                 Page.Settings -> { val sb by k.scale.battery.collectAsState(); val tb by k.thermometer.battery.collectAsState(); val tl by k.thermometer.link.collectAsState(); val sync by k.server.state.collectAsState(); val at by k.server.address.collectAsState()
-                    SettingsPage(lib, Device("Timemore Dot", link, sb) { if (it) { k.ready(); k.scale.connect() } else k.scale.disconnect() }, Device("Deiss TMWR1516U", tl, tb) { if (it) { k.ready(); k.thermometer.connect() } else k.thermometer.disconnect() }, ServerLine(at, sync, day, running != null, k.server::connect, k.server::disconnect, { k.server.keepPhone() }, { k.server.takeServer() }, { k.server.retry() }), room, { f -> launch { k.repo.settings(f) } }, { nav.go(Page.Pours(it)) }) { launch { nav.go(Page.Pours(k.repo.saveProfile(Profile(0, listOf(Pour(3.0, 30), Pour(15.0, 90)))))) } } }
+                    SettingsPage(lib, Device("Timemore Dot", link, sb) { if (it) { k.ready(); k.scale.connect() } else k.scale.disconnect() }, Device("Deiss TMWR1516U", tl, tb) { if (it) { k.ready(); k.thermometer.connect() } else k.thermometer.disconnect() }, ServerLine(at, sync, day, running != null, k.server::connect, k.server::disconnect, { k.server.keepPhone() }, { k.server.takeServer() }, { k.server.retry() }), room, { f -> launch { k.repo.settings(f) } }, { nav.go(Page.Pours(it)) }, { launch { nav.go(Page.Pours(k.repo.saveProfile(Profile(0, listOf(Pour(3.0, 30), Pour(15.0, 90)))))) } }) { nav.go(Page.Words) } }
+                Page.Words -> if (lib.loaded) WordsPage(lib.settings, nav::back) { launch { k.repo.settings(it) } }
                 is Page.Pours -> lib.profiles.find { it.id == page.id }?.let { p -> ProfilePage(p, lib.profiles.size == 1, nav::back, { launch { k.repo.saveProfile(it) } }) { launch { if (k.repo.deleteProfile(p.id)) { nav.back(); notice = Notice("Deleted ${p.name}", "Undo") { launch { k.repo.saveProfile(p) } } } } } }
                 is Page.One -> lib.coffee(page.id)?.let { v -> CoffeePage(v, lib.latest?.coffee?.id == v.coffee.id, page.look, day, room, object : CoffeeActions {
                     override fun back() = nav.back(); override fun edit() = nav.go(Page.Edit(page.id)); override fun brew() = brewNow(page.id)

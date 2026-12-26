@@ -252,7 +252,8 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
   - For now (26 Dec, the user): beans, water, time and pours stay locked, and a brew can't be moved to another coffee.
   - A corrected brew counts for the next one: brewer, grinder, grind and profile, and "same water". The TWW and temperature a new brew starts with are still the ones that were wanted.
   - **The list of taste words** (26 Dec, the user) gets a page of its own, opened from the settings, because every word has a subtitle ("like lemon"). Word and subtitle can both be changed, own words can have a subtitle too. Picking words on a brew stays as it is.
-  - (open) Which of three variants in docs/mockups/words: A rows that fold out, B typing right in the row, C the tiles of the brew screen with a popup. Whether a renamed word also changes in old brews.
+  - On that page every word is a row with a handle to sort it (the order is the one on a brew). A tap anywhere else on the row folds it out: word, subtitle, Remove. What's typed counts at once; an empty name or one that's already there isn't used. "New word" is at the end. (26 Dec, the user chose variant A of docs/mockups/words.)
+  - (open) Whether a renamed word also changes in old brews. Asked twice, no answer yet. Until then old brews keep the old word.
 - **First screen without a tag** (mockup: `mockups/home/`, chosen 26 Dec as "c1"; it replaces the cards with drawn bags):
   - The coffee brewed last is one large card: name, taste, process and age, then the latest great brew (or the last one if none was great) with rating, brewer, grinder, grind and date, then the grams left with a **Brew** button next to them. Brew starts that coffee without opening its page.
   - If the coffee brewed last is only in the freezer, the button says "Take one out" and opens its page. Nothing is taken out by that alone.
@@ -280,7 +281,7 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
   - A coffee with no open or frozen bags left moves to the archive by itself. Buying it again brings it back with its brews and ratings.
 - **Settings** (content agreed 25 Dec):
   - Gear: brewers and grinders (add, remove, reorder; grinders also show how they count), scale and thermometer (connected or not, battery percent, connect).
-  - Brewing: pour profiles (pours, targets, times, "Lasts" or "Ends at" for each pour), extra water (10 g), rating reminder (10 minutes, can be off), taste words (the presets plus your own).
+  - Brewing: pour profiles (pours, targets, times, "Lasts" or "Ends at" for each pour), extra water (10 g), rating reminder (10 minutes, can be off), taste words (the presets plus your own, on a page of their own).
   - App: dark or light (later), the server's address and when it last synced.
   - Not in settings: strength, temperature, grind and dose. They start at the last value and are changed while brewing.
   - Profiles aren't named by hand: their name is their targets ("3x 6x 15x"). (proposed)

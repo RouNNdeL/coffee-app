@@ -9,6 +9,7 @@ import androidx.compose.foundation.text.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
+import androidx.compose.ui.focus.*
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
@@ -88,12 +89,12 @@ fun List<Bag>.inOrder() = sortedWith(compareByDescending<Bag> { it.startTenths }
 }
 
 /** A line of text to fill in. What's typed counts at once. */
-@Composable fun Field(label: String, value: String, modifier: Modifier = Modifier, big: Boolean = false, single: Boolean = true, /** For numbers: what's left of what was typed. */ keep: ((String) -> String)? = null, onChange: (String) -> Unit) = Column(modifier.padding(top = 9.dp)) {
+@Composable fun Field(label: String, value: String, modifier: Modifier = Modifier, big: Boolean = false, single: Boolean = true, /** For numbers: what's left of what was typed. */ keep: ((String) -> String)? = null, most: Int = 2000, /** Nothing comes after it. */ last: Boolean = false, focus: FocusRequester? = null, onChange: (String) -> Unit) = Column(modifier.padding(top = 9.dp)) {
     T(label, 14, C.mut); val style = TextStyle(C.ink, (if (big) 26 else 18).sp, W6, fontFamily = Geist, lineHeight = 1.2.em)
     // once typed in, the field keeps its own text, so a slow save can't make letters jump
     var own by remember { mutableStateOf<String?>(null) }; val t = own ?: value
-    BasicTextField(t, { x -> val t = keep?.invoke(x) ?: if (single) x.replace('\n', ' ') else x; if (own != null || t != value) { own = t; onChange(t.trim()) } }, Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 9.dp).semantics { contentDescription = label }, textStyle = style, cursorBrush = SolidColor(C.ink), singleLine = false,
-        keyboardOptions = if (keep != null) KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next) else KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = if (single) ImeAction.Next else ImeAction.Default)) { inner -> Box(Modifier.heightIn(if (big) 32.dp else 23.dp)) { if (t.isEmpty()) BasicText("Add", style = style.copy(C.off)); inner() } }
+    BasicTextField(t, { x -> val t = (keep?.invoke(x) ?: if (single) x.replace('\n', ' ') else x).take(most); if (own != null || t != value) { own = t; onChange(t.trim()) } }, Modifier.fillMaxWidth().then(if (focus != null) Modifier.focusRequester(focus) else Modifier).padding(top = 2.dp, bottom = 9.dp).semantics { contentDescription = label }, textStyle = style, cursorBrush = SolidColor(C.ink), singleLine = false,
+        keyboardOptions = if (keep != null) KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next) else KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = if (last) ImeAction.Done else if (single) ImeAction.Next else ImeAction.Default)) { inner -> Box(Modifier.heightIn(if (big) 32.dp else 23.dp)) { if (t.isEmpty()) BasicText("Add", style = style.copy(C.off)); inner() } }
     Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
 }
 /** An own word or a new one: a box with a plus. */

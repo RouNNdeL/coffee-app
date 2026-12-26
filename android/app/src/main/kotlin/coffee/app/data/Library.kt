@@ -7,6 +7,8 @@ import java.time.LocalDate
 @Serializable data class Settings(
     val brewers: List<Brewer> = listOf(Brewer.V60, Brewer.Deep27), val grinders: List<Grinder> = listOf(Grinder.Ode2, Grinder.C3Esp),
     val extraG: Int = 10, val reminderMin: Int? = 10, val words: List<String> = listOf("Sour", "Bitter", "Dry", "Weak", "Strong", "Flat"),
+    /** What stands below a word, for those that have it. One that was removed keeps it for the brews it's on. */
+    val hints: Map<String, String> = mapOf("Sour" to "like lemon", "Bitter" to "like burnt toast", "Dry" to "like strong tea", "Weak" to "watery", "Strong" to "too intense", "Flat" to "little flavour"),
     val scale: String? = null, val thermometer: String? = null,
     /** Strength of the water mixed last. */
     val lastMix: Int? = null,

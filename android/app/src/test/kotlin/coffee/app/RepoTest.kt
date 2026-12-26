@@ -122,6 +122,10 @@ class RepoTest {
         repo.saveProfile(Profile.defaults[0]); assertEquals(4, lib { it.profiles.size == 4 }.profiles.size)
     }
 
+    @Test fun `settings from before the subtitles have the usual ones`() {
+        val s = json.decodeFromString(Settings.serializer(), """{"words":["Sour","Cherry"]}"""); assertEquals("like lemon", s.hints["Sour"]); assertNull(s.hints["Cherry"])
+        val none = s.copy(hints = emptyMap()); assertEquals(none, json.decodeFromString(Settings.serializer(), json.encodeToString(Settings.serializer(), none)))
+    }
     @Test fun `settings are kept`() = run {
         repo.settings { it.copy(extraG = 20, reminderMin = null, grinders = listOf(Grinder.K6)) }
         lib { it.settings.extraG == 20 }.settings.run { assertNull(reminderMin); assertEquals(listOf(Grinder.K6), grinders) }

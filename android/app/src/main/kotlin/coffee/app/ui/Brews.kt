@@ -54,7 +54,6 @@ private fun Library.hits(f: Filters) = brews.filter { f.fits(it, coffee(it.coffe
     Big(if (n == 0) "No brews" else "Show $n ${if (n == 1) "brew" else "brews"}", Modifier.fillMaxWidth().padding(18.dp, 10.dp, 18.dp, 18.dp), enabled = n > 0, onClick = back)
 }
 
-private val HINTS = mapOf("Sour" to "like lemon", "Bitter" to "like burnt toast", "Dry" to "like strong tea", "Weak" to "watery", "Strong" to "too intense", "Flat" to "little flavour")
 interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun taste(words: List<String>, note: String); fun newWord(w: String); fun correct(change: (BrewRow) -> BrewRow); fun delete(beansBack: Boolean) }
 
 /** One brew. Edit changes how it was and what it was made with. What the scale measured stays. An unrated one opens ready to be rated. [beans]: what it took off the bags. */
@@ -83,7 +82,7 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
                     T(b.date.dayName(today).replaceFirstChar(Char::uppercase), 17, C.mut, modifier = Modifier.padding(bottom = 14.dp))
                     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(9.dp)) { Rating.entries.forEach { r -> Column(Modifier.weight(1f).background(if (b.rating == r) C.chosen else C.tile, RoundedCornerShape(18.dp)).tap(selected = b.rating == r) { if (!edit) { edit = true; rating = true }; on.rate(r) }.padding(0.dp, 14.dp, 0.dp, 11.dp), Arrangement.spacedBy(7.dp), Alignment.CenterHorizontally) { Circle(r, 34); T(r.name, 18, weight = W6) } } }
                 }
-                if (edit) { Taste(b, lib.settings.words, on); Made(b, on) { focus.clearFocus(); pick = it }
+                if (edit) { Taste(b, lib.settings.words, lib.settings.hints, on); Made(b, on) { focus.clearFocus(); pick = it }
                     Row(Modifier.padding(top = 26.dp).fillMaxWidth().heightIn(58.dp).onGloballyPositioned { c -> page?.takeIf { it.isAttached }?.let { button = it.localBoundingBoxOf(c) } }.background(C.goneTile, RoundedCornerShape(16.dp)).tap { focus.clearFocus(); ask = true }, Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { Ic(R.drawable.ic_bin, 24, C.gone); T("Delete brew", 18, C.gone, W6) }
                 } else Facts(b, today)
             }
@@ -96,9 +95,9 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
         } }
     }
 }
-@Composable private fun Taste(b: BrewRow, words: List<String>, on: BrewPageActions) {
+@Composable private fun Taste(b: BrewRow, words: List<String>, hints: Map<String, String>, on: BrewPageActions) {
     Spacer(Modifier.height(12.dp)); Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Pairs((words + b.words).distinct()) { w, m -> val c = w in b.words
-        Column(m.heightIn(50.dp).background(if (c) C.ink else C.tile, RoundedCornerShape(14.dp)).tap(selected = c) { on.taste(if (c) b.words - w else b.words + w, b.note) }.padding(14.dp, 9.dp), Arrangement.Center) { T(w, 17, if (c) C.dark else C.ink, W5, height = 1.15); HINTS[w]?.let { T(it, 14, if (c) Color55 else Color(0xFFA3A1A5), modifier = Modifier.padding(top = 2.dp)) } } } }
+        Column(m.heightIn(50.dp).background(if (c) C.ink else C.tile, RoundedCornerShape(14.dp)).tap(selected = c) { on.taste(if (c) b.words - w else b.words + w, b.note) }.padding(14.dp, 9.dp), Arrangement.Center) { T(w, 17, if (c) C.dark else C.ink, W5, height = 1.15); hints[w]?.let { T(it, 14, if (c) Color55 else Color(0xFFA3A1A5), modifier = Modifier.padding(top = 2.dp)) } } } }
     WordInput("Your own word") { w -> val known = words.find { it.equals(w, true) } ?: w.also(on::newWord); if (known !in b.words) on.taste(b.words + known, b.note) }
     Field("Note", b.note, Modifier.padding(top = 4.dp), single = false) { on.taste(b.words, it) }
 }

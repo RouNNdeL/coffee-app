@@ -27,7 +27,7 @@ val INNER = Color(0xFF2A2A2E)
 private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp to "1.3.0, 1.3.1, 1.3.2, 1.4.0", Grinder.C40 to "23, 24, 25", Grinder.KUltra to "7.4, 7.5, 7.6", Grinder.Encore to "21, 22, 23", Grinder.K6 to "89, 90, 91")
 
 /** One box per group, a line per setting. A tap folds the setting out in place, one at a time. */
-@Composable fun SettingsPage(lib: Library, scale: Device, thermometer: Device, server: ServerLine, room: Dp, set: ((Settings) -> Settings) -> Unit, profile: (Long) -> Unit, newProfile: () -> Unit) = Column(Modifier.fillMaxSize()) {
+@Composable fun SettingsPage(lib: Library, scale: Device, thermometer: Device, server: ServerLine, room: Dp, set: ((Settings) -> Settings) -> Unit, profile: (Long) -> Unit, newProfile: () -> Unit, words: () -> Unit) = Column(Modifier.fillMaxSize()) {
     var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }; val s = lib.settings
     TopBar("Settings")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 18.dp + room).imePadding()) {
@@ -49,10 +49,8 @@ private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp t
             }
             line("Extra water", { icon(R.drawable.ic_set_water) }, { text("${s.extraG} g") }) { Step2("Extra water", unit("${s.extraG}", "g", 17.sp)) { d -> set { it.copy(extraG = (it.extraG + 5 * d).coerceIn(0, 60)) } } }
             line("Rating reminder", { icon(R.drawable.ic_set_reminder) }, { text(s.reminderMin?.let { "$it min" } ?: "Off") }) { Step2("Rating reminder", s.reminderMin?.let { unit("$it", "min", 17.sp) } ?: AnnotatedString("Off")) { d -> set { x -> x.copy(reminderMin = ((x.reminderMin ?: 0) + 5 * d).coerceIn(0, 60).takeIf { it > 0 }) } } }
-            line("Taste words", { icon(R.drawable.ic_set_words) }, { text("${s.words.size}") }) {
-                @OptIn(ExperimentalLayoutApi::class) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { s.words.forEach { w -> Row(Modifier.heightIn(44.dp).background(INNER, RoundedCornerShape(13.dp)).tap("Remove $w") { set { it.copy(words = it.words - w) } }.padding(14.dp, 6.dp, 11.dp, 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { T(w, 16, weight = W5); Ic(R.drawable.ic_cross, 15, C.mut) } } }
-                WordInput("New word") { w -> set { x -> if (x.words.any { it.equals(w, true) }) x else x.copy(words = x.words + w) } }
-            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF2F2F34)))
+            OpensOut("words", C.tile, Modifier.fillMaxWidth().tap(onClick = words)) { Row(Modifier.fillMaxWidth().heightIn(56.dp).padding(14.dp, 8.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) { icon(R.drawable.ic_set_words); T("Taste words", 17, weight = W5, modifier = Modifier.weight(1f)); text("${s.words.size}"); Ic(R.drawable.ic_right, 20, C.mut) } }
         }
         head("App"); Column(box) {
             Switch("Animations", R.drawable.ic_set_motion, s.motion) { set { it.copy(motion = !it.motion) } }
