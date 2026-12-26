@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>The list of taste words</title>
+<meta name="claude:search" content="A tappable phone mock-up of a coffee app's settings: five ways to add, remove, rename and sort the list of taste words.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+/*STYLE*/
+<style>
+nav{gap:2px}nav button{width:42px}nav span{padding:0 8px 0 0}
+.top{padding:16px 0 14px}h3{font-size:19px;font-weight:600;margin:22px 0 10px}
+.grpb{background:var(--tile);border-radius:20px;overflow:hidden}.ln{display:flex;align-items:center;gap:13px;width:100%;min-height:58px;padding:0 16px;font-weight:500;color:var(--ink)}.grpb>*+*{border-top:1px solid var(--line)}.grpb .fold{border-top:0}
+.ln svg{width:26px;height:26px;color:var(--soft)}.ln i{margin-left:auto}.ln .go{transform:rotate(135deg);margin:-5px 3px 0 0}.ln.up .go{transform:rotate(-45deg);margin-top:5px}.ln.to .go{transform:rotate(45deg);margin-top:0}
+.go{width:9px;height:9px;border:solid var(--mut);border-width:2px 2px 0 0;flex:none}
+.fold{padding:0 12px 14px}.in2{background:#2A2A2E;border-radius:15px;overflow:hidden;position:relative}
+.own{margin:10px 0 0}.own input{background:#000}.own button{display:grid;place-items:center}.own svg{width:21px;height:21px}
+/* 1 rows */
+.r1{display:flex;align-items:center;height:50px;background:#2A2A2E;font-weight:500;font-size:18px}.r1+.r1{border-top:1px solid var(--line)}.r1 b{flex:1;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r1 .h{width:50px;height:50px;display:grid;place-items:center;touch-action:none;cursor:grab;color:#77757B}.r1 .x{width:50px;height:50px;display:grid;place-items:center;color:var(--soft)}.r1 svg{width:19px;height:19px}.r1.mv{position:relative;z-index:2;background:#3b3b40;border-color:transparent;border-radius:12px}
+/* 2 tiles */
+.t2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.t2 button{min-height:50px;padding:8px 14px;border-radius:14px;font-weight:500;background:#38383D;line-height:1.15}.t2 [aria-pressed=false]{background:none;box-shadow:inset 0 0 0 1.5px #44434A;color:#97959B}
+/* 3 tap */
+.t3{display:flex;flex-wrap:wrap;gap:0 24px;padding:0 4px}.t3 button{min-height:50px;font-size:20px;font-weight:500}.t3 .lit{box-shadow:inset 0 -3px 0 var(--ink)}
+#pop .own{margin:0}#pop .rm{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:52px;margin-top:8px;font-weight:600;color:#FF9C90}#pop .rm svg{width:22px;height:22px}#pop{padding:14px 14px 6px}#pop .own button{width:auto;padding:0 18px;font-size:17px;font-weight:600;background:var(--ink);color:#111}
+/* 4 page */
+.lst>div{display:flex;align-items:center;min-height:58px;border-bottom:1px solid var(--line);font-size:19px;font-weight:500;gap:12px}.lst b{flex:1;font-weight:500}.lst .n{font-size:17px;color:var(--mut)}.lst button{width:52px;height:54px;display:grid;place-items:center end;color:var(--soft)}.lst svg{width:23px;height:23px}.lst .out b{text-decoration:line-through}.lst .out b,.lst .out .n{color:#77757B}
+.pgown{margin:0 0 12px}
+/* 5 text */
+textarea{display:block;width:100%;background:#000;border:1.5px solid var(--line);border-radius:15px;padding:12px 15px;font-size:19px;font-weight:500;line-height:1.75;resize:none;outline:0}textarea:focus{border-color:#77757B}
+</style></head><body>
+<nav id="nav"></nav><main id="ph"></main>
+<script>{
+/*ICONS*/
+const $=q=>document.querySelector(q),esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`),btn=(a,h,x='')=>`<button data-a="${esc(a)}" ${x}>${h}</button>`;
+const ln=(d,w=2)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const plus=ln('M12 4v16M4 12h16',2.2),cross=ln('M5 5l14 14M19 5 5 19'),grip=ln('M3 9h18M3 15h18'),bin=ln('M4 6.500h16M9 6.500V4h6v2.500M6.200 6.500 7 20h10l.8-13.500M10.200 10.500v5.800M13.800 10.500v5.800',1.9),undo=ln('M9 6 4.500 10.500 9 15M5 10.500h9a5 5 0 0 1 0 10h-2');
+const say=ln('M3 4h18v13H10l-4 4v-4H3zM7.500 9h9M7.500 12.500h6',1.7),drop=ln('M12 3c4 5.500 6.500 8.500 6.500 12a6.500 6.500 0 0 1-13 0C5.500 11.500 8 8.500 12 3z',1.7),bell=ln('M5 17h14c-1.500-2-2-4-2-7a5 5 0 0 0-10 0c0 3-.5 5-2 7zM10 20.500h4',1.7),pour=ln('M3 19 6 15h4l3-4h3l5-7',1.7),box=ln('M8 4h12v12H8zM4 8v12h12',1.7);
+const start=()=>['Sour','Bitter','Dry','Weak','Strong','Flat','Sweet','Juicy','Blackcurrant jam','Grapefruit peel','Hollow'];
+const known=['Clean','Balanced','Fruity','Floral','Nutty','Chocolate','Harsh','Astringent'],used={Sour:14,Bitter:9,Dry:4,Weak:11,Strong:2,Flat:6,Sweet:21,Juicy:17,'Blackcurrant jam':3,'Grapefruit peel':2,Hollow:1};
+let W=start(),out=[],board=[...start(),...known],idea=1,page='set',open=true,ask=null;
+const field=(c='')=>`<div class="own ${c}"><input id="own" placeholder="New word" aria-label="New word">${btn('own',plus,'aria-label="Add the word"')}</div>`;
+const folds={
+ 1:()=>`<div class="in2" id="rows">${W.map(w=>`<div class="r1" data-w="${esc(w)}"><span class="h" aria-hidden="true">${grip}</span><b>${esc(w)}</b>${btn('rm '+w,cross,`class="x" aria-label="Remove ${esc(w)}"`)}</div>`).join('')}</div>${field()}`,
+ 2:()=>`<div class="t2">${board.map(w=>btn('flip '+w,esc(w),`aria-pressed="${W.includes(w)}"`)).join('')}</div>${field()}`,
+ 3:()=>`<div class="t3">${W.map(w=>btn('ask '+w,esc(w),ask===w?'class="lit"':'')).join('')}</div>${field()}`,
+ 5:()=>`<textarea id="txt" rows="5" aria-label="Taste words, separated by commas">${esc(W.join(', '))}</textarea>`};
+const line=(i,t,v,x='')=>`<div class="ln ${x}">${i}${t}<i>${v}</i><span class="go"></span></div>`;
+const pages={
+ set:()=>`<div class="top">Settings</div><h3 style="margin-top:0">Brewing</h3><div class="grpb">${line(pour,'Pour profiles','2')}${line(drop,'Extra water','10 g')}${line(bell,'Rating reminder','10 min')}${btn('fold',`${say}Taste words<i id="n">${open&&idea!==4?'':W.length}</i><span class="go"></span>`,`class="ln ${idea===4?'to':open?'up':''}" aria-expanded="${open&&idea!==4}"`)}${open&&idea!==4?`<div class="fold">${folds[idea]()}</div>`:''}</div><h3>App</h3><div class="grpb">${line(box,'Animations','On')}</div>`,
+ list:()=>`<div class="bar">${btn('back','← Back')}</div><h2>Taste words</h2>${field('pgown')}<div class="lst">${W.map(w=>{const o=out.includes(w);return `<div class="${o?'out':''}"><b>${esc(w)}</b><span class="n">${used[w]||0}×</span>${btn('out '+w,o?undo:bin,`aria-label="${o?'Put back':'Remove'} ${esc(w)}"`)}</div>`}).join('')}</div>`};
+let was='set';
+function draw(top){const y=top?0:$('.pg')?.scrollTop||0,fresh=was!==page,f=document.activeElement?.dataset?.a;was=page;
+ $('#nav').innerHTML='<span>Idea</span>'+[1,2,3,4,5].map(i=>`<button data-v="${i}" aria-label="Idea ${i}" aria-pressed="${idea===i}">${i}</button>`).join('');
+ $('#ph').innerHTML=`<div class="pg ${fresh?'in':''}" ${ask?'inert':''}>${pages[page]()}</div>${ask?`<div id="dim"><div id="pop" class="up" role="dialog" aria-modal="true" aria-label="${esc(ask)}"><div class="own"><input id="ren" value="${esc(ask)}" aria-label="Rename">${btn('ren','Save')}</div>${btn('rm '+ask,bin+'Remove','class="rm"')}</div><span id="tip"></span></div>`:''}`;
+ $('.pg').scrollTop=y;if(ask)hang();else if(f&&!top)document.querySelector(`#ph [data-a="${CSS.escape(f)}"]`)?.focus({preventScroll:true})}
+function hang(){const o=$('#ph').getBoundingClientRect(),b=$('.lit').getBoundingClientRect(),p=$('#pop'),t=$('#tip'),under=b.bottom-o.top+12+p.offsetHeight<o.height-12,top=under?b.bottom-o.top+12:b.top-o.top-12-p.offsetHeight;p.style.top=top+'px';t.className=under?'over':'';t.style.left=b.left+b.width/2-o.left-9+'px';t.style.top=(under?top-9:top+p.offsetHeight-1)+'px'}
+const cap=w=>w[0].toUpperCase()+w.slice(1),same=(a,b)=>a.toLowerCase()===b.toLowerCase();
+const fromText=()=>{const t=$('#txt');if(t)W=t.value.split(/[,\n]/).map(x=>x.trim()).filter(Boolean).map(cap).filter((w,i,l)=>l.findIndex(x=>same(x,w))===i)};
+const settle=()=>{fromText();W=W.filter(w=>!out.includes(w));out=[];ask=null};
+document.addEventListener('click',e=>{const s=e.target.closest('[data-v]'),t=e.target.closest('[data-a]');
+ if(s){settle();idea=+s.dataset.v;page='set';open=true;return draw(1)}
+ if(e.target.id==='dim'){ask=null;return draw()}
+ if(!t)return;const [a,...r]=t.dataset.a.split(' '),v=r.join(' ');
+ if(a==='fold'){settle();if(idea===4){page='list';return draw(1)}open=!open}
+ else if(a==='back'){settle();page='set';return draw(1)}
+ else if(a==='rm'){W=W.filter(w=>w!==v);ask=null}
+ else if(a==='flip')W=W.includes(v)?W.filter(w=>w!==v):board.filter(w=>w===v||W.includes(w));
+ else if(a==='ask')ask=v;
+ else if(a==='ren'){const w=$('#ren').value.trim();if(w&&!W.some(x=>x!==ask&&same(x,w)))W=W.map(x=>x===ask?cap(w):x);ask=null}
+ else if(a==='out')out=out.includes(v)?out.filter(w=>w!==v):[...out,v];
+ else if(a==='own'){const w=$('#own').value.trim();if(!w)return;const k=[...board,...W].find(x=>same(x,w))||cap(w);out=out.filter(x=>x!==k);if(!W.includes(k))W=idea===4?[k,...W]:[...W,k];if(!board.includes(k))board=[...board,k]}
+ draw()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='own')$('[data-a=own]').click();if(e.key==='Enter'&&e.target.id==='ren')$('[data-a=ren]').click();if(e.key==='Escape'&&ask){ask=null;draw()}});
+// dragging a row
+let d=null;
+document.addEventListener('pointerdown',e=>{const h=e.target.closest('.h');if(!h)return;e.preventDefault();const r=h.parentNode;d={r,y:e.clientY};h.setPointerCapture(e.pointerId);r.classList.add('mv')});
+document.addEventListener('pointermove',e=>{if(!d)return;let y=e.clientY-d.y;const n=d.r.nextElementSibling,p=d.r.previousElementSibling,h=d.r.offsetHeight;
+ if(n&&y>h/2){n.after(d.r);d.y+=h;y-=h}else if(p&&y<-h/2){p.before(d.r);d.y-=h;y+=h}d.r.style.transform=`translateY(${y}px)`});
+for(const t of ['pointerup','pointercancel'])document.addEventListener(t,()=>{if(!d)return;d=null;W=[...document.querySelectorAll('#rows .r1')].map(r=>r.dataset.w);draw()});
+draw(1);
+}</script></body></html>
