@@ -5,6 +5,7 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
@@ -13,6 +14,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.*
+import androidx.compose.ui.text.*
 import androidx.compose.ui.unit.*
 
 // How pages change. One switch in the settings turns all of it off. The numbers and dials of a brew have nothing to do with this.
@@ -53,18 +55,26 @@ val LocalOrigin = staticCompositionLocalOf { Origin() }
 @Composable fun Modifier.origin(color: Color): Modifier { val o = LocalOrigin.current; val at = remember { arrayOfNulls<LayoutCoordinates>(1) }
     return onGloballyPositioned { at[0] = it }.pointerInput(color) { awaitPointerEventScope { while (true) if (awaitPointerEvent(PointerEventPass.Initial).type == PointerEventType.Press) at[0]?.takeIf { it.isAttached }?.let { o.rect = it.boundsInRoot(); o.color = color } } }
 }
-/** A page that holds on to the scale, the camera or tags: it grows out of the button over the page before, and nothing of it is ever there twice. */
+/**
+ * A page that holds on to the scale, the camera or tags: it grows out of the button over the page before, and nothing of it is ever there twice.
+ * The button's colour is gone while it's still small, a large white area would be a flash. The page comes in whole, as wide as what grows, never cut by its edge.
+ */
 @Composable fun Arriving(on: Boolean, there: () -> Unit, content: @Composable () -> Unit) {
     val o = LocalOrigin.current; val from = remember { o.take() }; val color = remember { o.color }; val a = remember { Animatable(if (on) 0f else 1f) }; var at by remember { mutableStateOf(Offset.Zero) }; val path = remember { Path() }
-    LaunchedEffect(Unit) { a.animateTo(1f, tween(TIME + 40, easing = FastOutSlowInEasing)); there() }
+    LaunchedEffect(Unit) { a.animateTo(1f, tween(ARRIVE, easing = LinearEasing)); there() }
+    fun part(from: Float, to: Float) = FastOutSlowInEasing.transform(((a.value - from) / (to - from)).coerceIn(0f, 1f))
+    fun rect(size: Size) = lerp(from?.translate(-at) ?: Rect(0f, size.height, size.width, size.height * 2), Rect(Offset.Zero, size), part(0f, 1f))
     // nothing goes through to the page below
     Box(Modifier.fillMaxSize().onGloballyPositioned { at = it.positionInRoot() }.pointerInput(Unit) { }.drawWithContent {
         // the page below is still there for a moment after this one has arrived
-        val t = a.value; if (t >= 1f) { drawRect(Color.Black); return@drawWithContent drawContent() }
-        val r = lerp(from?.translate(-at) ?: Rect(0f, size.height, size.width, size.height), Rect(Offset.Zero, size), t); path.rewind(); path.addRoundRect(RoundRect(r, CornerRadius(15.dp.toPx() * (1 - t))))
-        clipPath(path) { drawRect(Color.Black); this@drawWithContent.drawContent(); if (from != null) drawRect(color, alpha = (1.15f - t * 1.7f).coerceIn(0f, 1f)) }
-    }) { content() }
+        if (a.value >= 1f) { drawRect(Color.Black); return@drawWithContent drawContent() }
+        drawRect(Color.Black, alpha = .7f * part(0f, .8f))
+        path.rewind(); path.addRoundRect(RoundRect(rect(size), CornerRadius(lerp(15.dp, 30.dp, part(0f, .5f)).toPx() * (1 - part(.75f, 1f)))))
+        clipPath(path) { drawRect(lerp(color, PAGE, part(0f, .3f))); this@drawWithContent.drawContent() }
+    }) { Box(Modifier.fillMaxSize().graphicsLayer { if (a.value < 1f) { val r = rect(size); val k = r.width / size.width; transformOrigin = TransformOrigin(0f, 0f); scaleX = k; scaleY = k; translationX = r.left; translationY = r.top; alpha = part(.22f, .75f) } }) { content() } }
 }
+private const val ARRIVE = 440
+private val PAGE = Color(0xFF151516)
 /** The page below it is back. */
 @Composable fun Returning(on: Boolean, content: @Composable () -> Unit) {
     val move = LocalMotion.current && on; val a = remember { Animatable(if (move) 0f else 1f) }; LaunchedEffect(Unit) { a.animateTo(1f, tween(260, easing = LinearOutSlowInEasing)) }
@@ -89,8 +99,8 @@ const val FOLD = 220
         else -> ContentTransform(fadeIn(tween(140)), fadeOut(tween(140)), sizeTransform = null) } }, Alignment.BottomCenter) { if (it != null) content(it) }
 }
 
-/** The card of a coffee. [same]: the other page's card says the same in the same places. [other]: the other page's colour. */
-@Composable fun CoffeeCard(id: Long, color: Color, corner: Dp, same: Boolean, modifier: Modifier = Modifier, other: Color = color, content: @Composable ColumnScope.() -> Unit) = Sheet("coffee $id", color, corner, modifier, other, corner, same, content)
+/** The card of a coffee. [same]: the other page's card says the same in the same places. If not, what's only on this one waits until there's room for it. [other]: the other page's colour. */
+@Composable fun CoffeeCard(id: Long, color: Color, corner: Dp, same: Boolean, modifier: Modifier = Modifier, other: Color = color, content: @Composable ColumnScope.() -> Unit) = Sheet("coffee $id", color, corner, modifier, other, corner, same, 190, content)
 val SHEET = Color(0xFF2E2E33)
 /** A row that a page grows out of. Nothing of it shows until then. */
 @Composable fun OpensOut(key: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Sheet(key, Color.Transparent, 0.dp, modifier, SHEET, 18.dp, content = content)
@@ -99,7 +109,7 @@ val SHEET = Color(0xFF2E2E33)
  * Something that's on two pages in different sizes, and moves from one to the other. Its colour never fades on the way, only what's written on it.
  * [same]: it says the same in the same places on both, so nothing fades at all. [other], [otherCorner]: what it looks like when it sets off.
  */
-@Composable fun Sheet(key: String, color: Color, corner: Dp, modifier: Modifier = Modifier, other: Color = color, otherCorner: Dp = corner, same: Boolean = false, content: @Composable ColumnScope.() -> Unit) = Box(modifier) {
+@Composable fun Sheet(key: String, color: Color, corner: Dp, modifier: Modifier = Modifier, other: Color = color, otherCorner: Dp = corner, same: Boolean = false, wait: Int = 50, content: @Composable ColumnScope.() -> Unit) = Box(modifier) {
     val m = LocalMorph.current; val shape = RoundedCornerShape(corner)
     if (m == null) { Box(Modifier.matchParentSize().background(color, shape)); Column(Modifier.fillMaxSize().clip(shape), content = content) }
     else with(m.shared) {
@@ -109,7 +119,7 @@ val SHEET = Color(0xFF2E2E33)
         val r by m.visible.transition.animateDp({ tween(TIME) }, "corner") { if (it == EnterExitState.Visible) corner else otherCorner }
         Box(Modifier.matchParentSize().sharedElement(sheet, m.visible, MOVE).drawBehind { val moving = sheet.isMatchFound; drawRoundRect(if (moving) c else color, cornerRadius = CornerRadius((if (moving) r else corner).toPx())) })
         Column(Modifier.fillMaxSize().sharedBounds(rememberSharedContentState("text $key"), m.visible,
-            if (same) EnterTransition.None else fadeIn(tween(170, 50)), fadeOut(tween(if (same) 50 else 90)), MOVE,
+            if (same) EnterTransition.None else fadeIn(tween(if (wait > 50) 120 else 170, wait)), fadeOut(tween(if (same) 50 else 90)), MOVE,
             SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillWidth, Alignment.TopStart), clipInOverlayDuringTransition = OverlayClip(shape), zIndexInOverlay = 1f).clip(shape), content = content)
     }
 }
@@ -117,4 +127,22 @@ val SHEET = Color(0xFF2E2E33)
 @Composable fun Modifier.flies(key: String, stretch: Boolean = false): Modifier { val m = LocalMorph.current ?: return this
     return with(m.shared) { val s = rememberSharedContentState(key); if (stretch) sharedElement(s, m.visible, MOVE, zIndexInOverlay = 2f)
         else sharedBounds(s, m.visible, EnterTransition.None, fadeOut(snap()), MOVE, SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillBounds, Alignment.Center), zIndexInOverlay = 3f) }
+}
+/** Something in the same place on both pages that doesn't say it the same way: one turns into the other on the way. */
+@Composable fun Modifier.turnsInto(key: String): Modifier { val m = LocalMorph.current ?: return this
+    return with(m.shared) { sharedBounds(rememberSharedContentState(key), m.visible, fadeIn(tween(170, 50)), fadeOut(tween(90)), MOVE, SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.None, Alignment.CenterStart), zIndexInOverlay = 3f) }
+}
+/** How a text goes from one page to the other. [Same]: it's the same on both. [Wide], [Narrow]: its lines break elsewhere on the narrow one. */
+enum class Goes { Same, Wide, Narrow }
+/**
+ * A text that's on both pages in different sizes. At every moment both have letters of the same size and start at the same place, so what's in the same line on both stays readable all the way.
+ * The lines change at the narrow end, where the narrow one still has room above what's below it. Its colour must be opaque, for one frame it's there twice.
+ */
+@Composable fun Words(s: String, key: String, style: TextStyle, how: Goes, modifier: Modifier = Modifier) {
+    val m = LocalMorph.current ?: return BasicText(s, modifier, style)
+    val a by m.visible.transition.animateFloat({ val comes = targetState == EnterExitState.Visible; when (how) { Goes.Same -> snap(); Goes.Wide -> if (comes) tween(40, 35) else tween(40, TIME - 135); Goes.Narrow -> if (comes) tween(40, TIME - 145) else tween(40, 45) } }, "words") { if (it == EnterExitState.Visible) 1f else 0f }
+    val state = with(m.shared) { rememberSharedContentState("words $key") }
+    val flies = with(m.shared) { Modifier.sharedBounds(state, m.visible, EnterTransition.None, ExitTransition.None, MOVE, SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillWidth, Alignment.TopStart), zIndexInOverlay = 3f) }
+    // it says it's as wide as four letters are high, whatever it says: that makes the scale the one of the letters. It fades inside of that, or it would be cut off there
+    BasicText(s, modifier.then(flies).layout { t, c -> val p = t.measure(c); layout((style.fontSize * 4).roundToPx(), p.height) { p.place(0, 0) } }.graphicsLayer { alpha = if (state.isMatchFound) a else 1f }, style)
 }

@@ -231,6 +231,28 @@ class ShellTest {
         repeat(3) { c.onRoot().captureToImage(); c.mainClock.advanceTimeBy(200); c.waitForIdle() }; c.onNodeWithContentDescription("Split the bag with 148 g").assertIsDisplayed()
         ok("one of two bags", seen(0xFF5B2E6E) { c.onNodeWithContentDescription("Split the bag with 148 g").performClick() }); assertEquals(Page.Split, nav.page)
     }
+    /** Every frame of a change as a picture, only on demand: FRAMES=1. */
+    private fun frames(name: String, start: () -> Unit) { c.waitForIdle(); c.mainClock.autoAdvance = false; start()
+        for (i in 0 until 26) { c.mainClock.advanceTimeByFrame(); c.waitForIdle(); val f = File("build/pictures/frames/$name-%02d.png".format(i)); f.parentFile!!.mkdirs(); f.outputStream().use { c.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+        c.mainClock.autoAdvance = true; c.waitForIdle() }
+    @Test fun `card frames`() {
+        org.junit.Assume.assumeTrue(System.getenv("FRAMES") != null); open(); see("Coffees")
+        listOf("small" to 2L, "large" to 1L, "cold" to 4L).forEach { (n, id) -> frames("$n-in") { c.runOnUiThread { nav.go(Page.One(id)) } }; frames("$n-out") { c.runOnUiThread { nav.back() } } }
+        c.runOnUiThread { nav.go(Page.Archive) }; see("finished"); val id = lib.archive.first().coffee.id; frames("old-in") { c.runOnUiThread { nav.go(Page.One(id)) } }; frames("old-out") { c.runOnUiThread { nav.back() } }
+        c.runOnUiThread { nav.tab(Page.Coffees) }; see("Coffees"); frames("brew") { c.onAllNodesWithText("Brew").onFirst().performClick() }; holder.leave(); c.waitForIdle(); c.runOnUiThread { nav.tab(Page.Coffees); nav.go(Page.One(2)) }; see("Split"); frames("split") { c.onNodeWithText("Split").performClick() }
+    }
+    @Test fun `the weight and the name are there all the way`() {
+        open(); see("Coffees"); val red = 0x9C1F36
+        /** Bright pixels in the top and in the bottom left part of the red card. */
+        fun look(): Pair<Int, Int> { val p = c.onRoot().captureToImage().asAndroidBitmap(); val x0 = 56
+            fun at(x: Int, y: Int) = p.getPixel(x, y) and 0xFFFFFF
+            val ys = (0 until p.height).filter { at(x0, it) == red }; if (ys.isEmpty()) return 0 to 0; val a = ys.first(); val h = ys.last() - a
+            fun bright(from: Int, to: Int) = (from until to).sumOf { y -> (x0 until 260).count { x -> val q = at(x, y); listOf(16, 8, 0).all { s -> (q shr s and 255) > 215 } } }
+            return bright(a, a + h * 3 / 10) to bright(a + h * 7 / 10, a + h) }
+        fun way(name: String, start: () -> Unit) { c.waitForIdle(); val before = look(); c.mainClock.autoAdvance = false; c.runOnUiThread { start() }; val l = List(26) { c.mainClock.advanceTimeByFrame(); c.waitForIdle(); look() }; c.mainClock.autoAdvance = true; c.waitForIdle(); val after = look()
+            assertTrue("$name name $before $l $after", l.all { it.first > minOf(before.first, after.first) / 2 }); assertTrue("$name weight $before $l $after", before.second > 100 && l.all { it.second > minOf(before.second, after.second) / 2 }) }
+        way("open") { nav.go(Page.One(2)) }; way("back") { nav.back() }
+    }
     @Test fun `other pages move too, and back is the same spot`() {
         open(); see("Coffees"); c.onNode(hasScrollToIndexAction()).performScrollToIndex(4); c.waitForIdle(); val y = { c.onNodeWithText("Archive").fetchSemanticsNode().boundsInRoot.top }; val was = y()
         c.runOnUiThread { nav.go(Page.One(4)) }; see("Take it out"); backKey(); see("Archive"); assertEquals(was, y())
