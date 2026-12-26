@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Scale and tea</title>
-<meta name="claude:search" content="A tappable phone mock-up of a simple kitchen scale screen with a dedicated tea mode in three steps: leaves, water, steep. The timer starts by itself with the first water and beeps at the end. Two variants with a weight dial and a time dial, two with one dial, on one simulated scale, dark, with dials and large digits.">
+<meta name="claude:search" content="A tappable phone mock-up of a simple kitchen scale screen with a dedicated tea mode in three steps: leaves, water, steep. The timer starts by itself with the first water and beeps at the end. One dial that shows the weight and then the time, on a simulated scale, dark, with large digits.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <style>
@@ -14,28 +14,22 @@ button:focus-visible{outline:3px solid #78b8ff;outline-offset:-3px}button:disabl
 .sim{display:flex;background:#2b2440;flex:none}.sim button{flex:1;height:34px;font-size:14px;font-weight:500;color:#cfc6ee}.sim [aria-pressed=true]{background:#cfc6ee;color:#1b1530;font-weight:600}.sim+.sim{background:#1f1a30}.sim button:disabled{color:#685f86}
 #ph{flex:1;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
 /* every part keeps its height on every page, so nothing moves up or down */
-.st{height:50px;display:flex;align-items:center;justify-content:center;gap:16px;background:#000;color:var(--off);flex:none;position:relative}.st svg{width:25px;height:25px;display:block}.st b{display:flex;gap:8px;align-items:center;font-size:20px;font-weight:600;color:var(--ink)}.st button{position:absolute;left:4px;width:48px;height:48px;display:grid;place-items:center}
+.st{height:50px;display:flex;align-items:center;justify-content:center;gap:16px;background:#000;color:var(--off);flex:none;position:relative}.st svg{width:25px;height:25px;display:block}.st b,.st span{display:flex;gap:8px;align-items:center;font-size:20px;font-weight:600;color:var(--ink)}.st span{gap:6px;font:500 18px/1 "Geist Mono",monospace;letter-spacing:-.04em}.st small{font:400 14px Geist;letter-spacing:0;color:var(--mut);margin-left:-3px}.st button{position:absolute;left:4px;width:48px;height:48px;display:grid;place-items:center}
 canvas{display:block;width:100%;flex:none;touch-action:pan-y}
 .low{flex:1;display:flex;flex-direction:column;position:relative}.low>*{position:relative}
 .mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .n,.m{font-family:"Geist Mono",monospace;font-weight:500;letter-spacing:-.05em;white-space:pre;line-height:1}
-.big{font-size:min(23.500vw,102px);height:1em}.two{font-size:min(14vw,60px);height:1.1em;padding-top:.05em}.n small{font:400 .32em Geist;letter-spacing:0;color:var(--mut);margin-left:.25em}
-.dim{color:var(--off)}.hot{color:var(--hot);display:flex;align-items:center;gap:9px}.hot svg{width:32px;height:32px}
-.sub{display:flex;align-items:center;gap:24px;height:36px;font-size:23px}.sub>span{display:flex;align-items:center;gap:8px}.sub svg{width:24px;height:24px}.sub small{font:400 15px Geist;color:var(--mut);letter-spacing:0;margin-left:-3px}
+.big{font-size:min(23.500vw,102px);height:1em}.two{font-size:min(13vw,56px);height:1em;margin-top:30px;display:flex;align-items:center;gap:12px}.two svg{width:34px;height:34px}.n small{font:400 .32em Geist;letter-spacing:0;color:var(--mut);margin-left:.25em}
+.dim{color:var(--off)}.hot{color:var(--hot)}
+.two small{font-size:.42em}
 .set{height:52px;margin:0 16px 9px;display:flex;align-items:center;gap:8px;font-size:17px;flex:none}.set .m{margin-left:auto;font-size:25px;margin-right:6px}.set button{width:56px;height:52px;border-radius:15px;background:var(--key);font-size:23px}
-.set.three button{flex:1;width:auto;background:var(--tile);font-size:21px}.set.three small{font-weight:400;font-size:15px;color:var(--mut)}.set.three .on{background:#55555c}
 .act{padding:0 16px 16px;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:9px;flex:none}
 .b{height:60px;border-radius:17px;background:var(--key);display:flex;align-items:center;justify-content:center;gap:9px}.b svg{width:24px;height:24px}.b.w{background:var(--ink);color:#111}.b.o{background:none;box-shadow:inset 0 0 0 2px #77757a}
-.low>.fill{position:absolute;inset:auto 0 0;background:#74481f}
-.fil .b:not(.w){background:#ffffff26;box-shadow:none}.fil .m small,.fil .n small{color:#d9d3cb}
-.clk{color:var(--mut);display:flex;align-items:center;gap:9px}.clk svg{width:30px;height:30px;color:var(--tea)}.clk.live{color:var(--ink)}.rest{color:var(--mut)}
-.sub .warm{color:var(--hot);font-size:30px}.sub .warm svg{width:28px;height:28px}.sub .warm small{color:inherit}
-/* apart: grams on the upper rim, minutes on the lower rim, each reading beside its own rim */
-.apart .act{background:#000;padding-top:4px}.apart .sub{height:42px}.bot{position:relative;flex:none}.bot .two{position:absolute;inset:0 0 auto;display:flex;justify-content:center;pointer-events:none;font-size:52px;height:56px}
 .tabs{display:flex;background:#1d1d1f;flex:none;padding:7px 0 9px}.tabs span{flex:1;text-align:center;font-size:13px;color:#8f8d92}.tabs svg{display:block;width:24px;height:24px;margin:0 auto 2px}.tabs .on{color:var(--ink);font-weight:500}
 .leaf{color:var(--leaf)}.water{color:var(--water)}.tea{color:var(--tea)}.hotc{color:var(--hot)}
-@media(max-height:680px){.two{font-size:44px}.big{font-size:min(21vw,82px)}.set{margin-bottom:7px}.act{padding-bottom:10px}.bot .two{font-size:38px;height:40px}.apart .big{font-size:min(18vw,68px)}.apart .sub{height:38px}.clk svg{width:25px;height:25px}}
-</style></head><body><div id="app"><div class="sim" id="pick"></div><div class="sim" id="sim"></div><main id="ph"></main><div class="tabs" id="tabs"></div></div>
+@media(max-width:399px){.st{gap:11px}.st b{font-size:18px;gap:6px}.st span{font-size:16px;gap:4px}.st b svg,.st span svg{width:22px;height:22px}}
+@media(max-height:680px){.two{font-size:42px;margin-top:18px}.two svg{width:27px;height:27px}.big{font-size:min(21vw,82px)}.set{margin-bottom:7px}.act{padding-bottom:10px}}
+</style></head><body><div id="app"><div class="sim" id="sim"></div><main id="ph"></main><div class="tabs" id="tabs"></div></div>
 <script>{
 const $=q=>document.querySelector(q),f=v=>(v<-.05?'−':'')+Math.abs(v).toFixed(1),clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 const ln=(d,w=2,c='')=>`<svg class="${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`,so=(d,c)=>`<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${d}"/></svg>`;
@@ -44,8 +38,7 @@ const time=c=>ln('M12 7v5.500l3.500 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',2,c),
 // ---- the simulated scale and kettle
 let load=0,zero=0,cup=false,inCup=0,pour=0,skip=0,temp=96;
 // ---- the rules, the same in every variant. page: scale, leaves, water, steep
-let way='one',page='scale',mins=3,chosen=3,leaves=null,poured=0,t0=0,hold=false,before=0,held=0,rise=0,last=[],ac,rang=0;
-const both=()=>way==='apart'||way==='close';
+let page='scale',mins=3,chosen=3,leaves=null,poured=0,t0=0,hold=false,before=0,held=0,rise=0,last=[],ac,rang=0;
 const now=()=>Date.now()+skip,W=()=>Math.round((load-zero)*10)/10,run=()=>t0>0,left=()=>mins*60-(now()-t0)/1000,done=()=>run()&&left()<=0,off=()=>W()<-1;
 const tare=()=>{zero=load;last=[];held=0;hold=false;rise=now()};
 const go={tare,
@@ -57,7 +50,6 @@ const go={tare,
   // the water already in the cup must not start the timer again
   back(){if(page==='leaves'){page='scale';leaves=null}else if(run()){t0=0;mins=chosen;poured=0;hold=true;page='water'}else{zero=before;last=[];held=0;page='leaves'}},
   less(){mins-=.5},more(){mins+=.5}};
-for(const m of[2,3,4])go['m'+m]=()=>{mins=m};
 const may=m=>m>=.5&&m<=9&&!(run()&&now()-t0>m*60000);
 function beep(){if(!ac)return;for(const d of[0,.22]){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=1760;g.gain.value=.12;o.connect(g).connect(ac.destination);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.13)}}
 setInterval(()=>{if(temp!=null)temp=Math.max(21,temp-(temp-21)*.0003);if(pour>0&&cup){const d=Math.min(pour,2.2);inCup+=d;pour-=d}
@@ -69,73 +61,52 @@ setInterval(()=>{if(temp!=null)temp=Math.max(21,temp-(temp-21)*.0003);if(pour>0&
   if(run()&&page==='water'){if(r>poured)poured=r;if(done()||r<-1||last.length===25&&r>=8&&Math.max(...last)-Math.min(...last)<=.5)page='steep'}
   if(done()&&Date.now()-rang>1100){rang=Date.now();beep()}},100);
 // ---- the page
-const g=(i,v,u='g')=>`<span>${i}<span>${v}<small> ${u}</small></span></span>`,num=(c,l,u,x='')=>`<div class="n ${c}">${x}<span><span data-l="${l}"></span>${u?`<small>${u}</small>`:''}</span></div>`;
+const num=(c,l,u,x='')=>`<div class="n ${c}">${x}<span><span data-l="${l}"></span>${u?`<small>${u}</small>`:''}</span></div>`;
 const key=(a,t,c='',i='')=>`<button class="b ${c}" data-a="${a}">${i}${t}</button>`;
-function draw(){const tea=page!=='scale',steep=page==='steep',bigTime=steep&&!both(),live=run();
-  const S=[['leaves','Leaves',leaf,'leaf'],['water','Water',drop,'water'],['steep','Steep',time,'tea']],k=S.findIndex(s=>s[0]===page);
-  const head=tea?`<button data-a="back" aria-label="Back">${back}</button>`+S.map((s,i)=>i===k?`<b>${s[2](s[3])}${s[1]}</b>`:s[2](i<k?s[3]:'')).join(''):'';
-  const sub=[tea&&leaves!=null&&page!=='leaves'?g(leaf('leaf'),f(leaves)):'',bigTime||steep&&off()?g(drop('water'),f(poured)):!steep&&off()&&held>.3?g('',f(held)):'',temp!=null&&!live&&page==='water'&&both()?`<span class="warm">${therm('')}<span><span data-l="k"></span><small> °C</small></span></span>`:temp!=null&&!live&&page!=='water'&&!(way==='apart'&&!tea)?g(therm('hotc'),'<span data-l="k"></span>','°C'):''].join('');
-  const two=both()&&tea?num('two clk'+(live?' live':''),'t','',time('')):way==='apart'?(temp!=null?num('two hot','k','°C',therm('')):''):bigTime?'':live?num('two','t'):page==='water'&&temp!=null?num('two hot','k','°C',therm('')):'';
-  const set=!tea||done()?'':way==='one'?`<span>Time</span><span class="m">${clock(Math.round(mins*60))}</span><button data-a="less" aria-label="Less time" ${may(mins-.5)?'':'disabled'}>−</button><button data-a="more" aria-label="More time" ${may(mins+.5)?'':'disabled'}>+</button>`:way==='fill'?[2,3,4].map(m=>`<button data-a="m${m}" class="${m===mins?'on':''}" ${may(m)?'':'disabled'}>${m} <small>min</small></button>`).join(''):null;
+// a finished step keeps its icon and says what was weighed; under the large number there is only ever one more reading
+function draw(){const tea=page!=='scale',steep=page==='steep',live=run(),was=v=>v==null?'':`${v}<small>g</small>`;
+  const S=[['leaves','Leaves',leaf,'leaf',was(leaves==null?null:f(leaves))],['water','Water',drop,'water',was(Math.round(poured))],['steep','Steep',time,'tea']],k=S.findIndex(s=>s[0]===page);
+  const head=tea?`<button data-a="back" aria-label="Back">${back}</button>`+S.map((s,i)=>i===k?`<b>${s[2](s[3])}${s[1]}</b>`:i<k?`<span>${s[2](s[3])}${s[4]}</span>`:s[2]('')).join(''):'';
+  const two=steep?'':live?num('two','t','',time('tea')):off()&&held>.3?num('two','h','g'):temp!=null?num('two'+(page==='water'?' hot':''),'k','°C',therm('hotc')):'';
+  const set=!tea||done()?'':`<span>Time</span><span class="m">${clock(mins*60)}</span><button data-a="less" aria-label="Less time" ${may(mins-.5)?'':'disabled'}>−</button><button data-a="more" aria-label="More time" ${may(mins+.5)?'':'disabled'}>+</button>`;
   const full=W()>50,act=page==='scale'?key('tare','Tare','w')+key('tea','Tea','',leaf('leaf')):page==='leaves'?key('tare','Tare',full?'w':'o')+key('next','Next',full?'o':'w'):done()?key('again','Again')+key('finish','Finish','w'):live?key('finish','Finish'):key('tare','Tare','o')+key('start','Start');
-  const small=innerHeight<680,apart=way==='apart',fill=way==='fill'&&live,H=way==='close'?208-(small?16:0):apart?(small?116:138):146-(small?16:0);
-  $('#ph').className=apart?'apart':'';
-  $('#ph').innerHTML=`<div class="st">${head}</div><canvas id="top" data-h="${H}"></canvas><div class="low ${fill?'fil':''}">${fill?'<div class="fill" id="fl"></div>':''}<div class="mid">${bigTime?num('big','t'):num('big'+(off()?' dim':steep?' rest':''),'w','g')}<div class="sub m">${sub}</div>${apart?'':`<div class="two n">${two}</div>`}</div>${apart?`<div class="bot"><canvas id="rim" data-h="${small?136:168}"></canvas>${two}</div>`:''}${both()?'':`<div class="set ${way==='fill'?'three':''}">${set}</div>`}<div class="act">${act}</div></div>`}
+  $('#ph').innerHTML=`<div class="st">${head}</div><canvas data-h="${146-(innerHeight<680?16:0)}"></canvas><div class="low"><div class="mid">${steep?num('big','t'):num('big'+(off()?' dim':''),'w','g')}${two||'<div class="n two"></div>'}</div><div class="set">${set}</div><div class="act">${act}</div></div>`}
 // ---- dials. Each keeps its own place, so changing from one to the other never spins
 const seen={};
 // no zooming while weighing: the leaves have their own fine scale, everything else shares one
 const weight=()=>{const fine=page==='leaves';return{id:'w',at:Math.max(0,W()),per:fine?.16:.0125,steps:fine?[.2,1]:[5,25],unit:' g',col:fine?'#8fb661':page==='scale'?'#d5d2d2':'#4f86f0',max:3000}};
-const timer=()=>{const l=drag??(run()?Math.max(0,left())/60:mins);return{id:'t',at:l,per:way==='apart'?.5:way==='close'?.64:.5,steps:[1/6,.5],time:true,col:'#c9853a',max:9}};
-let drag=null;
-// flip: the rim is at the bottom and the marker points up at it
+const timer=()=>{const l=Math.max(0,left())/60;return{id:'t',at:l,per:.5,steps:[1/6,.5],time:true,col:'#c9853a',max:9}};
 let dt=16;
-function dials(c,R,flip){const d=devicePixelRatio||1,w=c.clientWidth,h=+c.dataset.h;if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d);c.style.height=h+'px'}
-  const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.fillStyle='#000';g.fillRect(0,0,w,h);const R0=w*.95,x=w/2,y=18+R0,Y=v=>flip?h-v:v;
-  const arc=(r,a,b)=>{g.beginPath();flip?g.arc(x,h-y,r,-b,-a):g.arc(x,y,r,a,b)};
-  if(!R.length){g.fillStyle='#151516';arc(R0,0,7);g.fill();return}
-  R.forEach((o,i)=>{let s=seen[o.id];if(!s||s.per!==o.per)s=seen[o.id]={at:o.at,per:o.per,in:s?0:1}; // another scale fades in, it doesn't move there
-    s.in=Math.min(1,s.in+dt/250);
-    // the turn has a top speed, so a cup put down doesn't make it spin
-    const per=s.per,most=8*dt/1000/per;s.at+=drag!=null&&o.id==='t'?o.at-s.at:cl((o.at-s.at)*(1-Math.exp(-dt/65)),-most,most);
-    const r=R0-i*92,A=v=>-Math.PI/2+(v-s.at)*per,p=(a,q)=>[x+Math.cos(a)*q,Y(y+Math.sin(a)*q)],fade=(v,a,b)=>cl((v-a)/(b-a),0,1),text=v=>o.time?clock(Math.round(v*60)):Math.round(v)+o.unit;
-    g.fillStyle='#151516';arc(r,0,7);g.fill();if(i){g.strokeStyle='#38383d';g.lineWidth=1.5;g.stroke()}
-    const a0=Math.max(A(0),-2.6),a1=-Math.PI/2;if(a1>a0){g.lineWidth=24;g.strokeStyle=o.col;arc(r-17,a0,a1);g.stroke()}
-    g.textAlign='center';const V=.75/per,each=(st,fn)=>{for(let k=Math.max(0,Math.ceil((s.at-V)/st)),e=Math.min(Math.round(o.max/st),Math.floor((s.at+V)/st));k<=e;k++)fn(k*st,k)};
-    const has=(v,st)=>Math.abs(v/st-Math.round(v/st))<1e-6;
-    const [st,lab]=o.steps;each(st,v=>{const a=A(v),L=has(v,lab),M=o.time&&has(v,1);g.globalAlpha=s.in;g.strokeStyle=M?'#fff':L?'#d5d2d2':'#77757a';g.lineWidth=M?3:L?2:1;g.beginPath();g.moveTo(...p(a,r-33));g.lineTo(...p(a,r-(L?49:43)));g.stroke();if(!L)return;
-      const q=p(a,r-66);g.globalAlpha=s.in*fade(flip?q[1]:h-q[1],10,20);g.save();g.translate(...q);g.rotate((a+Math.PI/2)*(flip?-1:1));g.font=(M?'500 ':'')+'15px "Geist Mono",monospace';g.fillStyle=M?'#fff':'#a3a1a5';g.fillText(text(v),0,5);g.restore()});
-    g.globalAlpha=1;
-    if(i){g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(x,y-r);g.lineTo(x,y-r+30);g.stroke()}});
-  g.fillStyle='#fff';g.beginPath();g.moveTo(x-9,Y(4));g.lineTo(x+9,Y(4));g.lineTo(x,Y(20));g.fill()}
+function dial(c,o){const d=devicePixelRatio||1,w=c.clientWidth,h=+c.dataset.h;if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d);c.style.height=h+'px'}
+  const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.fillStyle='#000';g.fillRect(0,0,w,h);const r=w*.95,x=w/2,y=18+r;
+  for(const id in seen)if(id!==o.id)delete seen[id];
+  let s=seen[o.id];if(!s||s.per!==o.per)s=seen[o.id]={at:o.at,per:o.per,in:s?0:1}; // another scale fades in, it doesn't move there
+  s.in=Math.min(1,s.in+dt/250);
+  // the turn has a top speed, so a cup put down doesn't make it spin
+  const per=s.per,most=8*dt/1000/per;s.at+=cl((o.at-s.at)*(1-Math.exp(-dt/65)),-most,most);
+  const A=v=>-Math.PI/2+(v-s.at)*per,p=(a,q)=>[x+Math.cos(a)*q,y+Math.sin(a)*q],has=(v,st)=>Math.abs(v/st-Math.round(v/st))<1e-6,[st,lab]=o.steps,V=.75/per;
+  g.fillStyle='#151516';g.beginPath();g.arc(x,y,r,0,7);g.fill();
+  const a0=Math.max(A(0),-2.6),a1=-Math.PI/2;if(a1>a0){g.lineWidth=24;g.strokeStyle=o.col;g.beginPath();g.arc(x,y,r-17,a0,a1);g.stroke()}
+  g.textAlign='center';for(let k=Math.max(0,Math.ceil((s.at-V)/st)),e=Math.min(Math.round(o.max/st),Math.floor((s.at+V)/st));k<=e;k++){const v=k*st,a=A(v),L=has(v,lab),M=o.time&&has(v,1);
+    g.globalAlpha=s.in;g.strokeStyle=M?'#fff':L?'#d5d2d2':'#77757a';g.lineWidth=M?3:L?2:1;g.beginPath();g.moveTo(...p(a,r-33));g.lineTo(...p(a,r-(L?49:43)));g.stroke();if(!L)continue;
+    const q=p(a,r-66);g.globalAlpha=s.in*cl((h-q[1]-10)/10,0,1);g.save();g.translate(...q);g.rotate(a+Math.PI/2);g.font=(M?'500 ':'')+'15px "Geist Mono",monospace';g.fillStyle=M?'#fff':'#a3a1a5';g.fillText(o.time?clock(Math.round(v*60)):Math.round(v)+o.unit,0,5);g.restore()}
+  g.globalAlpha=1;g.fillStyle='#fff';g.beginPath();g.moveTo(x-9,4);g.lineTo(x+9,4);g.lineTo(x,20);g.fill()}
 // ---- built again only when more than a number changed, and never under a finger
 let was='',down=false;
 addEventListener('pointerdown',()=>down=true,true);for(const e of['pointerup','pointercancel'])addEventListener(e,()=>setTimeout(()=>down=false),true);
 let lastT=0;
-function frame(ts=0){dt=cl(ts-lastT,1,60);lastT=ts;const k=[way,page,mins,leaves,run(),done(),off()&&held,W()>50&&page==='leaves',temp==null,may(mins-.5),may(2),may(3),page==='steep'&&poured].join();
+function frame(ts=0){dt=cl(ts-lastT,1,60);lastT=ts;const k=[page,mins,leaves,run(),done(),off()&&held,W()>50&&page==='leaves',temp==null,may(mins-.5),page==='steep'&&Math.round(poured)].join();
   if(k!==was&&!down){was=k;const a=document.activeElement?.dataset?.a;draw();if(a)$(`#ph [data-a="${a}"]`)?.focus({preventScroll:true})}
-  const l=drag!=null?Math.round(drag*6)*10:run()?left():Math.round(mins*60),txt={w:f(W()),k:String(Math.round(temp??0)),t:l>0?clock(Math.ceil(l)):'+'+clock(-l)};
+  const l=left(),txt={w:f(W()),h:f(held),k:String(Math.round(temp??0)),t:l>0?clock(Math.ceil(l)):'+'+clock(-l)};
   document.querySelectorAll('[data-l]').forEach(e=>{const s=txt[e.dataset.l];if(e.textContent!==s)e.textContent=s});
-  const tea=page!=='scale',top=way==='close'&&tea?[weight(),timer()]:page==='steep'&&!both()?[timer()]:[weight()],rim=$('#rim');
-  const drawn=rim&&tea?[...top,timer()]:top;for(const id in seen)if(!drawn.some(o=>o.id===id))delete seen[id];
-  dials($('#top'),top);if(rim)dials(rim,tea?[timer()]:[],true);
-  if($('#fl'))$('#fl').style.height=cl(1-l/(mins*60),0,1)*100+'%';
+  dial($('canvas'),page==='steep'?timer():weight());
   const p=$('[data-s=skip]');if(p&&p.disabled===run())p.disabled=!run();
   requestAnimationFrame(frame)}
-const names={one:'C1 One',apart:'C2a Apart',close:'C2b Both',fill:'C3 Fills'};
-const chips=()=>{$('#pick').innerHTML=Object.keys(names).map(k=>`<button data-w="${k}" aria-pressed="${k===way}">${names[k]}</button>`).join('');
-  $('#sim').innerHTML=[['cup',cup?'Lift cup':'Put cup'],['leaf','Leaves'],['water','Pour'],['temp',temp==null?'Kettle':'No probe'],['skip','+30 s'],['zero','Reset']].map(b=>`<button data-s="${b[0]}">${b[1]}</button>`).join('')};
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ac??=new(window.AudioContext||window.webkitAudioContext)();const{a,s,w}=b.dataset;
-  if(a){go[a]();down=false}if(w){way=w;for(const id in seen)delete seen[id];chips()}
+const chips=()=>{$('#sim').innerHTML=[['cup',cup?'Lift cup':'Put cup'],['leaf','Leaves'],['water','Pour'],['temp',temp==null?'Kettle':'No probe'],['skip','+30 s'],['zero','Reset']].map(b=>`<button data-s="${b[0]}">${b[1]}</button>`).join('')};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ac??=new(window.AudioContext||window.webkitAudioContext)();const{a,s}=b.dataset;
+  if(a){go[a]();down=false}
   if(s==='cup'){cup=!cup;pour=0}if(s==='leaf'){cup=true;inCup+=4.2}if(s==='water'){cup=true;pour=pour>0?0:250}if(s==='temp')temp=temp==null?96:null;if(s==='skip')skip+=30000;
   if(s==='zero'){load=zero=inCup=pour=skip=t0=held=poured=before=0;cup=hold=false;leaves=null;mins=3;temp=96;page='scale';last=[]}if(s)chips()});
-// the time is turned on its own dial, or tapped there, in steps of 10 s; also while it runs, then it's the time left
-const ph=$('#ph');let sx=0,s0=0,cv;
-const px=()=>way==='apart'?cv.clientWidth*.95-40:cv.clientWidth*.95-132;
-ph.addEventListener('pointerdown',e=>{if(e.target.tagName!=='CANVAS'||!both()||page==='scale'||done()||(way==='apart'?e.target.id!=='rim':e.offsetY<96))return;cv=e.target;sx=e.clientX;s0=drag=run()?left()/60:mins;cv.setPointerCapture(e.pointerId)});
-ph.addEventListener('pointermove',e=>{if(drag!=null)drag=cl(s0-(e.clientX-sx)/(px()*timer().per),1/6,9)});
-const up=e=>{if(drag==null)return;let v=drag;if(Math.abs(e.clientX-sx)<6){const q=cv.getBoundingClientRect();v=s0+Math.asin(cl((e.clientX-q.left-q.width/2)/(px()-20),-1,1))/timer().per}
-  v=cl(Math.round(v*6)/6,1/6,9);drag=null;mins=run()?v+(now()-t0)/60000:Math.max(.5,v)};
-ph.addEventListener('pointerup',up);ph.addEventListener('pointercancel',()=>drag=null);
 $('#tabs').innerHTML=[['Coffees','M7 19C2 14 6 4 14 4s8 10 2 14-9 1-9 1zM8 18c1-6 7-6 8-13'],['Brews','M5 6h12v7a6 6 0 0 1-12 0zM17 8h3v5h-3M5 21h12'],['Scale','M4 6h16l1 12H3zM8 6V4h8v2M9 13h6'],['Settings','M4 8h9M17 8h3M4 16h3M11 16h9M15 5.500v5M9 13.500v5']].map(t=>`<span class="${t[0]==='Scale'?'on':''}">${ln(t[1],1.8)}${t[0]}</span>`).join('');
 chips();frame();
 }</script></body></html>
