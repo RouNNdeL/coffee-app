@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Editing a brew</title>
+<meta name="claude:search" content="A tappable phone mock-up from a coffee app: opening a brew from the history, correcting its brewer, grinder, grind, water and kettle temperature, rating it, deleting it and undoing that. Black background, white text, orange rating circles. Five small buttons on top jump to each step.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#F4F3F1;--mut:#AAA8A6;--soft:#C2BFC0;--off:#77757B;--tile:#1F1F22;--card:#1D1D20;--press:#373739;--line:#38383B;--chosen:#4A494F;--brew:#CF6A34}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#000;color:var(--ink);font:400 17px/1.25 Geist,system-ui,sans-serif;overflow:hidden}
+button,input,textarea{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left}button{cursor:pointer}
+:focus-visible{outline:2px solid #A9CDF0;outline-offset:2px}
+b{font-weight:600}i{font-style:normal;color:var(--mut)}
+.mono,.n{font-family:"Geist Mono",monospace;font-weight:500;letter-spacing:-.05em}
+nav.steps{height:40px;display:flex;justify-content:center;background:#17171a;font-size:14px}
+nav.steps button{padding:0 11px;color:var(--mut)}nav.steps [aria-pressed=true]{color:#111;background:var(--ink)}
+#ph{position:relative;height:calc(100dvh - 40px);max-width:430px;margin:auto;overflow:hidden;background:#000}
+@media(min-width:700px){#ph{height:min(860px,calc(100dvh - 80px));margin-top:20px;border:1px solid var(--line);border-radius:34px}}
+.pg{position:absolute;inset:0;overflow-y:auto;background:#000;padding:0 18px 140px;scrollbar-width:none}
+.in{animation:in .2s ease-out}@keyframes in{from{opacity:.2;transform:translateX(22px)}}
+.up{animation:up .22s ease-out}@keyframes up{from{transform:translateY(110%)}}
+@media(prefers-reduced-motion:reduce){.in,.up{animation:none}.row{transition:none!important}}
+.bar{display:flex;justify-content:space-between;height:58px;align-items:center;font-weight:500}.bar button{min-width:70px;height:58px}.bar button:last-child:not(:first-child),.bar.one button{text-align:right}.bar.one{justify-content:flex-end}
+h1{font-size:25px;line-height:1.14;font-weight:600;margin:2px 0 12px}h2{font-size:24px;font-weight:600;margin:0 0 14px}
+svg.ic{display:block;height:34px;width:34px;flex:none}
+.c{width:var(--s,34px);height:var(--s,34px);border-radius:50%;flex:none;border:calc(var(--s,34px)*.08) solid var(--brew)}.c.Great{background:var(--brew)}.c.OK{background:linear-gradient(transparent 50%,var(--brew) 50%)}.c.Bad{border-color:#8F8D92}.c.none{border:2px dashed var(--off)}.c.due{border:2px dashed #E0B03A}
+.head{display:flex;align-items:center;gap:12px;font-size:30px;font-weight:600}.head i{margin-left:auto;font-size:17px;font-weight:400}
+.words{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.words span{background:var(--ink);color:#111;border-radius:12px;padding:6px 14px;font-size:18px;font-weight:600}
+.note{font-size:19px;line-height:1.35;margin:13px 0 0}
+.gear{display:grid;gap:9px;margin:20px 0 18px;font-weight:500}.gear div{display:flex;gap:13px;align-items:center}
+.cells{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.cells div{background:var(--card);border-radius:16px;padding:11px 8px 10px 12px;font-size:14px;color:var(--mut)}.cells b{display:block;color:var(--ink);font:500 25px/1.1 "Geist Mono";letter-spacing:-.05em}.cells small{font-size:15px;margin-left:2px;color:var(--soft)}
+table{width:100%;border-collapse:collapse;margin-top:18px;font:500 21px "Geist Mono";letter-spacing:-.04em}th{font:400 14px Geist;letter-spacing:0;color:var(--mut)}td,th{text-align:right;padding:9px 0;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}td small{font-size:13px;color:var(--mut);margin-left:2px}tr:last-child td{border:0}
+/* edit */
+.rate{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.rate button{background:var(--tile);border-radius:18px;padding:14px 0 11px;display:grid;justify-items:center;gap:7px;font-size:18px;font-weight:600}.rate [aria-pressed=true]{background:var(--chosen)}
+.taste{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.taste button{background:var(--tile);border-radius:14px;min-height:50px;padding:9px 14px;font-weight:500}.taste i{display:block;font-size:14px;font-weight:400}.taste [aria-pressed=true]{background:var(--ink);color:#111}.taste [aria-pressed=true] i{color:#55535A}
+.own{display:flex;gap:8px;margin-top:8px}.own input{flex:1;height:52px;border:1.5px solid var(--line);border-radius:14px;padding:0 14px}.own button{width:52px;border-radius:14px;background:var(--press);text-align:center;font-size:25px}
+label{display:block;margin-top:14px;font-size:14px;color:var(--mut);border-bottom:1px solid var(--line)}label input{display:block;width:100%;font-size:18px;font-weight:600;color:var(--ink);padding:3px 0 9px;outline:0}
+.box{background:var(--tile);border-radius:20px;margin-top:26px;padding:4px 14px}.box>*{display:flex;align-items:center;gap:13px;width:100%;min-height:62px;font-weight:500}.box>*+*{border-top:1px solid var(--line)}
+.box .go{margin-left:auto;width:9px;height:9px;border:solid var(--off);border-width:2px 2px 0 0;transform:rotate(45deg);margin-right:5px}
+.box .n{margin-left:auto;font-size:25px}.box .n small{font:400 15px Geist;letter-spacing:0;color:var(--mut);margin-left:3px}.box .add{margin-left:auto;color:var(--off);font-weight:600;padding:12px 0 12px 30px}
+.pm{display:flex;gap:7px}.pm button{width:46px;height:46px;background:var(--press);border-radius:12px;text-align:center;font-size:25px}
+.rare{display:block;margin:26px auto 0;padding:12px 18px;color:var(--soft);font-size:16px;text-decoration:underline;text-underline-offset:3px}
+/* picking */
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pick button{background:var(--tile);border-radius:20px;min-height:132px;padding:14px;font-weight:500;line-height:1.2}.pick svg.ic{width:68px;height:68px;margin-bottom:14px}.pick [aria-pressed=true]{background:var(--ink);color:#111}
+.pick.p1{grid-template-columns:1fr}.pick.p1 button{min-height:76px;display:flex;align-items:center;gap:18px}.pick.p1 svg{width:58px!important;height:44px!important;margin:0!important}.pick.p1 .mono{margin-left:auto;color:var(--mut)}.pick.p1 [aria-pressed=true] .mono{color:#55535a}
+/* list */
+.top{font-size:26px;font-weight:600;padding:18px 0 22px}.mon{font-size:16px;color:var(--mut)}
+.grp{display:flex;gap:13px;align-items:center;font-size:18px;font-weight:600;padding:18px 0 6px}.grp svg{width:28px;height:28px}
+.row{display:flex;align-items:center;gap:13px;width:100%;height:60px;overflow:hidden;transition:height .22s,opacity .16s}.row.gone{height:0;opacity:0}.row .c{--s:27px}.row span:nth-child(2){flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row i{display:block;font-size:14px}.row svg{width:30px;height:30px;color:var(--soft)}.row .r{text-align:right;width:58px}.row .r .n{font-size:20px}.due1{color:#E0B03A}.quiet{color:var(--mut)}
+/* the box at the bottom, as for "Stop this brew?" */
+#bar{position:absolute;left:10px;right:10px;bottom:10px;z-index:5;background:#323238;border-radius:20px;padding:4px 4px 4px 15px;min-height:68px;display:flex;align-items:center;gap:8px;font-weight:600}#bar.ask{display:block;padding:12px 6px 6px}#bar.ask p{margin:0 0 9px 9px}#bar i{display:block;font-size:14px;font-weight:400;color:#B5B2B5}#bar .x{width:44px;height:52px;text-align:center;color:#B5B2B5;font-size:26px;font-weight:400}#bar.ask .x{position:absolute;right:4px;top:4px}
+#bar .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}#bar .g{background:#4A4A51;border-radius:14px;height:50px;padding:0 16px;text-align:center;font-weight:500;font-size:16px}#bar>div:first-child{flex:1}
+</style></head><body>
+<nav class="steps" id="steps"></nav><main id="ph"></main>
+<script>{
+/*ICONS*/
+const $=q=>document.querySelector(q),esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+const PI=(d)=>`<svg class="ic" viewBox="0 0 61 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" aria-hidden="true"><path d="${d}L58 43z" fill="currentColor" fill-opacity=".2" stroke="none"/><path d="${d}"/></svg>`;
+const brewers=[['Hario V60 02',BI[0]],['Cafec Deep 27',BI[1]],['Aeropress',BI[2]]].map(([t,p])=>[t,ic(p)]);
+const grinders=[['Fellow Ode Gen 2',GI[0]],['Timemore C3 ESP',GI[1]]].map(([t,p])=>[t,ic(p)]);
+const profiles=[['3x 6x 15x',PI('M3 43L9 36L17 36L23 29L31 29L44 7L58 7'),'2:15'],['Free pour',PI('M3 43L44 7L58 7'),'']];
+const grindText=(g,n)=>g?`1.${Math.floor(n/10)}.${n%10}`:(n/10).toFixed(1), last=[52,31];
+const tastes={Sour:'like lemon',Bitter:'like burnt toast',Dry:'like strong tea',Weak:'watery',Strong:'too intense',Flat:'little flavour',Sweet:'',Juicy:''};
+const first={brewer:0,grinder:0,grind:51,profile:0,tww:62,kettle:92,rating:'Great',words:['Sweet','Juicy'],note:'Let it cool a little first, it opens up a lot.',day:'Yesterday',beans:'15.0'};
+const start=()=>[{...first,grind:50,rating:'OK',words:['Sour'],note:'',day:'Today'},{...first},{...first,rating:null,words:[],note:'',kettle:null,day:'Today'}];
+let S,page,ask,gone,said;
+const reset=()=>{S={l:start(),at:1};page='list';ask=false;gone=null;said=null};reset();
+const B=()=>S.l[S.at],circle=(r,x='')=>`<span class="c ${r||x||'none'}" aria-hidden="true"></span>`;
+const btn=(a,h,x='')=>`<button data-a="${a}" ${x}>${h}</button>`,on=b=>`aria-pressed="${!!b}"`;
+const row=i=>{const b=S.l[i];return btn('open '+i,`${circle(b.rating,'due')}<span>${b.rating?`<b style="font-weight:500">${b.rating}</b><span class="quiet">${b.words.length?', '+b.words.join(', ').toLowerCase():''}</span>`:'<span class="due1">Rate</span>'}<i>${b.day}</i></span>${grinders[b.grinder][1]}<span class="r"><span class="n">${grindText(b.grinder,b.grind)}</span><i>${b.beans} g</i></span>`,`class="row${gone===i?' gone':''}" ${gone===i?'inert':''}`)};
+const measured=b=>`<div class="cells"><div><b>${b.beans}<small>g</small></b>beans</div><div><b>${grindText(b.grinder,b.grind)}</b>grind</div><div><b>2:08</b>time</div><div><b>${b.tww}<small>%</small></b>TWW</div>${b.kettle?`<div><b>${b.kettle}<small>°C</small></b>kettle</div>`:''}<div><b>224<small>g</small></b>water</div></div>
+<table><tr><th>Time<th>Poured<th>Flow</tr>${[[35,45,'5.0'],[31,90,'4.1'],[62,224,'4.2']].map(r=>`<tr><td>${r[0]}<small>s</small><td>${r[1]}<small>g</small><td>${r[2]}<small>g/s</small></tr>`).join('')}</table>`;
+const rate=b=>`<div class="rate">${['Bad','OK','Great'].map(r=>btn('rate '+r,circle(r)+r,on(b.rating===r))).join('')}</div>`;
+const pm=k=>`<span class="pm">${btn(k+' -1','−',`aria-label="${k} down"`)}${btn(k+' 1','+',`aria-label="${k} up"`)}</span>`;
+const pages={
+ list:()=>`<div class="top">Brews</div><div class="mon mono">December</div><div class="grp">${brewers[0][1]}Kenya Kiambu Gititu Peaberry</div>${row(2)}${row(0)}${gone===1?'':`<div class="grp">${brewers[S.l[1].brewer][1]}Ethiopia Guji Shakiso Natural Anaerobic</div>`}${row(1)}`,
+ brew:()=>{const b=B();return `<div class="bar">${btn('list','← Back')}${btn('edit','Edit')}</div><h1>${name()}</h1>${b.rating?`<div class="head">${circle(b.rating)}${b.rating}<i>${b.day.toLowerCase()}</i></div>${b.words.length?`<div class="words">${b.words.map(w=>`<span>${esc(w)}</span>`).join('')}</div>`:''}${b.note?`<p class="note">${esc(b.note)}</p>`:''}`:`<p style="margin:0 0 14px;color:var(--mut)">${b.day}</p>${rate(b)}`}
+ <div class="gear"><div>${brewers[b.brewer][1]}${brewers[b.brewer][0]}</div><div>${grinders[b.grinder][1]}${grinders[b.grinder][0]}</div><div>${profiles[b.profile][1]}${profiles[b.profile][0]}</div></div>${measured(b)}`},
+ edit:()=>{const b=B();return `<div class="bar one">${btn('done','Done')}</div><h1>${name()}</h1>${rate(b)}<div class="taste">${[...new Set([...Object.keys(tastes),...b.words])].map(w=>btn('word '+esc(w),esc(w)+(tastes[w]?`<i>${tastes[w]}</i>`:''),on(b.words.includes(w)))).join('')}</div>
+ <div class="own"><input id="own" placeholder="Your own word" aria-label="Your own word">${btn('own','+','aria-label="Add the word"')}</div><label>Note<input id="note" value="${esc(b.note)}" placeholder="Add"></label>
+ <div class="box">${btn('pick brewer',brewers[b.brewer][1]+brewers[b.brewer][0]+'<span class="go"></span>')}${btn('pick grinder',grinders[b.grinder][1]+grinders[b.grinder][0]+'<span class="go"></span>')}<div>Grind<span class="n">${grindText(b.grinder,b.grind)}</span>${pm('grind')}</div>${btn('pick profile',profiles[b.profile][1]+profiles[b.profile][0]+'<span class="go"></span>')}<div>TWW<span class="n">${b.tww}<small>%</small></span>${pm('tww')}</div><div>Kettle${b.kettle?`<span class="n">${b.kettle}<small>°C</small></span>${pm('kettle')}`:btn('kettle 0','Add','class="add"')}</div></div>${btn('ask','Delete this brew','class="rare"')}`},
+ pick:()=>{const k=S.pick,b=B(),l={brewer:brewers,grinder:grinders,profile:profiles}[k];return `<div class="bar">${btn('edit','← Back')}</div><h2>${{brewer:'Brewer',grinder:'Grinder',profile:'Profile'}[k]}</h2><div class="pick ${k==='profile'?'p1':''}">${l.map((x,i)=>btn(`set ${i}`,x[1]+x[0]+(k==='profile'?`<span class="mono">${x[2]}</span>`:''),on(b[k]===i))).join('')}</div>`}};
+const name=()=>S.at===1?'Ethiopia Guji Shakiso Natural Anaerobic':'Kenya Kiambu Gititu Peaberry';
+const steps=[['Brew',()=>{page='brew'}],['Edit',()=>{page='edit'}],['Grinder',()=>{S.pick='grinder';page='pick'}],['Delete',()=>{page='edit';ask=true}],['Undo',()=>{remove(true)}]];
+let was='';
+function remove(back){page='list';ask=false;gone=S.at;said=back?`${B().beans.replace('.0','.5')} g back in the bag`:''}
+function draw(keep){const y=keep?$('.pg')?.scrollTop:0,now=page==='list'?0:page==='edit'&&ask?3:gone!==null?4:{brew:0,edit:1,pick:2}[page];
+ const fresh=was!==page;was=page;const f=document.activeElement?.dataset?.a;
+ $('#steps').innerHTML=steps.map((s,i)=>`<button data-s="${i}" ${on(page==='list'?(gone!==null&&i===4):i===now)}>${s[0]}</button>`).join('');
+ const bar=ask?`<div id="bar" class="ask ${keep===2?'up':''}"><p>Delete this brew?<i>${B().day}, ${B().beans} g</i></p>${btn('no','×','class="x" aria-label="Keep it"')}<div class="two">${btn('del back','Put beans back','class="g"')}${btn('del','Beans used','class="g"')}</div></div>`:gone!==null&&page==='list'?`<div id="bar" class="up"><div>Brew deleted${said?`<i>${said}</i>`:''}</div>${btn('undo','Undo','class="g"')}${btn('bye','×','class="x" aria-label="Close"')}</div>`:'';
+ $('#ph').innerHTML=`<div class="pg ${fresh?'in':''}">${pages[page]()}</div>${bar}`;if(y)$('.pg').scrollTop=y;if(keep&&f)document.querySelector(`#ph [data-a="${CSS.escape(f)}"]`)?.focus({preventScroll:true})}
+const keepNote=()=>{const n=$('#note');if(n)B().note=n.value.trim()};
+document.addEventListener('click',e=>{const s=e.target.closest('[data-s]'),t=e.target.closest('[data-a]');keepNote();
+ if(s){const i=+s.dataset.s;if(gone!==null||S.at!==1||i===0)reset();ask=false;steps[i][1]();draw(i===3?2:0);if(i===3)$('.pg').scrollTop=9999;return}
+ if(!t)return;const [a,...r]=t.dataset.a.split(' '),v=r.join(' '),b=B();let keep=1;
+ if(a==='open'){S.at=+v;page='brew';gone=null;keep=0}else if(a==='list'){page='list';gone=null;keep=0}else if(a==='edit'){const p=page;page='edit';keep=0;if(p==='pick'){draw(0);$('.pg').scrollTop=S.y||0;return}}
+ else if(a==='done'){page='brew';ask=false;keep=0}
+ else if(a==='rate'){b.rating=v;if(page==='brew'){page='edit';keep=0}}
+ else if(a==='word')b.words=b.words.includes(v)?b.words.filter(w=>w!==v):[...b.words,v];
+ else if(a==='own'){const w=$('#own').value.trim();if(w&&!b.words.includes(w))b.words=[...b.words,w]}
+ else if(a==='grind')b.grind=Math.max(0,b.grind+ +v);else if(a==='tww')b.tww=Math.min(100,Math.max(0,b.tww+ +v));else if(a==='kettle')b.kettle=b.kettle?Math.min(100,Math.max(80,b.kettle+ +v)):93;
+ else if(a==='pick'){S.pick=v;S.y=$('.pg').scrollTop;page='pick';keep=0}
+ else if(a==='set'){const k=S.pick;if(k==='grinder'&&b.grinder!==+v)b.grind=last[+v];b[k]=+v;page='edit';draw(0);$('.pg').scrollTop=S.y||0;return}
+ else if(a==='ask'){ask=true;keep=2}else if(a==='no')ask=false;
+ else if(a==='del'){const i=S.at;remove(!!v);gone=null;const s0=said;draw(0);requestAnimationFrame(()=>requestAnimationFrame(()=>{gone=i;said=s0;$(`[data-a="open ${i}"]`).classList.add('gone');setTimeout(()=>{if(gone===i&&page==='list')draw(1)},240)}));return}
+ else if(a==='undo'){const i=gone;const q=$(`[data-a="open ${i}"]`);gone=null;q.classList.remove('gone');setTimeout(()=>draw(1),240);$('#bar').remove();return}else if(a==='bye'){$('#bar').remove();return}
+ draw(keep)});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='own')$('[data-a=own]').click()});
+steps[0][1]();draw(0);
+}</script></body></html>
