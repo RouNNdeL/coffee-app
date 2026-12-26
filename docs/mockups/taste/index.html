@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Taste words</title>
+<meta name="claude:search" content="A tappable phone mock-up from a coffee app: six ways to note how a brew tasted, from a taste map to pictures, and a page for changing the list of taste words.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#F4F3F1;--mut:#AAA8A6;--soft:#C2BFC0;--off:#77757B;--tile:#1F1F22;--card:#1D1D20;--press:#373739;--line:#38383B;--chosen:#4A494F;--brew:#CF6A34}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#000;color:var(--ink);font:400 17px/1.25 Geist,system-ui,sans-serif;overflow:hidden}
+button,input,textarea{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left}button{cursor:pointer}
+:focus-visible{outline:2px solid #A9CDF0;outline-offset:2px}
+b{font-weight:600}i{font-style:normal;color:var(--mut)}
+.mono,.n{font-family:"Geist Mono",monospace;font-weight:500;letter-spacing:-.05em}
+nav{height:44px;display:flex;justify-content:center;gap:4px;background:#17171a;font-size:14px;align-items:stretch;color:var(--mut)}
+nav span{align-self:center;white-space:nowrap;padding:0 5px 0 10px}nav button{width:38px;text-align:center}nav [aria-pressed=true]{color:#111;background:var(--ink);font-weight:600}
+#ph{position:relative;height:calc(100dvh - 44px);max-width:430px;margin:auto;overflow:hidden;background:#000}
+@media(min-width:700px){#ph{height:min(860px,calc(100dvh - 84px));margin-top:20px;border:1px solid var(--line);border-radius:34px}}
+.pg{position:absolute;inset:0;overflow-y:auto;background:#000;padding:0 18px 140px;scrollbar-width:none}
+.pg.low{bottom:86px;padding-bottom:30px}
+.in{animation:in .2s ease-out}@keyframes in{from{opacity:.2;transform:translateX(22px)}}
+.up{animation:up .16s ease-out}@keyframes up{from{opacity:0;transform:scale(.94)}}
+@media(prefers-reduced-motion:reduce){.in,.up{animation:none}.row{transition:none!important}}
+.bar{display:flex;justify-content:space-between;height:58px;align-items:center;font-weight:500}.bar button{min-width:70px;height:58px}.bar button:last-child:not(:first-child),.bar.one button{text-align:right}.bar.one{justify-content:flex-end}
+h1{font-size:25px;line-height:1.14;font-weight:600;margin:2px 0 12px}h2{font-size:24px;font-weight:600;margin:0 0 14px}
+svg.ic{display:block;height:34px;width:34px;flex:none}
+.c{width:var(--s,34px);height:var(--s,34px);border-radius:50%;flex:none;border:calc(var(--s,34px)*.08) solid var(--brew)}.c.Great{background:var(--brew)}.c.OK{background:linear-gradient(transparent 50%,var(--brew) 50%)}.c.Bad{border-color:#8F8D92}.c.none{border:2px dashed var(--off)}.c.due{border:2px dashed #E0B03A}
+.head{display:flex;align-items:center;gap:12px;font-size:30px;font-weight:600}.head i{margin-left:auto;font-size:17px;font-weight:400}
+.words{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.words span{background:var(--ink);color:#111;border-radius:12px;padding:6px 14px;font-size:18px;font-weight:600}
+.note{font-size:19px;line-height:1.35;margin:13px 0 0}
+.gear{display:grid;gap:9px;margin:20px 0 18px;font-weight:500}.gear div{display:flex;gap:13px;align-items:center}
+.cells{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.cells div{background:var(--card);border-radius:16px;padding:11px 8px 10px 12px;font-size:14px;color:var(--mut)}.cells b{display:block;color:var(--ink);font:500 25px/1.1 "Geist Mono";letter-spacing:-.05em}.cells small{font-size:15px;margin-left:2px;color:var(--soft)}
+table{width:100%;border-collapse:collapse;margin-top:18px;font:500 21px "Geist Mono";letter-spacing:-.04em}th{font:400 14px Geist;letter-spacing:0;color:var(--mut)}td,th{text-align:right;padding:9px 0;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}td small{font-size:13px;color:var(--mut);margin-left:2px}tr:last-child td{border:0}
+/* edit */
+.rate{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.rate button{background:var(--tile);border-radius:18px;padding:14px 0 11px;display:grid;justify-items:center;gap:7px;font-size:18px;font-weight:600}.rate [aria-pressed=true]{background:var(--chosen)}
+.taste{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.taste button{background:var(--tile);border-radius:14px;min-height:50px;padding:9px 14px;font-weight:500}.taste i{display:block;font-size:14px;font-weight:400}.taste [aria-pressed=true]{background:var(--ink);color:#111}.taste [aria-pressed=true] i{color:#55535A}
+.own{display:flex;gap:8px;margin-top:8px}.own input{flex:1;height:52px;border:1.5px solid var(--line);border-radius:14px;padding:0 14px}.own button{width:52px;border-radius:14px;background:var(--press);text-align:center;font-size:25px}
+label{display:block;margin-top:14px;font-size:14px;color:var(--mut);border-bottom:1px solid var(--line)}label input{display:block;width:100%;font-size:18px;font-weight:600;color:var(--ink);padding:3px 0 9px;outline:0}
+.box{background:var(--tile);border-radius:20px;margin-top:26px;padding:4px 14px}.box>*{display:flex;align-items:center;gap:13px;width:100%;min-height:62px;font-weight:500}.box>*+*{border-top:1px solid var(--line)}
+.box .go{margin-left:auto;width:9px;height:9px;border:solid var(--off);border-width:2px 2px 0 0;transform:rotate(45deg);margin-right:5px}
+.box .n{margin-left:auto;font-size:25px}.box .n small{font:400 15px Geist;letter-spacing:0;color:var(--mut);margin-left:3px}.box .add{margin-left:auto;color:var(--off);font-weight:600;padding:12px 0 12px 30px}
+.pm{display:flex;gap:7px}.pm button{width:46px;height:46px;background:var(--press);border-radius:12px;text-align:center;font-size:25px}
+.bin svg{width:24px;height:24px;display:block}.bar .bin{display:grid;place-items:center;min-width:50px}.bar .bin.l{margin-left:-13px}.bar .r2{display:flex;align-items:center;gap:6px}.bar .r2 button{min-width:50px;text-align:right}
+.wide{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:58px;margin-top:26px;border-radius:16px;background:#2B1715;color:#FF9C90;font-weight:600;font-size:18px}
+.foot{position:absolute;inset:auto 0 0;height:86px;background:#000;border-top:1px solid var(--line);padding:13px 18px;display:grid;grid-template-columns:auto 1fr;gap:9px}.foot button{height:58px;border-radius:14px;text-align:center;font-weight:600;font-size:19px;background:var(--ink);color:#111}.foot .bin{width:74px;background:var(--press);color:var(--ink);display:grid;place-items:center}
+/* picking */
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pick button{background:var(--tile);border-radius:20px;min-height:132px;padding:14px;font-weight:500;line-height:1.2}.pick svg.ic{width:68px;height:68px;margin-bottom:14px}.pick [aria-pressed=true]{background:var(--ink);color:#111}
+.pick.p1{grid-template-columns:1fr}.pick.p1 button{min-height:76px;display:flex;align-items:center;gap:18px}.pick.p1 svg{width:58px!important;height:44px!important;margin:0!important}.pick.p1 .mono{margin-left:auto;color:var(--mut)}.pick.p1 [aria-pressed=true] .mono{color:#55535a}
+/* list */
+.top{font-size:26px;font-weight:600;padding:18px 0 22px}.mon{font-size:16px;color:var(--mut)}
+.grp{display:flex;gap:13px;align-items:center;font-size:18px;font-weight:600;padding:18px 0 6px}.grp svg{width:28px;height:28px}
+.row{display:flex;align-items:center;gap:13px;width:100%;height:60px;overflow:hidden;transition:height .22s,opacity .16s}.row.gone{height:0;opacity:0}.row .c{--s:27px}.row span:nth-child(2){flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row i{display:block;font-size:14px}.row svg{width:30px;height:30px;color:var(--soft)}.row .r{text-align:right;width:58px}.row .r .n{font-size:20px}.due1{color:#E0B03A}.quiet{color:var(--mut)}
+/* popup, as the one for splitting */
+#dim{position:absolute;inset:0;z-index:5;background:#000a}
+#tip{position:absolute;width:18px;height:9px;background:#232327;clip-path:polygon(0 0,100% 0,50% 100%)}#tip.over{clip-path:polygon(50% 0,100% 100%,0 100%)}
+#pop{position:absolute;left:18px;right:18px;background:#232327;border-radius:20px;padding:20px 14px 14px;outline:0}
+#pop h2{margin:0 6px 3px;font-size:22px}#pop p{margin:0 6px 18px;color:var(--mut);font-size:16px}
+#pop .b{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;border-radius:15px;background:var(--chosen);padding:8px 16px;font-weight:600;margin-top:8px}#pop .b .n{margin-left:auto;font-size:20px}#pop .b.keep{background:none;justify-content:center;font-weight:500;min-height:52px;margin-top:4px}
+#pop .t{display:grid;grid-template-columns:1fr 1fr;gap:9px}#pop .t button{background:#323238;border-radius:18px;padding:16px 8px 13px;display:grid;justify-items:center;gap:9px;font-weight:600;border:2px solid transparent}#pop .t [aria-pressed=true]{background:var(--ink);color:#111}
+.bag{position:relative;width:66px;height:80px}.bag svg{position:absolute;inset:0;width:100%;height:100%}.bag .n{position:absolute;inset:34px 0 0;text-align:center;font-size:21px;color:var(--ink)}
+#pop .two{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}#pop .two button{height:56px;border-radius:15px;text-align:center;font-weight:600;font-size:18px;background:#38383D}#pop .two .go{background:#FF9C90;color:#111;border:0;transform:none;margin:0;width:auto}#pop .two .go:disabled{background:#38383D;color:var(--off);cursor:default}
+</style>
+<style>
+.area{margin-top:14px}
+nav{gap:2px}nav span{padding:0 6px 0 0}nav button{width:36px}nav .list{width:auto;padding:0 10px;margin-left:4px}
+/* own words, plain */
+.flow{display:flex;flex-wrap:wrap;gap:0 22px}.flow button{min-height:48px;font-size:19px;font-weight:500;color:var(--mut);display:flex;align-items:center;gap:8px}
+.flow [aria-pressed=true]{color:var(--ink);font-weight:600}.flow [aria-pressed=true] span{box-shadow:0 3px 0 var(--ink)}
+.flow.big{gap:2px 24px}.flow.big button{font-size:25px;min-height:52px}
+.plus{color:var(--ink)!important}.plus svg{width:22px;height:22px;display:block}
+/* 1 map */
+.map{position:relative;height:292px;display:grid;place-items:center;margin:0 0 6px}
+.disc{position:relative;width:212px;height:212px;border-radius:50%;background:var(--card);touch-action:none;cursor:pointer}
+.disc svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.disc i{position:absolute;width:34px;height:34px;margin:-17px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 6px #0006;pointer-events:none;transition:left .16s,top .16s}.disc.drag i{transition:none}
+.map>button{position:absolute;min-height:44px;font-size:18px;font-weight:500;color:var(--mut);padding:0 6px}.map>[aria-pressed=true]{color:var(--ink);font-weight:600}
+.map .n0{top:-4px}.map .s0{bottom:-4px}.map .w0{left:-6px}.map .e0{right:-6px}
+/* 2 opposites */
+.pair{position:relative;height:56px;border-radius:16px;background:var(--tile);display:grid;grid-template-columns:1fr 1fr;margin-bottom:8px;overflow:hidden}
+.pair:before{content:"";position:absolute;inset:0 50%;background:var(--ink);transition:inset .16s}.pair.l:before{inset:0 50% 0 0}.pair.r:before{inset:0 0 0 50%}
+.pair button{position:relative;padding:0 18px;font-weight:500;font-size:18px}.pair button+button{text-align:right}.pair [aria-pressed=true]{color:#111;font-weight:600}
+.pair:not(.l):not(.r):after{content:"";position:absolute;left:50%;top:14px;bottom:14px;width:2px;margin-left:-1px;background:#4A494F}
+/* 4 own page */
+.open{display:flex;align-items:center;width:100%;min-height:66px;padding:12px 18px;border-radius:18px;background:var(--tile);font-size:19px;font-weight:600;line-height:1.3;gap:12px}.open span:first-child{flex:1}.open.no span:first-child{color:var(--mut);font-weight:500}
+.go{width:9px;height:9px;border:solid var(--off);border-width:2px 2px 0 0;transform:rotate(45deg);margin-right:5px;flex:none}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tiles button{background:var(--tile);border-radius:20px;min-height:84px;padding:14px 16px;font-weight:600;font-size:19px;line-height:1.15}.tiles i{display:block;font-size:15px;font-weight:400;margin-top:4px}.tiles [aria-pressed=true]{background:var(--ink);color:#111}.tiles [aria-pressed=true] i{color:#55535A}
+.tiles .add svg{width:26px;height:26px}.tiles .add{display:grid;place-items:center;background:none;border:2px dashed #4A494F}
+/* 5 by rating */
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.three button{background:var(--tile);border-radius:15px;min-height:58px;padding:6px 8px;text-align:center;font-weight:500;line-height:1.15;display:grid;place-items:center}.three [aria-pressed=true]{background:var(--ink);color:#111;font-weight:600}
+.more{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:50px;color:var(--mut);font-weight:500}.more .go{transform:rotate(135deg);margin:-4px 0 0}.more.up .go{transform:rotate(-45deg);margin:6px 0 0}
+/* 6 pictures */
+.pics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:6px}.pics button{background:var(--tile);border-radius:18px;padding:12px 0 10px;display:grid;justify-items:center;gap:6px;font-size:15px;font-weight:500}.pics svg{width:46px;height:46px;display:block}.pics [aria-pressed=true]{background:var(--ink);color:#111;font-weight:600}
+/* the list */
+.lst>div{display:flex;align-items:center;min-height:58px;border-bottom:1px solid var(--line);font-size:19px;font-weight:500;gap:12px}.lst b{flex:1;font-weight:500}.lst .n{font-size:17px;color:var(--mut)}.lst button{width:52px;height:54px;display:grid;place-items:center end;color:var(--soft)}.lst svg{width:23px;height:23px}.lst .out b,.lst .out .n{color:#77757B}.lst .out b{text-decoration:line-through}
+.own{margin:0 0 14px}.own button{display:grid;place-items:center}.own svg{width:22px;height:22px}
+</style></head><body>
+<nav id="nav"></nav><main id="ph"></main>
+<script>{
+const ic=(p,w=64)=>`<svg class="ic" viewBox="0 0 ${w} 64" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${p}</svg>`;
+/* solid part, see-through part, fine line */
+const So=(d,o=1)=>`<path d="${d}" fill="currentColor" fill-rule="evenodd" stroke="none"${o<1?` opacity="${o}"`:''}/>`,Gl=d=>`<path d="${d}" fill="currentColor" fill-opacity=".22"/>`,Ln=(d,w=1.6)=>`<path d="${d}" stroke-width="${w}"/>`;
+const rr=(x,y,w,h,r)=>`M${x+r} ${y}h${w-2*r}a${r} ${r} 0 0 1 ${r} ${r}v${h-2*r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w-2*r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h-2*r)}a${r} ${r} 0 0 1 ${r} ${-r}z`,ci=(x,y,r)=>`M${x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0z`;
+const BI=[
+/* V60 */Gl('M3.500 12H50L35.500 42.500h-17z')+Ln('M12 13.500c1.500 9 6 14 9.500 27.500M21.500 13.500c0 9 3.500 15 3.500 27.500M31.500 13.500c1 9-2 16-2.500 27.500M41.500 13.500c.5 7-6 14-8.500 25')+Ln('M48.500 16.500c8-3.500 13.500 1 12 7-1.500 5.500-9 7.500-18.500 8.500',2.8)+So(rr(5,44.5,44,4.6,2.3))+So(rr(16,50.5,22,5.5,1.6)),
+/* Deep 27 */Gl('M13 4h34L36.500 50h-13z')+Ln('M20 5.500 27 48.500M26.700 5.500 29 48.500M33.300 5.500 31 48.500M40 5.500 33 48.500')+Ln('M46.500 8c9-2 13.500 1.500 11.500 8.500C55 27 41.500 32 40.500 48',2.8)+So('M5 56c0-3 8-4.500 25-4.500S55 53 55 56s-8 5-25 5S5 59 5 56z'),
+/* Aeropress */So(rr(14,2.5,36,4.6,2.2))+Gl('M22 8.500h20V17H22z')+Gl('M19.500 17h25v33h-25z')+So(ci(32,25,2)+ci(32,33.5,2)+ci(32,42,2))+So('M13 51h38l3 2.800-3 2.800H13l-3-2.800z')+So(rr(20,58,24,4,1.6)),
+/* French press */So(ci(28,5,3.6))+Ln('M28 8v9',2.4)+So('M13 21.500c1-4 7-5.500 15-5.500s14 1.500 15 5.500z')+Gl('M14 23h28v35H14z')+Ln('M28 23v15',2)+So('M15.500 38h25v3.600h-25z')+So('M14 41.600h28V58H14z',.45)+So(rr(11.5,58,33,4,1.6))+Ln('M14 24l-5.500-2.500')+Ln('M43 26.500h9.500a2 2 0 0 1 2 2v21a2 2 0 0 1-2 2H43',3.6),
+/* Moka pot */So('M26.500 2.500h8l-1.500 7h-5z')+So('M15 17 27 11h7l12 6z')+So('M14 18.500h10l1.500 17H20L18 27l-9-7z',.5)+So('M25.300 18.500h10.400L34.500 35.500h-8z')+So('M37 18.500h8.500L41 35.500h-5.200z',.7)+So(rr(18.5,37,24,4.4,1.4))+So('M20 43h5l-1.500 18.500H14.500z',.5)+So('M26.300 43h8.400L36 61.500H25z')+So('M36 43h5l5.500 18.500h-9.200z',.7)+So('M46.500 14.500H54c5 0 7 3 6 7.500L56.500 39l-5-1.500 3-15c.3-1.700-.4-2.500-2-2.500h-7z')];
+const crank=(x,y)=>Ln(`M${x} ${y}h7c2.500 0 2.500 3 5 3h3.500c2.500 0 3-1.500 3-4v-1.500`,2.6),cone=(x,y)=>So(`M${x} ${y}h13l-2.800 8.500h-7.400z`);
+const GI=[
+/* Ode */Gl('M20.500 2h23v8h-23z')+So(rr(17,11,30,28,1.6)+ci(32,25,11.3)+ci(32,25,9.6)+'M32.900 21.300 36.200 15.600 37.900 16.600 34.600 22.300z')+So('M21 40.500h22v13.500a2 2 0 0 1-2 2H23a2 2 0 0 1-2-2z',.6)+So(rr(17,57.5,30,5,1)+ci(43,60,1.2)),
+/* Timemore C3 ESP: fixed crank, cone knob, ribbed grip, smooth cup */So(rr(20,8.5,8,4.5,1))+crank(28,11)+cone(39.5,.5)+So('M15 16a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v27H15z'+[18.5,22.5,26.5,30.5,34.5,38.5].map(y=>`M17 ${y}h14v1.500H17z`).join(''))+So('M15 44.500h18V60a2 2 0 0 1-2 2H17a2 2 0 0 1-2-2z',.65),
+/* Comandante: round knob, wooden body, glass jar */So(rr(21,7.5,7,4,1))+Ln('M27 9.500h15',2.6)+So(ci(46.5,8,5))+So(rr(13,13,23,4.5,1.6))+So('M14 19h21v18H14z',.6)+Ln('M19 20v16M24.500 20v16M30 20v16',1)+So('M15.500 38.500h18v3h-18z')+Gl('M14.500 43h20v15a4 4 0 0 1-4 4h-12a4 4 0 0 1-4-4z'),
+/* K-Ultra: wide numbered ring, narrower cup, straight arm */So(rr(20.5,5,8,5,1))+Ln('M28 7h16',3)+So(rr(43,1,8,12,3))+So(rr(11.5,11.5,26,8.5,1.8)+[14.5,19,23.5,28,32.5].map(x=>`M${x} 14.500h1.800v3h-1.800z`).join(''))+So('M14 21.500h21V42H14z',.65)+Ln('M35.500 25h5.500v13h-5.500',2.4)+So('M16 43.500h17V60a2 2 0 0 1-2 2H18a2 2 0 0 1-2-2z'),
+/* Encore ESP: hopper with lid, dial collar, bin */So(rr(14,2,36,3.6,1.6))+Gl('M16.500 7h31L41 21H23z')+So(rr(17,22.5,30,4.5,1.6))+So('M17.500 28.500h29L49 62H15z'+rr(22.5,39,19,17,2),.95)+So(rr(24.5,41,15,13,1.5),.5)+So(ci(45,34.5,1.6),.1),
+/* Kingrinder K6: outer ring, rubber grip */So(rr(20.5,6.5,7,4,1))+Ln('M27 8.500h15',2.6)+So(ci(46,8,4.6))+So(rr(13.5,12,21,6.5,1.6))+So('M15 20h18v5H15z',.6)+So('M14 26h20v16H14z'+[17,20.2,23.4,26.6,29.8].map(x=>`M${x} 28h1.500v12h-1.500z`).join(''))+So('M15 43.500h18V60a2 2 0 0 1-2 2H17a2 2 0 0 1-2-2z',.6)];
+
+const $=q=>document.querySelector(q),esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`),on=b=>`aria-pressed="${!!b}"`,btn=(a,h,x='')=>`<button data-a="${esc(a)}" ${x}>${h}</button>`;
+const ln=(d,w=2)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const plus=ln('M12 4v16M4 12h16',2.2),bin=ln('M4 6.500h16M9 6.500V4h6v2.500M6.200 6.500 7 20h10l.8-13.500M10.200 10.500v5.800M13.800 10.500v5.800',1.9),undo=ln('M9 6 4.500 10.500 9 15M5 10.500h9a5 5 0 0 1 0 10h-2');
+const hint={Sour:'like lemon',Bitter:'like burnt toast',Dry:'like strong tea',Weak:'watery',Strong:'too intense',Flat:'little flavour'};
+// solid at .22 plus lines, as the brewers and grinders
+const P=(fill,line)=>`<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${fill}" fill="currentColor" fill-opacity=".24"/><path d="${line}"/></svg>`;
+const pic={
+ Sour:P('M24 6a18 18 0 1 0 .01 0z','M24 10.500a13.500 13.500 0 1 0 .01 0zM24 10.500v27M12.300 17.300l23.400 13.400M35.700 17.300 12.300 30.700'),
+ Bitter:P('M11 41V24C5 21 6 9 15 9h18c9 0 10 12 4 15v17z','M17 18l4 4M25 15l5 5M18 28l5 5M28 26l4 4'),
+ Dry:P('M9 20h26v10c0 7-5 11-13 11S9 37 9 30z','M35 23h2.500c6 0 6 10-1 10H34M22 20V8l12-2M31 3.500h7v6h-7z'),
+ Weak:P('M24 5c7 9.500 12.500 16 12.500 23.500a12.500 12.500 0 0 1-25 0C11.500 21 17 14.500 24 5z','M17.500 29.500c.4 4 2.800 6.300 6.500 6.800'),
+ Strong:P('M15.500 19h17c5 4 7 8.500 7 13 0 4-1.500 7-4 9.500h-23c-2.500-2.500-4-5.500-4-9.500 0-4.500 2-9 7-13z','M16 19c-3.500-5-2-12.500 8-12.500S35.500 14 32 19M19.500 19c-1.500-4 0-7.500 4.500-7.500s6 3.500 4.500 7.500'),
+ Flat:P('M5 30h38v5H5z','M11 22h5M21.500 22h5M32 22h5'),
+ Sweet:P('M8 19 24 11l16 8v16l-16 8-16-8z','M8 19l16 8 16-8M24 27v16M15 27.500v.01M18.500 34v.01M32 31v.01M35 25.500v.01'),
+ Juicy:P('M24 14c8-4 16 1 16 11 0 9-7 17-12 17-2 0-2.500-1-4-1s-2 1-4 1C15 42 8 34 8 25c0-10 8-15 16-11z','M24 14c0-4 1-7 4-9.500M28 9c3-4 7-4.500 10-3.500-1 4-5 6-10 3.500M14 25c0-3 1.500-5 4-6')};
+const base=()=>({words:['Sour','Bitter','Dry','Weak','Strong','Flat','Sweet','Juicy','Blackcurrant jam','Grapefruit peel','Hollow'],used:{Sour:14,Bitter:9,Dry:4,Weak:11,Strong:2,Flat:6,Sweet:21,Juicy:17,'Blackcurrant jam':3,'Grapefruit peel':2,Hollow:1},out:[]});
+const with_={Bad:['Sour','Weak','Bitter','Flat','Hollow','Dry'],OK:['Sour','Weak','Sweet','Flat','Bitter','Grapefruit peel'],Great:['Sweet','Juicy','Blackcurrant jam','Grapefruit peel','Strong','Sour']};
+let S=base(),b={rating:'OK',words:['Sour','Weak','Grapefruit peel'],note:'',at:[.27,.73]},idea=1,page='edit',more=false,from='edit',y0=0;
+const list=()=>[...new Set([...S.words.filter(w=>!S.out.includes(w)),...b.words])],has=w=>b.words.includes(w),W=(w,h=esc(w),x='')=>btn('word '+w,h,`${on(has(w))} ${x}`);
+const add=(c='plus')=>btn('list',plus,`class="${c}" aria-label="Taste words: add or remove"`),plain=(l,big='')=>`<div class="flow ${big}">${l.map(w=>W(w,`<span>${esc(w)}</span>`)).join('')}${add()}</div>`;
+const but=(...x)=>list().filter(w=>!x.includes(w)),circle=r=>`<span class="c ${r}" aria-hidden="true"></span>`;
+const ticks=Array.from({length:48},(_,i)=>{const a=i*Math.PI/24,l=i%12?i%6?4:7:11,p=r=>`${(106+r*Math.sin(a)).toFixed(1)} ${(106-r*Math.cos(a)).toFixed(1)}`;return `M${p(102)}L${p(102-l)}`}).join('');
+const ideas={
+ 1:()=>`<div class="map"><div class="disc" id="disc"><svg viewBox="0 0 212 212" fill="none" stroke="#6C6A72" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="${ticks}"/><circle cx="106" cy="106" r="30" stroke="#38383B"/></svg><i style="left:${b.at[0]*100}%;top:${b.at[1]*100}%"></i></div>${W('Strong',undefined,'class="n0"')}${W('Weak',undefined,'class="s0"')}${W('Sour',undefined,'class="w0"')}${W('Bitter',undefined,'class="e0"')}</div>${plain(but('Strong','Weak','Sour','Bitter'))}`,
+ 2:()=>[['Sour','Bitter'],['Weak','Strong'],['Dry','Juicy'],['Flat','Sweet']].map(([l,r])=>`<div class="pair ${has(l)?'l':has(r)?'r':''}">${W(l)}${W(r)}</div>`).join('')+plain(but('Sour','Bitter','Weak','Strong','Dry','Juicy','Flat','Sweet')),
+ 3:()=>plain(list(),'big'),
+ 4:()=>btn('page',`<span>${b.words.length?esc(b.words.join(', ')):'Taste'}</span><span class="go"></span>`,`class="open ${b.words.length?'':'no'}"`),
+ 5:()=>{const top=[...new Set([...with_[b.rating].filter(w=>list().includes(w)),...b.words])],rest=list().filter(w=>!top.includes(w));return `<div class="three">${(more?[...top,...rest]:top).map(w=>W(w)).join('')}${more?btn('list',plus,'class="plus" aria-label="Taste words: add or remove"'):''}</div>${btn('more',`${more?'Fewer':'More'}<span class="go"></span>`,`class="more ${more?'up':''}"`)}`},
+ 6:()=>`<div class="pics">${list().filter(w=>pic[w]).map(w=>W(w,pic[w]+w)).join('')}</div>${plain(list().filter(w=>!pic[w]))}`};
+const pages={
+ edit:()=>`<div class="bar one">${btn('done','Done')}</div><h1>Kenya Kiambu Gititu Peaberry</h1><div class="rate">${['Bad','OK','Great'].map(r=>btn('rate '+r,circle(r)+r,on(b.rating===r))).join('')}</div><div class="area">${ideas[idea]()}</div>
+ <label>Note<input id="note" value="${esc(b.note)}" placeholder="Add"></label><div class="box"><div>${ic(BI[0])}Hario V60 02<span class="go"></span></div><div>${ic(GI[0])}Fellow Ode Gen 2<span class="go"></span></div><div>Grind<span class="n">5.1</span></div></div>`,
+ view:()=>`<div class="bar"><span></span>${btn('edit','Edit')}</div><h1>Kenya Kiambu Gititu Peaberry</h1><div class="head">${circle(b.rating)}${b.rating}<i>yesterday</i></div><div class="words">${b.words.map(w=>`<span>${esc(w)}</span>`).join('')}</div>${b.note?`<p class="note">${esc(b.note)}</p>`:''}<div class="gear"><div>${ic(BI[0])}Hario V60 02</div><div>${ic(GI[0])}Fellow Ode Gen 2</div></div>`,
+ page:()=>`<div class="bar">${btn('edit','← Back')}</div><h2>Taste</h2><div class="tiles">${list().map(w=>W(w,esc(w)+(hint[w]?`<i>${hint[w]}</i>`:''))).join('')}${btn('list',plus,'class="add" aria-label="Taste words: add or remove"')}</div>`,
+ list:()=>`<div class="bar">${btn('back','← Back')}</div><h2>Taste words</h2><div class="own"><input id="own" placeholder="New word" aria-label="New word">${btn('own',plus,'aria-label="Add the word"')}</div><div class="lst">${S.words.map(w=>{const o=S.out.includes(w);return `<div class="${o?'out':''}"><b>${esc(w)}</b><span class="n">${S.used[w]||0}×</span>${btn('out '+w,o?undo:bin,`aria-label="${o?'Put back':'Remove'} ${esc(w)}"`)}</div>`}).join('')}</div>`};
+let was='';
+function draw(top){const y=top?0:$('.pg')?.scrollTop||0,f=document.activeElement?.dataset?.a,fresh=was!==page;was=page;
+ $('#nav').innerHTML='<span>Idea</span>'+[1,2,3,4,5,6].map(i=>`<button data-v="${i}" aria-label="Idea ${i}" ${on(idea===i&&page!=='list')}>${i}</button>`).join('')+`<button data-v="list" class="list" ${on(page==='list')}>The list</button>`;
+ $('#ph').innerHTML=`<div class="pg ${fresh?'in':''}">${pages[page]()}</div>`;$('.pg').scrollTop=y;if(f&&!top)document.querySelector(`#ph [data-a="${CSS.escape(f)}"]`)?.focus({preventScroll:true})}
+// the map: what's far enough from the middle counts
+const pts={Sour:[.14,null],Bitter:[.86,null],Strong:[null,.14],Weak:[null,.86]};
+const place=()=>{const x=has('Sour')?0:has('Bitter')?1:.5,y=has('Strong')?0:has('Weak')?1:.5,d=x!==.5&&y!==.5?.23:.36;b.at=[.5+Math.sign(x-.5)*d,.5+Math.sign(y-.5)*d]};
+const opp={Sour:'Bitter',Weak:'Strong',Dry:'Juicy',Flat:'Sweet'};for(const k of Object.keys(opp))opp[opp[k]]=k;
+const put=(w,v)=>{b.words=b.words.filter(x=>x!==w);if(v)b.words=[...b.words,w]};
+function toMap(e){const r=$('#disc').getBoundingClientRect();let x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;const l=Math.hypot(x,y),m=.4;if(l>m){x*=m/l;y*=m/l}
+ b.at=[.5+x,.5+y];const far=Math.hypot(x,y)>.14,a=Math.abs(Math.atan2(y,x)),ver=Math.abs(y)>Math.abs(x)*.414,hor=Math.abs(x)>Math.abs(y)*.414;
+ for(const [w,v] of [['Sour',far&&hor&&x<0],['Bitter',far&&hor&&x>0],['Strong',far&&ver&&y<0],['Weak',far&&ver&&y>0]])if(v!==has(w))put(w,v);
+ const d=$('#disc i');d.style.left=b.at[0]*100+'%';d.style.top=b.at[1]*100+'%';document.querySelectorAll('.map>button').forEach(q=>q.setAttribute('aria-pressed',has(q.dataset.a.slice(5))))}
+let drag=false;
+document.addEventListener('pointerdown',e=>{if(e.target.id==='disc'){drag=true;e.target.setPointerCapture(e.pointerId);toMap(e);setTimeout(()=>$('#disc')?.classList.toggle('drag',drag),160)}});
+document.addEventListener('pointermove',e=>{if(drag)toMap(e)});for(const t of ['pointerup','pointercancel'])document.addEventListener(t,()=>{if(drag){drag=false;$('#disc')?.classList.remove('drag')}});
+document.addEventListener('click',e=>{const n=$('#note');if(n)b.note=n.value.trim();const s=e.target.closest('[data-v]'),t=e.target.closest('[data-a]');
+ if(s){if(s.dataset.v==='list'){if(page!=='list'){from=page;page='list'}}else{idea=+s.dataset.v;page='edit';more=false;if(idea===1){if(has('Sour')&&has('Bitter'))put('Bitter');if(has('Strong')&&has('Weak'))put('Strong');place()}}return draw(1)}
+ if(!t)return;const [a,...r]=t.dataset.a.split(' '),v=r.join(' ');
+ if(a==='word'){const h=!has(v);if(h&&opp[v]&&(idea===2||idea===1&&pts[v]))put(opp[v]);put(v,h);if(pts[v])place()}
+ else if(a==='rate')b.rating=v;else if(a==='more')more=!more;
+ else if(a==='done'){page='view';return draw(1)}else if(a==='edit'){page='edit';return draw(1)}else if(a==='page'){page='page';return draw(1)}
+ else if(a==='list'){from=page;y0=$('.pg').scrollTop;page='list';return draw(1)}else if(a==='back'){page=from;draw(1);$('.pg').scrollTop=y0;return}
+ else if(a==='out')S.out=S.out.includes(v)?S.out.filter(w=>w!==v):[...S.out,v];
+ else if(a==='own'){const w=$('#own').value.trim();if(!w)return;const k=S.words.find(x=>x.toLowerCase()===w.toLowerCase());if(k)S.out=S.out.filter(x=>x!==k);else S.words=[w[0].toUpperCase()+w.slice(1),...S.words]}
+ draw()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='own')$('[data-a=own]').click()});
+place();draw(1);
+}</script></body></html>
