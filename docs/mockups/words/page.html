@@ -15,7 +15,7 @@ nav{gap:2px}nav button{width:42px}nav span{padding:0 8px 0 0}
 /* rows */
 .rw{border-radius:18px;background:var(--tile);margin-bottom:8px;overflow:hidden}.rw.mv{position:relative;z-index:2;background:#38383D}.rw .m{display:flex;align-items:center;min-height:64px}
 .h{width:46px;align-self:stretch;display:grid;place-items:center;touch-action:none;cursor:grab;color:#77757B}.h svg{width:19px;height:19px}
-.rw .t{flex:1;padding:9px 0;min-height:64px;align-content:center;font-size:18px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}.rw .t i{display:block;font-size:15px;font-weight:400;margin-top:3px}
+.rw .t{flex:1;display:flex;align-items:center;padding:9px 0;min-height:64px;font-size:18px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}.tx{flex:1}.rw .t i{display:block;font-size:15px;font-weight:400;margin-top:3px}
 .rw .go{transform:rotate(135deg);margin:-5px 20px 0 12px}.rw.op .go{transform:rotate(-45deg);margin-top:5px}
 .ed{padding:0 14px 6px 46px;animation:up .16s ease-out}.ed label{margin-top:8px}.ed label input,#pop label input{font-size:18px}
 .rm{display:flex;align-items:center;gap:9px;min-height:52px;font-weight:600;color:#FF9C90}.rm svg{width:22px;height:22px}
@@ -37,7 +37,7 @@ const start=()=>[['Sour','like lemon'],['Bitter','like burnt toast'],['Dry','lik
 let L=start(),v=1,page='list',at=-1;
 const two=(x,i)=>`<label>Word<input data-f="w ${i}" value="${esc(x.w)}"></label><label>Subtitle<input data-f="s ${i}" value="${esc(x.s)}" placeholder="Add"></label>`,rm=i=>btn('rm '+i,bin+'Remove','class="rm"'),say2=x=>(esc(x.w)||'New word')+(x.s?`<i>${esc(x.s)}</i>`:''),grab=`<span class="h" aria-hidden="true">${grip}</span>`,add=btn('new',plus+'New word','class="new"');
 const kinds={
- 1:()=>`<div id="rows">${L.map((x,i)=>`<div class="rw ${at===i?'op':''}" data-i="${i}"><div class="m">${grab}${btn('at '+i,say2(x),`class="t" aria-expanded="${at===i}"`)}<span class="go"></span></div>${at===i?`<div class="ed">${two(x,i)}${rm(i)}</div>`:''}</div>`).join('')}</div>${add}`,
+ 1:()=>`<div id="rows">${L.map((x,i)=>`<div class="rw ${at===i?'op':''}" data-i="${i}"><div class="m">${grab}${btn('at '+i,`<span class="tx">${say2(x)}</span><span class="go"></span>`,`class="t" aria-expanded="${at===i}"`)}</div>${at===i?`<div class="ed">${two(x,i)}${rm(i)}</div>`:''}</div>`).join('')}</div>${add}`,
  2:()=>`<div id="rows">${L.map((x,i)=>`<div class="rw" data-i="${i}"><div class="m">${grab}<span class="dir"><input data-f="w ${i}" value="${esc(x.w)}" placeholder="New word" aria-label="Word"><input data-f="s ${i}" value="${esc(x.s)}" placeholder="Subtitle" aria-label="Subtitle"></span>${btn('rm '+i,cross,`class="x" aria-label="Remove ${esc(x.w)}"`)}</div></div>`).join('')}</div>${add}`,
  3:()=>`<div class="t2">${L.map((x,i)=>btn('at '+i,say2(x),at===i?'class="lit"':'')).join('')}${btn('new',plus,'class="new" aria-label="New word"')}</div>`};
 const line=(i,t,n)=>`<div class="ln">${i}${t}<i>${n}</i><span class="go"></span></div>`;
@@ -51,7 +51,7 @@ function draw(top){const y=top?0:$('.pg')?.scrollTop||0,fresh=was!==page;was=pag
  $('.pg').scrollTop=y;if(pop())hang()}
 function hang(){const o=$('#ph').getBoundingClientRect(),b=$('.lit').getBoundingClientRect(),p=$('#pop'),t=$('#tip'),under=b.bottom-o.top+12+p.offsetHeight<o.height-12,top=under?b.bottom-o.top+12:Math.max(12,b.top-o.top-12-p.offsetHeight);p.style.top=top+'px';t.className=under?'over':'';t.style.left=b.left+b.width/2-o.left-9+'px';t.style.top=(under?top-9:top+p.offsetHeight-1)+'px'}
 const settle=()=>{L=L.filter(x=>x.w.trim());at=-1};
-document.addEventListener('input',e=>{const f=e.target.dataset.f;if(!f)return;const [k,i]=f.split(' ');L[i][k]=e.target.value;const t=document.querySelector(`[data-a="at ${i}"]`);if(t)t.innerHTML=say2(L[i])});
+document.addEventListener('input',e=>{const f=e.target.dataset.f;if(!f)return;const [k,i]=f.split(' ');L[i][k]=e.target.value;const t=document.querySelector(`[data-a="at ${i}"]`);if(t)(t.querySelector('.tx')||t).innerHTML=say2(L[i])});
 document.addEventListener('click',e=>{const s=e.target.closest('[data-v]'),t=e.target.closest('[data-a]');
  if(s){settle();v=+s.dataset.v;page='list';return draw(1)}
  if(e.target.id==='dim'){settle();return draw()}
