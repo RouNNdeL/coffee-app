@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Picking a country</title>
+<meta name="claude:search" content="Six tappable mock-ups of one page of a coffee app: choosing the country, region or variety of a coffee from a long list. Each phone screen shows another idea, with flags, search, groups or fold-outs. Black background, white text, flags as the only colour.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Noto+Color+Emoji&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#F4F3F1;--mut:#AAA8A6;--off:#77757B;--tile:#1F1F22;--raised:#29292C;--press:#373739;--line:#38383B}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#000;color:var(--ink);font:500 17px/1.25 Geist,system-ui,"Noto Color Emoji",sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid #A9CDF0;outline-offset:2px}
+.top{position:sticky;top:0;z-index:5;background:#121214;border-bottom:1px solid var(--line);padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:center}
+.top h1{display:none;font-size:20px;font-weight:600;margin:0}
+.seg{display:flex;gap:4px;background:#000;border-radius:14px;padding:4px}
+.seg button{min-width:44px;height:44px;padding:0 12px;border-radius:11px;text-align:center;color:var(--mut)}
+.seg [aria-pressed=true]{background:var(--ink);color:#111}
+.deck{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.idea{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
+.idea h2{font-size:15px;font-weight:500;color:var(--mut);margin:0;padding:10px 18px 0;text-align:center}
+.ph{height:calc(100dvh - 164px);min-height:480px;display:flex;flex-direction:column;position:relative;background:#000;overflow:hidden}
+@media(max-width:859px){.two .row{font-size:15.5px}.idea h2{line-height:20px;padding-top:8px}}
+@media(min-width:860px){.rail{top:150px}.top h1{display:block}.nums{display:none}.deck{display:grid;grid-template-columns:repeat(auto-fit,390px);justify-content:center;gap:34px 40px;padding:20px 0 60px;overflow:visible}.idea h2{padding:0 0 10px;font-size:17px;color:var(--ink)}.ph{height:800px;border:1px solid var(--line);border-radius:36px}}
+.bar{display:flex;justify-content:space-between;padding:16px 18px 6px;flex:none}.bar button{min-height:32px}
+.ph h3{font-size:30px;font-weight:600;line-height:1.1;margin:0;padding:4px 18px 14px;flex:none}
+.sc{flex:1;overflow-y:auto;padding:0 18px 30px;scrollbar-width:none;position:relative}
+.find{flex:none;margin:0 18px 14px;height:50px;border:0;border-radius:14px;background:var(--tile);color:var(--ink);font:inherit;padding:0 16px}
+.find::placeholder{color:var(--off)}
+.done{flex:none;margin:10px 18px 18px;height:54px;border-radius:15px;background:var(--ink);color:#111;text-align:center;font-weight:600}
+.f{font-family:"Noto Color Emoji";line-height:1;flex:none;font-weight:400}
+.ck{margin-left:auto;flex:none;width:24px;height:24px;border-radius:50%;background:var(--ink)}.ck::after{content:"";display:block;width:6px;height:11px;border:solid #111;border-width:0 2.4px 2.4px 0;transform:translate(9px,4.5px) rotate(45deg)}
+.none{color:var(--mut);padding:18px 0}
+/* rows */
+.row{display:flex;align-items:center;gap:14px;width:100%;min-height:54px;padding:6px 0}.row .f{font-size:27px}
+.row+.row{border-top:1px solid #242427}.on{font-weight:600}
+.box{background:var(--tile);border-radius:18px;padding:3px 15px;margin-bottom:22px}.box .row+.row{border-color:var(--line)}
+.let{display:grid;grid-template-columns:30px 1fr;margin-bottom:12px}.let>b{color:var(--off);font-weight:600;padding-top:16px}.az .sc{padding-right:44px}
+.rail{position:absolute;right:4px;top:172px;bottom:16px;width:32px;display:flex;flex-direction:column;justify-content:center;touch-action:none;cursor:pointer}.many .rail{bottom:90px}
+.rail span{flex:0 1 25px;display:grid;place-items:center;font-size:13px;color:var(--mut)}
+/* tiles */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:9px}.grid.t2{grid-template-columns:1fr 1fr}
+.tile{background:var(--tile);border-radius:17px;min-height:104px;padding:12px 6px 10px;display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;font-size:15px;line-height:1.15}.tile .f{font-size:42px}
+.t2 .tile{min-height:60px;flex-direction:row;padding:8px 14px;font-size:17px;text-align:left}
+.tile.on{background:var(--ink);color:#111}.sep{height:16px}
+/* boxes */
+.ti{font-size:21px;font-weight:600;margin:0 0 10px}
+.two{background:var(--tile);border-radius:18px;padding:4px 15px;margin-bottom:26px;display:grid;grid-template-columns:1fr 1fr;column-gap:16px}
+.two .row{gap:9px;min-height:52px;font-size:16px;line-height:1.15;border-top:1px solid var(--line)}.two .row:nth-child(-n+2){border:0}.two .row .f{font-size:23px}.two .ck{width:20px;height:20px}.two .ck::after{transform:translate(7px,3px) rotate(45deg)}
+/* type */
+.big{flex:none;margin:6px 18px 12px;border:0;background:none;color:var(--ink);font:600 38px/1.2 Geist,sans-serif;padding:0;outline:none!important;height:56px}.big::placeholder{color:#4a494f}
+.lg{display:flex;align-items:center;gap:18px;width:100%;min-height:72px;font-size:23px;font-weight:600;border-top:1px solid #242427}.lg .f{font-size:42px}.lg i{font-style:normal;color:var(--off)}
+.all{width:100%;height:52px;margin-top:16px;border:1.5px solid #5a5a60;border-radius:15px;text-align:center;font-weight:600}
+/* unfold */
+.fold{background:var(--tile);border-radius:18px;margin-bottom:9px;overflow:hidden}.fold>button{display:flex;align-items:center;gap:14px;width:100%;min-height:62px;padding:8px 16px;font-size:18px;font-weight:600}.fold .f{font-size:30px}
+.fold .ch{margin-left:auto;width:9px;height:9px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg);flex:none}.fold.open .ch{transform:rotate(-135deg)}.fold .ck+.ch{margin-left:0}
+.kids{display:grid;grid-template-columns:1fr 1fr;gap:0 20px;padding:0 16px 10px}.kids .row{min-height:46px;font-size:16px;border-top:1px solid var(--line)}
+/* rail left */
+.split{flex:1;display:flex;min-height:0}.side{flex:0 0 116px;overflow-y:auto;scrollbar-width:none;background:#141416;padding:0}
+.side button{display:block;width:100%;min-height:58px;padding:9px 10px 9px 16px;font-size:15px;line-height:1.2;color:var(--mut)}.side .f{font-size:30px;display:block}.side button[aria-pressed=true]{background:#000;color:var(--ink);font-weight:600}.side.fl{flex-basis:72px}
+.split .sc{padding:4px 18px 30px 20px}
+@media(prefers-reduced-motion:no-preference){.deck{scroll-behavior:smooth}}
+</style></head><body>
+<div class="top"><h1>Picking a country, region or variety</h1><div class="seg" id="what"></div><div class="seg nums" id="nums"></div></div>
+<main class="deck" id="deck"></main>
+<script>{
+const D=/*DATA*/null;
+const NAMES=['A to Z, with a letter bar','Flag tiles','One box per part of the world','Type first','Country and region in one','Parts of the world on the side'];
+let S={what:'Country',Country:'Kenya',Region:'Nyeri',Variety:['SL28','SL34'],q:['','','','','',''],open:'Kenya',side:{},all:false,at:0};
+const USED={Country:['Kenya','Ethiopia','Colombia','Rwanda','Brazil'],Variety:['SL28','SL34','Red Bourbon','Heirloom','Gesha']},UR={Kenya:['Nyeri','Kirinyaga'],Ethiopia:['Guji','Yirgacheffe'],Colombia:['Huila']};
+const $=i=>document.getElementById(i),pl=s=>s.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,''),esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const cmp=(a,b)=>/^\d/.test(a)-/^\d/.test(b)||pl(a).localeCompare(pl(b),'en',{numeric:true});
+const many=()=>S.what=='Variety',on=x=>many()?S.Variety.includes(x):S[S.what]==x;
+const all=()=>S.what=='Region'?(D.regions[S.Country]||[]):Object.values(D.groups[S.what]).flat().sort(cmp);
+const used=()=>S.what=='Region'?(UR[S.Country]||[]):USED[S.what];
+const groups=()=>S.what=='Region'?{[S.Country]:all()}:D.groups[S.what];
+const hit=(x,q)=>{const p=pl(q.trim());return!p||pl(x+' '+(D.also[x]||'')).split(/ (?=.)/).some((w,i,a)=>a.slice(i).join(' ').startsWith(p))};
+const fl=(x,w=S.what)=>w=='Country'?`<span class="f">${D.flag[x]}</span>`:'',ck=x=>on(x)?'<span class="ck"></span>':'';
+const at=x=>`data-p="${esc(x)}" aria-pressed="${on(x)}"`;
+const row=x=>`<button class="row ${on(x)?'on':''}" ${at(x)}>${fl(x)}<span>${esc(x)}</span>${ck(x)}</button>`,rows=l=>l.map(row).join('');
+const tile=x=>`<button class="tile ${on(x)?'on':''}" ${at(x)}>${fl(x)}<span>${esc(x)}</span></button>`;
+const no='<p class="none">Not on the list</p>',first=()=>[...new Set([...(many()?S.Variety:[S[S.what]]).filter(x=>x&&all().includes(x)),...used()])];
+const letter=x=>/^\d/.test(x)?'#':pl(x)[0].toUpperCase();
+const base=x=>['Bourbon','Caturra','Catuai','Catucai','Gesha','Typica','Icatu','Colombia'].find(b=>b==x||x.endsWith(' '+b)||x.startsWith(b+' '))||x;
+const I=[
+ q=>{if(q){const l=all().filter(x=>hit(x,q));return l.length?`<div class="box">${rows(l)}</div>`:no}
+  const m={};all().forEach(x=>(m[letter(x)]??=[]).push(x));return `<div class="box">${rows(first())}</div>`+Object.entries(m).sort((a,b)=>(a[0]=='#')-(b[0]=='#')).map(([k,l])=>`<section class="let" data-l="${k}"><b>${k}</b><div>${rows(l)}</div></section>`).join('')},
+ q=>{const g=l=>`<div class="grid ${S.what=='Country'?'':'t2'}">${l.map(tile).join('')}</div>`,l=all().filter(x=>hit(x,q));if(q)return l.length?g(l):no;const f=first();return g(f)+'<div class="sep"></div>'+g(l.filter(x=>!f.includes(x)))},
+ q=>{const o=Object.entries(groups()).map(([k,l])=>[k,l.filter(x=>hit(x,q))]).filter(e=>e[1].length);return(q?'':`<h4 class="ti">Used before</h4><div class="two">${rows(first())}</div>`)+(o.map(([k,l])=>`<h4 class="ti">${esc(k)}</h4><div class="two">${rows(l)}</div>`).join('')||no)},
+ q=>{const l=q?all().filter(x=>hit(x,q)).sort((a,b)=>pl(b).startsWith(pl(q))-pl(a).startsWith(pl(q))):S.all?all():first(),n=q.trim().length;return(l.map(x=>`<button class="lg" ${at(x)}>${fl(x)}<span>${n&&pl(x).startsWith(pl(q.trim()))?esc(x.slice(0,n))+'<i>'+esc(x.slice(n))+'</i>':esc(x)}</span>${ck(x)}</button>`).join('')||no)+(q||S.all?'':`<button class="all" data-all>Show all ${all().length}</button>`)},
+ q=>{let l,kids,flag=!many();if(flag){l=[...new Set([...(q?[]:[S.Country,...USED.Country]),...Object.keys(D.flag).sort(cmp)])];kids=x=>D.regions[x]||[]}else{const m={};all().forEach(x=>(m[base(x)]??=[]).push(x));l=[...new Set([...(q?[]:USED.Variety.map(base)),...Object.keys(m)])];kids=x=>m[x].length>1?m[x]:[]}
+  l=l.filter(x=>x&&(hit(x,q)||kids(x).some(k=>hit(k,q))));return l.map(x=>{const k=kids(x),o=S.open==x&&k.length||q&&k.some(y=>y!=x&&hit(y,q)),c=flag?S.Country==x:S.Variety.some(v=>k.includes(v)||v==x);return `<div class="fold ${o?'open':''}"><button data-f="${esc(x)}" aria-expanded="${!!o}">${flag?fl(x,'Country'):''}<span>${esc(x)}</span>${c?'<span class="ck"></span>':''}${k.length?'<span class="ch"></span>':''}</button>${o?`<div class="kids">${k.map(y=>{const s=flag?S.Region==y&&S.Country==x:S.Variety.includes(y);return `<button class="row ${s?'on':''}" data-k="${esc(y)}" data-of="${esc(x)}" aria-pressed="${s}"><span>${esc(y)}</span>${s?'<span class="ck"></span>':''}</button>`}).join('')}</div>`:''}</div>`}).join('')||no},
+ q=>{if(q){const l=all().filter(x=>hit(x,q));return rows(l)||no}const g=S.what=='Region'?null:{Used:first(),...groups()};return rows(g?g[S.side[S.what]]||g.Used:all())||no}];
+const side=()=>{if(S.what=='Region')return `<div class="side fl">${[...new Set([S.Country,...USED.Country,...Object.keys(D.regions).sort(cmp)])].map(x=>`<button data-c="${esc(x)}" aria-label="${esc(x)}" aria-pressed="${x==S.Country}">${fl(x,'Country')}</button>`).join('')}</div>`;
+ const c=S.side[S.what]||'Used';return `<div class="side">${['Used',...Object.keys(groups())].map(x=>`<button data-s="${esc(x)}" aria-pressed="${x==c}">${esc(x)}</button>`).join('')}</div>`};
+const title=i=>i==4&&!many()?'Origin':S.what;
+function body(i){const s=document.querySelector(`#i${i} .sc`),y=s.scrollTop;s.innerHTML=I[i](S.q[i]);s.scrollTop=y}
+function phone(i){const p=document.querySelector(`#i${i} .ph`),f=`<input id="q${i}" class="${i==3?'big':'find'}" placeholder="${i==3?title(i):'Search'}" aria-label="Search" autocomplete="off" value="${esc(S.q[i])}">`,y=p.querySelector('.sc')?.scrollTop||0,z=p.querySelector('.side')?.scrollTop||0;
+ p.className='ph'+(i==0?' az':'')+(many()?' many':'');
+ p.innerHTML=`<div class="bar"><button>← Back</button><button data-clear>${(many()?S.Variety.length:S[S.what])?'Clear':''}</button></div>${i==3?'':`<h3>${title(i)}</h3>`}${f}${i==5&&!S.q[5]?`<div class="split">${side()}<div class="sc"></div></div>`:'<div class="sc"></div>'}`+(i==0&&!S.q[0]&&all().length>20?`<div class="rail">${[...new Set(all().map(letter))].sort((a,b)=>(a=='#')-(b=='#')).map(l=>`<span>${l}</span>`).join('')}</div>`:'')+(many()||i==4?'<button class="done">Done</button>':'');
+ body(i);p.querySelector('.sc').scrollTop=y;const d=p.querySelector('.side');if(d)d.scrollTop=z}
+function top(){$('what').innerHTML=['Country','Region','Variety'].map(x=>`<button data-w="${x}" aria-pressed="${x==S.what}">${x}</button>`).join('');$('nums').innerHTML=NAMES.map((_,i)=>`<button data-n="${i}" aria-label="${NAMES[i]}" aria-pressed="${i==S.at}">${i+1}</button>`).join('')}
+function draw(){top();NAMES.forEach((_,i)=>phone(i))}
+$('deck').innerHTML=NAMES.map((n,i)=>`<section class="idea" id="i${i}"><h2>${i+1}. ${n}</h2><div class="ph"></div></section>`).join('');
+const pick=(k,x)=>{if(k=='Variety')S.Variety=S.Variety.includes(x)?S.Variety.filter(y=>y!=x):[...S.Variety,x];else{if(k=='Country'&&S.Country!=x)S.Region='';S[k]=S[k]==x&&k=='Region'?'':x}};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,i=+(b.closest('.idea')?.id[1]??-1);
+ if(d.w){S.what=d.w;S.q=S.q.map(()=>'');S.all=false;S.open=d.w=='Variety'?'Bourbon':S.Country;draw();document.querySelectorAll('.sc').forEach(s=>s.scrollTop=0)}
+ else if(d.n)$('i'+d.n).scrollIntoView({block:'nearest',inline:'start'});
+ else if(d.p!=null){pick(S.what,d.p);draw()}
+ else if(d.k!=null){if(many())pick('Variety',d.k);else{if(S.Country!=d.of)pick('Country',d.of);pick('Region',d.k)}draw()}
+ else if(d.f!=null){const o=S.open==d.f;S.open=o?'':d.f;if(!many()){if(!o)pick('Country',d.f)}else if(all().filter(x=>base(x)==d.f).length<2)pick('Variety',d.f);draw()}
+ else if(d.s){S.side[S.what]=d.s;phone(5);document.querySelector('#i5 .sc').scrollTop=0}
+ else if(d.c){pick('Country',d.c);draw()}
+ else if('all'in d){S.all=true;body(3)}
+ else if('clear'in d){S[S.what]=many()?[]:'';draw()}});
+document.addEventListener('input',e=>{const i=+e.target.id.slice(1),had=S.q[i];S.q[i]=e.target.value;if((i==0||i==5)&&!had!=!S.q[i]){phone(i);const f=$('q'+i);f.focus();f.setSelectionRange(9,9)}else body(i)});
+let drag=0;const go=e=>{const r=document.querySelector('.rail'),b=r.children,k=[...b].findIndex(x=>e.clientY<x.getBoundingClientRect().bottom),l=b[k<0?b.length-1:k].textContent,s=document.querySelector('#i0 .sc'),t=s.querySelector(`[data-l="${l}"]`);if(t)s.scrollTop=t.offsetTop};
+document.addEventListener('pointerdown',e=>{if(e.target.closest('.rail')){drag=1;go(e)}});document.addEventListener('pointermove',e=>drag&&go(e));for(const x of['pointerup','pointercancel'])document.addEventListener(x,()=>drag=0);
+$('deck').addEventListener('scroll',()=>{const n=Math.round($('deck').scrollLeft/$('deck').clientWidth);if(n!=S.at){S.at=n;top()}});
+document.addEventListener('keydown',e=>{if(e.target.matches('input'))return;const d=e.key=='ArrowRight'?1:e.key=='ArrowLeft'?-1:0;if(d)$('i'+Math.max(0,Math.min(5,S.at+d))).scrollIntoView({block:'nearest',inline:'start'})});
+const start=d=>{if(d?.what)S=d;draw();if(S.at)$('i'+S.at).scrollIntoView({block:'nearest',inline:'start',behavior:'instant'})};
+window.claude?.hot?.snapshot(()=>S);window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}</script></body></html>
