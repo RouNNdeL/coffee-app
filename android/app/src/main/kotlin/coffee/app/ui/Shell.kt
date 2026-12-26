@@ -83,7 +83,7 @@ private fun place(depth: Int, p: Page) = "$depth $p"
     Box(Modifier.fillMaxSize().background(C.black).safeDrawingPadding(), Alignment.TopCenter) { Column(Modifier.fillMaxSize().widthIn(max = 640.dp)) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             kept.SaveableStateProvider(place(nav.stack.size, page)) { when (page) {
-                Page.Coffees -> CoffeesPage(lib, day, room, { on -> launch { k.repo.settings { it.copy(showFreezer = on) } } }, { nav.go(Page.New()) }, { nav.go(Page.Archive) }) { nav.go(Page.One(it)) }
+                Page.Coffees -> CoffeesPage(lib, day, room, { nav.go(Page.New()) }, { nav.go(Page.Archive) }, ::brewNow) { nav.go(Page.One(it)) }
                 Page.Archive -> ArchivePage(lib, nav::back, room) { nav.go(Page.One(it)) }
                 Page.Brews -> BrewsPage(lib, filters, day, room, { filters = it }, { nav.go(Page.Filter) }, { nav.go(Page.One(it)) }) { nav.go(Page.Brew(it)) }
                 Page.Filter -> FilterPage(lib, filters, { filters = it }, nav::back)

@@ -7,7 +7,7 @@ import java.time.LocalDate
 @Serializable data class Settings(
     val brewers: List<Brewer> = listOf(Brewer.V60, Brewer.Deep27), val grinders: List<Grinder> = listOf(Grinder.Ode2, Grinder.C3Esp),
     val extraG: Int = 10, val reminderMin: Int? = 10, val words: List<String> = listOf("Sour", "Bitter", "Dry", "Weak", "Strong", "Flat"),
-    val showFreezer: Boolean = true, val scale: String? = null, val thermometer: String? = null,
+    val scale: String? = null, val thermometer: String? = null,
     /** Strength of the water mixed last. */
     val lastMix: Int? = null,
 )
@@ -35,6 +35,8 @@ data class Library(val coffees: List<CoffeeView> = emptyList(), val brews: List<
     private fun used(c: CoffeeView) = maxOf(c.brews.firstOrNull()?.at ?: 0, c.bags.maxOfOrNull { it.lastUsed } ?: 0)
     val open get() = coffees.filter { it.open.isNotEmpty() }.sortedByDescending(::used)
     val frozenOnly get() = coffees.filter { it.open.isEmpty() && it.frozen.isNotEmpty() }.sortedByDescending(::used)
+    /** The coffee brewed last, large on the first page. Without any brews it's the one used last. */
+    val latest get() = (open + frozenOnly).let { l -> l.filter { it.brews.isNotEmpty() }.maxByOrNull { it.brews.first().at } ?: l.firstOrNull() }
     val archive get() = coffees.filter { it.archived && it.bags.isNotEmpty() }.sortedByDescending { c -> c.bags.maxOf { it.emptied ?: LocalDate.MIN } }
 
     fun past() = brews.mapNotNull { b -> byId[b.coffeeId]?.let { Past(b.coffeeId, it.coffee.name, b.at, b.brewer, b.grinder, b.profile.id, b.grind, b.strength, b.target, b.rating) } }

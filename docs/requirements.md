@@ -230,7 +230,7 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
   - A thin line connects these brews. The brewer sits on the line as an icon next to the coffee's name, and shows again, with its name, only where it changes.
   - Each brew: rating circle on the line, rating and words with the date small below them; at the right the grinder icon, the grind, and the dose in grams below it. (A date column on either side was tried and rejected.)
   - **One coffee only:** the same timeline is on each coffee's page, below its bags, with the same three rating circles as filter. The coffee's name is left out there; the brewer's name takes its place. The page opens from Coffees (open, frozen and archived ones), by tapping a coffee's name in the timeline, and by tapping the name on a brew. Back returns to the same spot, also with the phone's own back. (open, shown in the preview)
-  - **The part above the timeline:** the card from the coffee list (bag, process and age, taste, grams in all bags together, frozen bags), then a row with Brew, Split and Details. Five other ideas were tried and not chosen.
+  - **The part above the timeline:** a card with the drawn bag (process and age, taste, grams in all bags together, frozen bags), then a row with Brew, Split and Details. Five other ideas were tried and not chosen.
     - Details fold out below the row: everything recorded, empty ones left out.
     - Brew starts a brew without scanning a tag. It shows whenever there's an open bag. If the coffee is only in the freezer, one frozen bag is shown large with "Take it out" in Brew's place; tapping another small bag shows that one instead (open, shown in the preview). Split only shows if there's an open bag that hasn't been frozen before.
     - Edit changes all details. What's typed counts at once.
@@ -241,18 +241,20 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
       - Splitting: bags that were frozen before can't be split. With one open bag, Split starts right away. With several, a small popup at the Split button shows all open bags with their total days outside the freezer (before freezing plus after taking out, the same age as everywhere else). The ones that came out of the freezer are grayed out with a snowflake on the bag. A tap starts splitting that bag, a tap outside (or the phone's Back) closes it. Afterwards the large bag is the same as before.
       - The large bag is the last one used, until another is tapped or its tag is scanned.
       - (proposed) When the chosen bag is empty or completely split up, the next one takes its place.
-      - (proposed) The coffee list shows the other open bags as a row of small bags above the frozen ones.
   - A brew without a rating shows a dashed circle and "Rate".
   - The three rating circles at the top show only those ratings; the ones not picked fade, without a box around the picked one. The filter page has brewer, grinder and country, only what there are brews for, and says how many brews are left. Active filters show above the list and go away with a tap.
   - Tapping a brew opens it: rating, words, note, brewer, grinder, profile, numbers and pours. Edit changes rating, words and note.
-- **First screen without a tag** (mockup: `mockups/coffee-screens.html`): one card per coffee, so a coffee is never listed twice.
-  - Open bag on top: drawn as a bag filled as far as there's coffee left, with its grams. Next to it the name, process and age, taste from the label, the latest ratings as circles, and when it was last brewed.
-  - Its frozen bags in a blue strip right below, each with its grams.
-  - Coffees that are only in the freezer come after the open ones, under their own heading.
-  - The layout stays with these cards; six other ideas (line, by age, how much is left, taste, bags, last one large) were tried and not chosen. What a card shows stays as described here too; five variations were tried and not chosen. The small freezer bags are fine as they are. The big open bag stays as first drawn (A); eleven other drawings were tried and not chosen.
-  - One Freezer button at the top shows or hides everything frozen at once. The app remembers the choice.
+- **First screen without a tag** (mockup: `mockups/home/`, chosen 26 Dec as "c1"; it replaces the cards with drawn bags):
+  - The coffee brewed last is one large card: name, taste, process and age, then the latest great brew (or the last one if none was great) with rating, brewer, grinder, grind and date, then the grams left with a **Brew** button next to them. Brew starts that coffee without opening its page.
+  - If the coffee brewed last is only in the freezer, the button says "Take one out" and opens its page. Nothing is taken out by that alone.
+  - All other coffees are tiles in two columns below it, last used first: name, taste, process and age, grams. Two next to each other are equally tall. No small card goes over the full width, a last single one keeps its width.
+  - The colour of a card comes from the first taste: chocolate and nuts brown, flowers pink, tea and herbs green, caramel and honey amber, citrus olive, dark berries and plums purple, red fruit red, everything else orange, no taste gray. English and Polish words count.
+  - Frozen bags are a slim row at the bottom of the card, each with its grams; if they don't fit, how many there are and their grams together. Being that small they always show, there's no Freezer button any more.
+  - (proposed) Other open bags of the same coffee are the same kind of row, above the frozen ones.
+  - Coffees that are only in the freezer come after the open ones, under their own heading, as the same tiles.
   - A frozen coffee's age reads "15 days old", not "frozen at 15 days", since age stops counting in the freezer.
-  - Compact: four open coffees fit on a normal phone.
+  - Without photos: bag pictures have different shapes, and cutting them out by hand is no option.
+  - Tried and not chosen: one coffee at a time, a dial, bands, photos in several shapes, shelves, drawn bags, sizes by amount, all the same size, dark tiles, two large ones, slim full-width rows, three columns, the last three brews on the card, unopened ones apart.
 - **Archive:** coffees that have run out, reached from the end of the coffees screen. Name, process, when it was finished, and its latest ratings, by year, newest first. 
   - When a brew leaves less than about 5 g in a bag, the summary asks "Is this bag empty?". A bag can also be marked empty at any time, at the end of the coffee's edit page.
   - A coffee with no open or frozen bags left moves to the archive by itself. Buying it again brings it back with its brews and ratings.

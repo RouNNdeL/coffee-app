@@ -51,7 +51,7 @@ class ShellTest {
     private fun backKey() { c.runOnUiThread { c.activity.onBackPressedDispatcher.onBackPressed() }; c.waitForIdle() }
 
     @Test fun `every page, to look at`() {
-        open(); see("Coffees"); c.picture("app/01-coffees"); c.onNode(hasScrollToIndexAction()).performScrollToIndex(5); c.picture("app/02-coffees-end")
+        open(); see("Coffees"); c.picture("app/01-coffees"); c.onNode(hasScrollToIndexAction()).performScrollToIndex(4); c.picture("app/02-coffees-end")
         nav.go(Page.Archive); see("Archive"); c.picture("app/03-archive"); nav.tab(Page.Coffees)
         nav.go(Page.One(1)); see("Split"); c.picture("app/04-coffee"); tap("Details"); c.picture("app/05-details"); tap("Details"); tap("Split"); c.picture("app/06-which-bag"); backKey(); assertEquals(Page.One(1), nav.page)
         nav.go(Page.One(1, 3)); see("Take it out"); c.picture("app/07-frozen"); nav.tab(Page.Coffees); nav.go(Page.One(4)); see("Take it out"); c.picture("app/08-only-frozen"); nav.go(Page.One(5)); see("finished"); c.picture("app/09-finished")
@@ -181,6 +181,17 @@ class ShellTest {
     @Test fun `editing, and a bag that's empty after all`() {
         open(Page.One(3)); tap("Edit"); c.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Kenya Kiambu Gititu Peaberry"); see("Another coffee has this name"); c.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Colombia Huila Decaf"); until("renamed") { lib.coffee(3)!!.coffee.name == "Colombia Huila Decaf" }
         c.onNodeWithText("This bag is empty").performScrollTo(); tap("This bag is empty"); until("archived") { lib.coffee(3)!!.archived }; see("finished"); tap("Edit"); c.onNodeWithText("isn't empty", substring = true).performScrollTo().performClick(); until("back") { !lib.coffee(3)!!.archived }
+    }
+    @Test fun `the coffee brewed last is large and brews with one tap`() {
+        open(); see("Kenya"); assertEquals(1L, lib.latest!!.coffee.id); c.onAllNodesWithText("Brew").assertCountEquals(1); c.onNodeWithText("Freezer").assertDoesNotExist(); see("Only in the freezer")
+        tap("Brew"); see("Weigh beans"); assertEquals(Page.Flow, nav.page); assertEquals(1L, holder.brew.value!!.coffeeId)
+        // while that brew runs, its button leads back to it
+        nav.tab(Page.Coffees); see("Only in the freezer"); c.onAllNodesWithText("Brew").onFirst().performClick(); c.waitForIdle(); assertEquals(1L, holder.brew.value!!.coffeeId); assertEquals(Page.Flow, nav.page)
+    }
+    @Test fun `the coffee brewed last is only in the freezer`() {
+        open(); runBlocking { listOf(1L, 2L).forEach { repo.empty(it) } }; until("only frozen") { lib.latest!!.let { it.coffee.id == 1L && it.large == null } }
+        see("Take one out"); c.onAllNodesWithText("Brew").assertCountEquals(0); c.picture("app/02-latest-frozen"); val before = lib.coffee(1)!!.frozen.size
+        tap("Take one out"); see("Take it out"); assertEquals(Page.One(1), nav.page); assertEquals(before, lib.coffee(1)!!.frozen.size)
     }
     @Test fun `a first start with nothing in it`() { open(sample = false); see("No coffees"); c.picture("app/50-empty"); tap("Brews"); see("No brews"); tap("Settings"); see("Gear"); tap("Coffees"); tap("New"); see("Roast date") }
 

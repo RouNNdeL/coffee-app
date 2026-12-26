@@ -88,10 +88,10 @@ fun unit(value: String, unit: String, small: TextUnit = .62.em, color: Color = C
 private val BagShape = androidx.compose.ui.graphics.vector.PathParser().parsePathString("M16 32H134L143 146a8 8 0 0 1-8 8H15a8 8 0 0 1-8-8z").toPath()
 
 /** A rating: full is great, half is OK, empty and grey is bad, dashed isn't rated yet. The same circle everywhere. */
-@Composable fun Circle(r: Rating?, size: Number, modifier: Modifier = Modifier) = Canvas(modifier.size(size.toFloat().dp).semantics { contentDescription = r?.name ?: "Not rated" }) { circle(r, center.x, center.y, this.size.minDimension) }
+@Composable fun Circle(r: Rating?, size: Number, modifier: Modifier = Modifier, /** One colour for all, on a coloured card. */ color: Color? = null) = Canvas(modifier.size(size.toFloat().dp).semantics { contentDescription = r?.name ?: "Not rated" }) { circle(r, center.x, center.y, this.size.minDimension, color = color) }
 
-fun androidx.compose.ui.graphics.drawscope.DrawScope.circle(r: Rating?, x: Float, y: Float, d: Float, alpha: Float = 1f, line: Float = d * 3 / 31) {
-    val c = when (r) { Rating.Bad -> C.bad; null -> C.rate; else -> C.brew }; val at = androidx.compose.ui.geometry.Offset(x, y); val q = d / 2 - line / 2
+fun androidx.compose.ui.graphics.drawscope.DrawScope.circle(r: Rating?, x: Float, y: Float, d: Float, alpha: Float = 1f, line: Float = d * 3 / 31, color: Color? = null) {
+    val c = color ?: when (r) { Rating.Bad -> C.bad; null -> C.rate; else -> C.brew }; val at = androidx.compose.ui.geometry.Offset(x, y); val q = d / 2 - line / 2
     if (r == Rating.Great) return drawCircle(c, d / 2, at, alpha)
     if (r == Rating.OK) drawArc(c, 0f, 180f, true, at - androidx.compose.ui.geometry.Offset(q, q), androidx.compose.ui.geometry.Size(2 * q, 2 * q), alpha)
     drawCircle(c, q, at, alpha, androidx.compose.ui.graphics.drawscope.Stroke(line, pathEffect = if (r == null) PathEffect.dashPathEffect(floatArrayOf(d * .18f, d * .137f)) else null))
