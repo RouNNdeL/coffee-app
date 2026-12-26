@@ -30,7 +30,7 @@ import java.time.*
     @Serializable data class Edit(val id: Long) : Page
     @Serializable data class Brew(val id: Long, val edit: Boolean = false) : Page
     @Serializable data class Pours(val id: Long) : Page
-    @Serializable data object Flow : Page; @Serializable data class New(val tag: String? = null) : Page; @Serializable data object Split : Page
+    @Serializable data object Flow : Page; @Serializable data class New(val tag: String? = null, val link: String? = null) : Page; @Serializable data object Split : Page
 }
 /** Where Back leads: every step is remembered. */
 class Nav(first: List<Page> = listOf(Page.Coffees)) {
@@ -50,7 +50,7 @@ class TagDesk { @Volatile var wanted = false; val scans = MutableSharedFlow<Scan
 
 /** Everything the screens need. Tests build one with a made-up scale. */
 class Kitchen(val repo: Repo, val holder: BrewHolder, val scale: Scale, val thermometer: Thermometer, val splitter: Splitter, val scope: CoroutineScope, val now: () -> Long = System::currentTimeMillis, val tags: TagDesk = TagDesk(),
-    /** Asks for what Bluetooth needs, if it's missing. */ val ready: () -> Unit = {}, /** Null: this phone has no NFC. */ val nfc: () -> Boolean? = { true }, val turnOnNfc: () -> Unit = {}, val rated: () -> Unit = {})
+    /** Asks for what Bluetooth needs, if it's missing. */ val ready: () -> Unit = {}, /** Null: this phone has no NFC. */ val nfc: () -> Boolean? = { true }, val turnOnNfc: () -> Unit = {}, /** The camera, reading. Null: there's none, or it's not allowed. */ val camera: @Composable () -> (@Composable ((List<Seen>, String?) -> Unit) -> Unit)? = { null }, val page: @Composable (String, (Site) -> Unit) -> Unit = { u, see -> Browser(u, see) }, val rated: () -> Unit = {})
 private class Notice(val text: String, val action: String, val run: () -> Unit)
 
 @Composable fun Shell(k: Kitchen, nav: Nav) {
@@ -98,7 +98,7 @@ private class Notice(val text: String, val action: String, val run: () -> Unit)
                         override fun back() = nav.back(); override fun coffee() = nav.go(Page.One(b.coffeeId)); override fun rate(r: Rating) { rate(b.id, r) }; override fun taste(words: List<String>, note: String) = launch { k.repo.taste(b.id, words, note) }; override fun newWord(w: String) = launch { k.repo.settings { it.copy(words = it.words + w) } }
                     }) }
                 Page.Flow -> FlowPage(k, nav, lib, brew, link, day)
-                is Page.New -> AddPage(k, nav, lib, day, page.tag)
+                is Page.New -> AddPage(k, nav, lib, day, page.tag, page.link)
                 Page.Split -> Splitting(k, nav, lib, link, day)
             } }
             if (strip) Box(Modifier.align(Alignment.BottomCenter).padding(10.dp).fillMaxWidth().then(if (room > 0.dp) Modifier.background(Color(0xFF323238), RoundedCornerShape(20.dp)).padding(6.dp, 4.dp, 4.dp, 4.dp).heightIn(60.dp) else Modifier), Alignment.CenterStart) {
@@ -136,7 +136,7 @@ private class Notice(val text: String, val action: String, val run: () -> Unit)
 // the pages with a life of their own
 
 @Composable private fun FlowPage(k: Kitchen, nav: Nav, lib: Library, b: Brew?, link: Link, day: LocalDate) {
-    val view = LocalView.current; DisposableEffect(view) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
+    KeepOn()
     if (b == null) { LaunchedEffect(Unit) { if (nav.page == Page.Flow) nav.back() }; return }
     val leave = { val id = b.coffeeId; if (b.step == Step.Done) k.holder.closeSummary() else k.holder.leave(); if (nav.page == Page.Flow) nav.swap(Page.One(id)) }
     if (b.step == Step.Start) {
@@ -151,6 +151,7 @@ private class Notice(val text: String, val action: String, val run: () -> Unit)
         BrewScreen(b, link, lib.coffee(b.coffeeId)?.bags.orEmpty(), ask, k.now, object : BrewActions by a { override fun next() { if (link != Link.On) k.ready(); a.next() }; override fun leave() { leave() }; override fun close() { leave() } }) }
 }
 
+@Composable private fun KeepOn() { val v = LocalView.current; DisposableEffect(v) { v.keepScreenOn = true; onDispose { v.keepScreenOn = false } } }
 /** Waits for a tag while this is shown. A tag that's still on a bag with coffee in it is asked about first. */
 @Composable private fun WantTag(k: Kitchen, on: Boolean, busy: (Bag, String) -> Unit, got: (String) -> Unit): Boolean {
     var failed by remember(on) { mutableStateOf(false) }
@@ -159,22 +160,34 @@ private class Notice(val text: String, val action: String, val run: () -> Unit)
     LaunchedEffect(on) { if (on) k.tags.scans.filter { it.mine }.collect { s -> val id = s.id; failed = id == null; if (id == null) return@collect; val o = k.repo.tag(id)?.takeIf { it.emptied == null && it.leftTenths > 0 }; if (o != null) b(o, id) else g(id) } }
     return failed
 }
-@Composable private fun AddPage(k: Kitchen, nav: Nav, lib: Library, day: LocalDate, tag: String?) {
-    var s by rememberSaveable { mutableStateOf(json.encodeToString(NewBag.serializer(), NewBag(tag = tag))) }; val n = remember(s) { json.decodeFromString<NewBag>(s) }; fun set(x: NewBag) { s = json.encodeToString(NewBag.serializer(), x) }
+@Composable private fun AddPage(k: Kitchen, nav: Nav, lib: Library, day: LocalDate, tag: String?, link: String?) {
+    val camera = k.camera()
+    var s by rememberSaveable { mutableStateOf(json.encodeToString(NewBag.serializer(), NewBag(tag = tag, step = if (link != null) "web" else "scan", link = link))) }; val n = remember(s) { json.decodeFromString<NewBag>(s) }; fun set(x: NewBag) { s = json.encodeToString(NewBag.serializer(), x) }
     var other by remember { mutableStateOf<Pair<Bag, String>?>(null) }; var saving by remember { mutableStateOf(false) }
     fun finish(x: NewBag) { if (saving) return; saving = true; k.scope.launch {
         val d = x.day?.let(LocalDate::ofEpochDay); val same = x.same
         val id = if (same != null) { k.repo.addBag(same, x.grams * 10, d, x.tag); same } else k.repo.addCoffee(x.toCoffee(), x.grams * 10, d, x.tag)
         if (id == null) { saving = false; set(x.copy(step = "same")) } else { k.repo.library.first { it.coffee(id)?.large != null }; nav.swap(Page.One(id)) }
     } }
+    val label = remember { Label(day, lib.coffees.map { it.coffee.name }, lib.coffees.map { it.coffee.roaster }.distinct()) }; val reader = remember { LabelReader(label) }
+    // what's typed at this moment, even if it isn't drawn yet
+    fun now() = json.decodeFromString<NewBag>(s)
+    fun goto(step: String) { set(now().copy(step = step)) }
+    fun open(u: String?) = set(now().copy(step = if (u == null) "link" else "web", link = u ?: n.link))
+    if (n.step == "link") { BackHandler { goto("scan") }; return LinkPage({ goto("scan") }) { open(it) } }
+    val url = n.link
+    if (n.step == "web" && url != null) { KeepOn(); BackHandler { goto("scan") }
+        // roast date and weight are only on the bag, so the camera is next, unless it has been used already
+        return ShopPage(url, label, reader.found, day, k.page, { goto("scan") }) { w -> val x = n.copy(web = w); set(if (camera != null && reader.found.isEmpty()) x.copy(step = "scan") else x.with(w + reader.found).copy(step = "form")) } }
+    if (n.step == "scan" && camera != null) { KeepOn(); return ScanPage(reader, n.web, day, camera, nav::back, ::open) { set(n.with(n.web + reader.found).copy(step = "form")) } }
     val failed = WantTag(k, n.step == "tag" && other == null, { b, id -> other = b to id }) { finish(n.copy(tag = it)) }
     NewPage(n, ::set, lib, day, k.nfc(), failed, other?.first, { yes -> val (b, id) = other!!; other = null; if (yes) k.scope.launch { k.repo.empty(b.id); finish(n.copy(tag = id)) } }, object : NewActions {
-        override fun back() = nav.back(); override fun finish(n: NewBag) = finish(n); override fun turnOnNfc() = k.turnOnNfc(); override fun known(name: String, then: (CoffeeView?) -> Unit) { k.scope.launch { then(k.repo.named(name)?.let { lib.coffee(it.id) }) } }
+        override fun link() = open(null); override fun back() { if (camera != null && n.step == "form" && n.same == null) goto("scan") else nav.back() }; override fun finish(n: NewBag) = finish(n); override fun turnOnNfc() = k.turnOnNfc(); override fun known(name: String, then: (CoffeeView?) -> Unit) { k.scope.launch { then(k.repo.named(name)?.let { lib.coffee(it.id) }) } }
     })
 }
 @Composable private fun Splitting(k: Kitchen, nav: Nav, lib: Library, link: Link, day: LocalDate) {
     val s0 by k.splitter.state.collectAsState(); val s = s0; if (s == null) { LaunchedEffect(Unit) { if (nav.page == Page.Split) nav.back() }; return }
-    val view = LocalView.current; DisposableEffect(view) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
+    KeepOn()
     var done by remember { mutableStateOf(false) }; var other by remember { mutableStateOf<Pair<Bag, String>?>(null) }; val name = lib.coffee(s.bag.coffeeId)?.coffee?.name.orEmpty()
     val on = object : SplitActions {
         override fun stop() { if (s.made.isEmpty()) { nav.back(); k.splitter.stop() } else { k.splitter.pause(); done = true } }

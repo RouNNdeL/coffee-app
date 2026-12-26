@@ -1,6 +1,9 @@
 package coffee.app
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.room.Room
@@ -30,16 +33,16 @@ class ShellTest {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob()); private val start = System.currentTimeMillis(); private val now = { Sample.now + System.currentTimeMillis() - start }
     private val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), Db::class.java).build()
     private val repo = Repo(db, scope, now); private val dot = FakeDot(scope, now); private val scale = Scale(dot, scope, now); private val thermo = Thermometer(FakeThermo(), scope)
-    private lateinit var holder: BrewHolder; private lateinit var nav: Nav; private lateinit var k: Kitchen; private var nfc: Boolean? = true
+    private lateinit var holder: BrewHolder; private lateinit var nav: Nav; private lateinit var k: Kitchen; private var nfc: Boolean? = true; private var eye: (@Composable ((List<Seen>, String?) -> Unit) -> Unit)? = null; private var look: (List<Seen>, String?) -> Unit = { _, _ -> }; private var opened = ""; private var shop: (Site) -> Unit = {}
     @After fun close() { scope.cancel(); db.close() }
 
     private fun open(vararg p: Page, sample: Boolean = true) {
         runBlocking { repo.prepare(); if (sample) Sample.fill(db); repo.library.first { it.loaded && (!sample || it.brews.size > 20 && it.coffees.size == 5) } }
         holder = BrewHolder(repo, scale, thermo, File(dir.root, "b.json"), scope, now, { }, { })
-        k = Kitchen(repo, holder, scale, thermo, Splitter(repo, scale, scope), scope, now, nfc = { nfc }); nav = Nav(listOf(Page.Coffees) + p); c.setContent { Shell(k, nav) }
+        k = Kitchen(repo, holder, scale, thermo, Splitter(repo, scale, scope), scope, now, nfc = { nfc }, camera = { eye }, page = { u, f -> opened = u; shop = f; FakeBag(SHOP) }); nav = Nav(listOf(Page.Coffees) + p); c.setContent { Shell(k, nav) }
     }
     private val lib get() = repo.library.value
-    private fun until(what: String, f: () -> Boolean) { try { c.waitUntil(4000) { f() } } catch (e: ComposeTimeoutException) { throw AssertionError("never: $what; now ${nav.page}", e) } }
+    private fun until(what: String, f: () -> Boolean) { try { c.waitUntil(4000) { c.waitForIdle(); f() } } catch (e: ComposeTimeoutException) { throw AssertionError("never: $what; now ${nav.page}", e) } }
     private fun see(t: String) = until("see '$t'") { c.onAllNodesWithText(t, substring = true).fetchSemanticsNodes().isNotEmpty() }
     private fun tap(t: String) { see(t); val n = c.onAllNodes(hasText(t) and hasClickAction()).onFirst(); runCatching { n.performScrollTo() }; n.performClick(); c.waitForIdle() }
     private fun press(d: String) { val n = c.onAllNodes(hasContentDescription(d, substring = true) and hasClickAction()).onFirst(); runCatching { n.performScrollTo() }; n.performClick(); c.waitForIdle() }
@@ -80,6 +83,31 @@ class ShellTest {
         scan(null); see("couldn't be written"); scan("KENYAAAA"); see("This bag isn't empty yet"); c.picture("app/34-not-empty"); tap("Use another bag"); until("a tag is wanted again") { k.tags.wanted }; scan("PERUAAAA")
         until("its page") { nav.page is Page.One }; lib.coffees.last().run { assertEquals("Peru Cajamarca", coffee.name); assertEquals("Peru", coffee.country); assertEquals("PERUAAAA", large!!.tag); assertEquals(2500, large!!.startTenths) }; assertEquals("KENYAAAA", lib.bag(1)!!.tag); until("no tag is wanted") { !k.tags.wanted }
     }
+    @Test fun `reading a bag with the camera`() {
+        var bag by mutableStateOf(LABEL); eye = { s -> look = s; FakeBag(bag) }
+        open(); tap("New"); see("Type it in"); c.picture("app/36-camera"); c.runOnIdle { look(lines(bag).take(2), null) }; c.picture("app/37-first-look"); repeat(6) { c.runOnIdle { look(lines(bag), null) } }; see("Ethiopia Guji Shakiso"); see("14 Dec"); see("Washing"); c.picture("app/38-found")
+        // tapping a line says what it is
+        c.onNodeWithContentDescription("Camera").performTouchInput { val l = lines(bag).first { it.text == "NORTH PIER" }; click(androidx.compose.ui.geometry.Offset(l.left + 20, (l.top + l.bottom) / 2)) }; see("NORTH PIER"); c.picture("app/39-tapped"); tap("Roaster"); see("North Pier")
+        tap("Next"); see("Roast date"); see("14 Dec"); see("Heirloom"); c.picture("app/39b-form"); c.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Guji Shakiso"); backKey(); see("Next"); tap("Next"); see("Save"); see("Guji Shakiso"); assertEquals(0, c.onAllNodesWithText("Ethiopia Guji Shakiso").fetchSemanticsNodes().size)
+        tap("Save"); see("Scan tag"); tap("No tag"); until("its page") { nav.page is Page.One }; lib.coffees.last().run { assertEquals("Guji Shakiso", coffee.name); assertEquals("North Pier", coffee.roaster); assertEquals("Washed", coffee.process); assertEquals(java.time.LocalDate.of(2026, 12, 14), large!!.roasted); assertEquals(2500, large!!.startTenths) }
+    }
+    @Test fun `from the shop's page, then the bag for its date`() {
+        eye = { s -> look = s; FakeBag(BACK) }; open(); tap("New"); see("Type it in"); tap("Link"); see("Paste"); c.picture("app/40-link")
+        c.onNodeWithContentDescription("Web address").performTextInput("northpier.example/kenya-gakuyuini"); tap("Open"); assertEquals("https://northpier.example/kenya-gakuyuini", opened); see("Type it in"); c.picture("app/41-page-loading")
+        repeat(2) { c.runOnIdle { shop(Site("Kenya Gakuyuini 250g | North Pier", "North Pier", "", "", lines(SHOP))) } }; see("Kirinyaga"); see("North Pier"); c.picture("app/42-page"); tap("Next")
+        // the page is kept while the bag gives its date and weight
+        see("Kirinyaga"); assertTrue(c.onAllNodesWithText("16 Dec").fetchSemanticsNodes().isEmpty()); repeat(6) { c.runOnIdle { look(lines(BACK), null) } }; see("16 Dec"); see("250 g"); c.picture("app/43-then-the-bag"); tap("Next"); see("Save"); see("Kenya Gakuyuini"); see("16 Dec"); c.picture("app/44-form")
+        tap("Save"); see("Scan tag"); tap("No tag"); until("its page") { nav.page is Page.One }; lib.coffees.last().run { assertEquals("Kenya Gakuyuini", coffee.name); assertEquals("North Pier", coffee.roaster); assertEquals("Kirinyaga", coffee.region); assertEquals("SL28, SL34", coffee.variety); assertEquals(java.time.LocalDate.of(2026, 12, 16), large!!.roasted) }
+    }
+    @Test fun `a code on the bag, a shared page, and no camera`() {
+        eye = { s -> look = s; FakeBag(BACK) }; open(); tap("New"); see("Type it in"); c.runOnIdle { look(lines(BACK), "https://www.northpier.example/k") }; see("Open northpier.example"); c.picture("app/45-code"); tap("Open northpier.example"); assertEquals("https://www.northpier.example/k", opened); backKey(); see("Type it in"); backKey(); see("Coffees")
+        c.runOnIdle { nav.go(Page.New(link = "https://shop.example/x")) }; until("opened") { opened == "https://shop.example/x" }; nav.tab(Page.Coffees)
+        eye = null; c.runOnIdle { nav.go(Page.New(link = "https://shop.example/y")) }; until("opened") { opened == "https://shop.example/y" }; c.runOnIdle { shop(Site("Peru Cajamarca", lines = lines(SHOP))) }; see("Peru Cajamarca"); tap("Next"); see("Save"); see("Peru Cajamarca")
+    }
+    @Test fun `finding the address in a shared text`() {
+        assertEquals("https://a.example/b?c=1", link("Look at this: https://a.example/b?c=1")); assertEquals("https://a.example/b", link("http://a.example/b")); assertEquals("https://a.example/b", link("a.example/b")); assertEquals("https://a.example", link(" a.example ")); org.junit.Assert.assertNull(link("Good coffee. Try it")); org.junit.Assert.assertNull(link("")); org.junit.Assert.assertNull(link(null)); org.junit.Assert.assertNull(link("250 g")); assertEquals("a.example", host("https://www.a.example/b"))
+        assertEquals(Site("Kenya", "Shop", "", "", listOf(Seen("250 g", 1f, 2f, 3f, 4f))), site("\"{\\\"title\\\":\\\"Kenya\\\",\\\"name\\\":\\\"Shop\\\",\\\"brand\\\":\\\"\\\",\\\"about\\\":\\\"\\\",\\\"lines\\\":[[\\\"250 g\\\",1,2,3,4]]}\"")); org.junit.Assert.assertNull(site("null")); org.junit.Assert.assertNull(site("\"{}\""))
+    }
     @Test fun `a coffee I had before gets a new bag`() {
         nfc = null; open(); tap("New"); c.onAllNodes(hasSetTextAction()).onFirst().performTextInput("rwanda nyamasheke"); tap("No date on the bag"); tap("Bag weight"); c.onNodeWithContentDescription("Other weight in grams").performTextInput("225"); tap("Done"); tap("Save"); see("You've had this one before"); c.picture("app/35-same"); tap("Add as a new bag"); tap("Save")
         until("its page") { nav.page == Page.One(5) }; assertEquals(5, lib.coffees.size); assertEquals(2250, lib.coffee(5)!!.large!!.startTenths)
@@ -105,6 +133,12 @@ class ShellTest {
     }
     @Test fun `a first start with nothing in it`() { open(sample = false); see("No coffees"); c.picture("app/50-empty"); tap("Brews"); see("No brews"); tap("Settings"); see("Gear"); tap("Coffees"); tap("New"); see("Roast date") }
 
+    private fun camera(name: String) {
+        eye = { s -> look = s; FakeBag(LABEL) }; open(); tap("New"); see("Type it in"); repeat(6) { c.runOnIdle { look(lines(LABEL), null) } }; see("14 Dec"); c.picture("$name-camera"); c.onNodeWithText("Next").assertIsDisplayed()
+        c.onNodeWithContentDescription("Camera").performTouchInput { val l = lines(LABEL).first { it.text == "NORTH PIER" }; click(androidx.compose.ui.geometry.Offset(l.left + 20, (l.top + l.bottom) / 2)) }; see("Roaster"); c.picture("$name-tapped"); c.onNodeWithText("Cancel").assertIsDisplayed(); tap("Harvest"); see("Next")
+    }
+    @Test @Config(qualifiers = "w360dp-h616dp-xhdpi") fun `the camera on a small phone`() = camera("app/small")
+    @Test @Config(fontScale = 1.3f) fun `the camera with large text`() = camera("app/large")
     @Test @Config(qualifiers = "w360dp-h616dp-xhdpi") fun `a small phone`() {
         open(); see("Coffees"); c.picture("small/01-coffees"); nav.go(Page.One(1)); see("Split"); c.picture("small/02-coffee"); tap("Brew"); see("Weigh beans"); c.picture("small/03-start"); holder.leave(); nav.tab(Page.Brews); see("December"); c.picture("small/04-brews"); nav.go(Page.Brew(3)); see("Let it cool"); c.picture("small/05-brew"); nav.go(Page.One(2)); tap("Split"); c.picture("small/06-split")
     }
@@ -112,3 +146,12 @@ class ShellTest {
         open(); see("Coffees"); c.picture("large/01-coffees"); nav.go(Page.One(1)); see("Split"); c.picture("large/02-coffee"); nav.go(Page.New()); see("Roast date"); c.picture("large/03-new"); nav.tab(Page.Brews); see("December"); c.picture("large/04-brews"); nav.go(Page.Brew(3)); see("Let it cool"); c.picture("large/05-brew"); tap("Edit"); c.picture("large/06-edit"); nav.tab(Page.Settings); see("Gear"); c.picture("large/07-settings"); nav.go(Page.Pours(1)); see("Pour 1"); c.picture("large/08-profile")
     }
 }
+
+// a drawn bag in place of the camera's picture
+
+private val LABEL = listOf(Triple(90f, 58f, "NORTH PIER"), Triple(250f, 74f, "Ethiopia"), Triple(330f, 74f, "Guji Shakiso"), Triple(460f, 32f, "Station: Shakiso Washing Station"), Triple(510f, 32f, "Process: Washed"), Triple(560f, 32f, "Variety: Heirloom"), Triple(610f, 32f, "1950 - 2100 masl"), Triple(680f, 34f, "Strawberry, jasmine, milk chocolate"), Triple(790f, 30f, "Roasted on 14.12.2026"), Triple(840f, 30f, "250 g"))
+private val SHOP = listOf(Triple(60f, 26f, "Home / Filter coffee"), Triple(130f, 54f, "Kenya Gakuyuini"), Triple(230f, 28f, "Blackcurrant, rhubarb, brown sugar"), Triple(310f, 24f, "Region"), Triple(345f, 30f, "Kirinyaga"), Triple(410f, 24f, "Variety"), Triple(445f, 30f, "SL28, SL34"), Triple(510f, 24f, "Process"), Triple(545f, 30f, "Washed"), Triple(620f, 30f, "Roasted every Tuesday"))
+private val BACK = listOf(Triple(120f, 30f, "Roasted 16.12.2026"), Triple(170f, 30f, "250 g"))
+private fun paint(h: Float) = android.graphics.Paint().apply { textSize = h; color = 0xFF2A1D14.toInt(); isAntiAlias = true; typeface = android.graphics.Typeface.DEFAULT_BOLD }
+private fun lines(b: List<Triple<Float, Float, String>>) = b.map { (y, h, t) -> Seen(t, 130f, y, 130f + paint(h).measureText(t), y + h) }
+@Composable private fun FakeBag(b: List<Triple<Float, Float, String>>) = androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.fillMaxSize()) { drawRect(androidx.compose.ui.graphics.Color(0xFF6D665F)); drawRect(androidx.compose.ui.graphics.Color(0xFFD9C7AE), androidx.compose.ui.geometry.Offset(80f, 20f), androidx.compose.ui.geometry.Size(660f, 1000f)); drawIntoCanvas { c -> b.forEach { (y, h, t) -> c.nativeCanvas.drawText(t, 130f, y + h * .85f, paint(h)) } } }

@@ -26,47 +26,51 @@ import coffee.core.*
 import java.time.LocalDate
 
 /** What's known about a new bag so far. */
-@kotlinx.serialization.Serializable data class NewBag(val coffee: Map<String, String> = emptyMap(), val decaf: Boolean = false, val day: Long? = null, val noDay: Boolean = false, val grams: Int = 0, val same: Long? = null, val tag: String? = null, val step: String = "form") {
+@kotlinx.serialization.Serializable data class NewBag(val coffee: Map<String, String> = emptyMap(), val decaf: Boolean = false, val day: Long? = null, val noDay: Boolean = false, val grams: Int = 0, val same: Long? = null, val tag: String? = null, val step: String = "form", val mine: Set<String> = emptySet(), /** From the shop's page. */ val web: Map<Info, String> = emptyMap(), val link: String? = null) {
+    fun with(found: Map<Info, String>): NewBag { fun open(k: String) = k !in mine
+        return copy(coffee = coffee + found.mapNotNull { (i, v) -> KEYS[i]?.takeIf(::open)?.let { it to v } }, decaf = if (open("decaf")) Info.Decaf in found || decaf else decaf,
+            day = if (open("day")) found[Info.Date]?.let { LocalDate.parse(it).toEpochDay() } ?: day else day, grams = if (open("grams")) found[Info.Weight]?.toInt() ?: grams else grams)
+    }
     operator fun get(k: String) = coffee[k].orEmpty()
     val ready get() = this["name"].isNotBlank() && (day != null || noDay) && grams > 0
     fun toCoffee() = Coffee(name = this["name"], taste = this["taste"], process = this["process"], variety = this["variety"], country = this["country"], region = this["region"], farm = this["farm"], altitude = this["altitude"], harvest = this["harvest"], roaster = this["roaster"], roastedFor = this["roastedFor"], decaf = decaf)
 }
+private val KEYS = mapOf(Info.Name to "name", Info.Taste to "taste", Info.Process to "process", Info.Country to "country", Info.Region to "region", Info.Farm to "farm", Info.Variety to "variety", Info.Altitude to "altitude", Info.Harvest to "harvest", Info.Roaster to "roaster", Info.RoastedFor to "roastedFor")
 private val DETAILS = listOf("process" to "Process", "variety" to "Variety", "country" to "Country", "region" to "Region", "farm" to "Farm or station", "altitude" to "Altitude", "harvest" to "Harvest", "roaster" to "Roaster", "roastedFor" to "Roasted for")
 private val WEIGHTS = listOf(100, 125, 200, 250, 340, 350, 500, 1000)
 
-interface NewActions { fun back(); fun known(name: String, then: (CoffeeView?) -> Unit); fun finish(n: NewBag); fun turnOnNfc() }
-/** Adding a bag by hand: details, weight, then its tag. [other]: the scanned tag is still on a bag with coffee in it. */
+interface NewActions { fun link(); fun back(); fun known(name: String, then: (CoffeeView?) -> Unit); fun finish(n: NewBag); fun turnOnNfc() }
+/** Adding a bag: details from the camera or typed, weight, then its tag. [other]: the scanned tag is still on a bag with coffee in it. */
 @Composable fun NewPage(n: NewBag, set: (NewBag) -> Unit, lib: Library, today: LocalDate, nfc: Boolean?, failed: Boolean, other: Bag?, reuse: (Boolean) -> Unit, on: NewActions) {
-    val c = LocalContext.current; var same by remember { mutableStateOf<CoffeeView?>(null) }; val back = { if (n.step == "form") on.back() else set(n.copy(step = "form")) }
+    val c = LocalContext.current; var same by remember { mutableStateOf<CoffeeView?>(null) }; val back = { if (n.step in setOf("form", "scan", "web")) on.back() else set(n.copy(step = "form")) }
     androidx.activity.compose.BackHandler(onBack = back)
     if (other != null) return NotEmpty(other, lib.coffee(other.coffeeId)?.coffee?.name.orEmpty(), reuse)
     Column(Modifier.fillMaxSize().imePadding()) {
-        BackBar(back)
+        BackBar(back, if (n.step in setOf("form", "scan", "web") && n.same == null) "Link" else null, on::link)
         when (n.step) {
-            "form" -> {
+            "form", "scan", "web" -> {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
-                    fun put(k: String, v: String) = set(n.copy(coffee = n.coffee + (k to v)))
                     // one closure per field sees the newest state
-                    val now by rememberUpdatedState(n); val put2 by rememberUpdatedState<(String, String) -> Unit> { k, v -> set(now.copy(coffee = now.coffee + (k to v))) }
+                    val now by rememberUpdatedState(n); val put2 by rememberUpdatedState<(String, String) -> Unit> { k, v -> set(now.copy(coffee = now.coffee + (k to v), mine = now.mine + k)) }
                     if (n.same != null) Title(n["name"], 27) else Field("Name", n["name"], big = true) { put2("name", it) }
                     Row(Modifier.fillMaxWidth().padding(top = 14.dp).height(IntrinsicSize.Max), Arrangement.spacedBy(10.dp)) {
                         val d = n.day?.let(LocalDate::ofEpochDay)
-                        Box2("Roast date", AnnotatedString(d?.short() ?: if (n.noDay) "No date" else "Add"), d == null && !n.noDay, d == null, Modifier.weight(1f).fillMaxHeight()) { pickDate(c, d, today) { set(n.copy(day = it.toEpochDay(), noDay = false)) } }
+                        Box2("Roast date", AnnotatedString(d?.short() ?: if (n.noDay) "No date" else "Add"), d == null && !n.noDay, d == null, Modifier.weight(1f).fillMaxHeight()) { pickDate(c, d, today) { set(n.copy(day = it.toEpochDay(), noDay = false, mine = n.mine + "day")) } }
                         Box2("Bag weight", if (n.grams > 0) unit("${n.grams}", "g", 19.sp) else AnnotatedString("Add"), n.grams == 0, n.grams == 0, Modifier.weight(1f).fillMaxHeight()) { set(n.copy(step = "weight")) }
                     }
-                    if (n.day == null && !n.noDay) Rare("No date on the bag") { set(n.copy(noDay = true)) }
+                    if (n.day == null && !n.noDay) Rare("No date on the bag") { set(n.copy(noDay = true, mine = n.mine + "day")) }
                     if (n.same == null) {
                         Field("Taste", n["taste"]) { put2("taste", it) }
                         Pairs(DETAILS) { (k, l), m -> Field(l, n[k], m) { put2(k, it) } }
-                        Small("Decaf", Modifier.padding(top = 16.dp, bottom = 10.dp), chosen = n.decaf, color = C.tile) { set(n.copy(decaf = !n.decaf)) }
+                        Small("Decaf", Modifier.padding(top = 16.dp, bottom = 10.dp), chosen = n.decaf, color = C.tile) { set(n.copy(decaf = !n.decaf, mine = n.mine + "decaf")) }
                     }
                 }
                 Big("Save", Modifier.fillMaxWidth().padding(18.dp, 10.dp, 18.dp, 18.dp), enabled = n.ready) { on.known(n["name"]) { k -> if (k != null && n.same == null) { same = k; set(n.copy(step = "same")) } else if (n.tag != null || nfc == null) on.finish(n) else set(n.copy(step = "tag")) } }
             }
             "weight" -> Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp), Arrangement.spacedBy(10.dp)) {
                 Title("Bag weight"); var t by remember { mutableStateOf("") }
-                Pairs(WEIGHTS) { x, m -> Box(m.height(78.dp).background(C.tile, RoundedCornerShape(18.dp)).tap { set(n.copy(grams = x, step = "form")) }, Alignment.Center) { T(unit("$x", "g", 18.sp), 32, weight = W5, font = Mono, spacing = -.05) } }
-                val done = { t.toIntOrNull()?.takeIf { it > 0 }?.let { set(n.copy(grams = it, step = "form")) }; Unit }
+                Pairs(WEIGHTS) { x, m -> Box(m.height(78.dp).background(C.tile, RoundedCornerShape(18.dp)).tap { set(n.copy(grams = x, step = "form", mine = n.mine + "grams")) }, Alignment.Center) { T(unit("$x", "g", 18.sp), 32, weight = W5, font = Mono, spacing = -.05) } }
+                val done = { t.toIntOrNull()?.takeIf { it > 0 }?.let { set(n.copy(grams = it, step = "form", mine = n.mine + "grams")) }; Unit }
                 BasicTextField(t, { x -> t = x.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth().semantics { contentDescription = "Other weight in grams" }, textStyle = TextStyle(C.ink, 30.sp, W5, fontFamily = Mono), cursorBrush = SolidColor(C.ink), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = androidx.compose.ui.text.input.ImeAction.Done), keyboardActions = KeyboardActions { done() }) { inner ->
                     Row(Modifier.fillMaxWidth().height(78.dp).background(C.tile, RoundedCornerShape(18.dp)).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f), Alignment.CenterStart) { if (t.isEmpty()) T("Other", 21, C.mut, W5); inner() }; if (t.isEmpty()) T("g", 18, C.mut) else Small("Done", chosen = true, onClick = done) }
                 }

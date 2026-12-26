@@ -92,8 +92,8 @@ fun List<Bag>.inOrder() = sortedWith(compareByDescending<Bag> { it.startTenths }
     T(label, 14, C.mut); val style = TextStyle(C.ink, (if (big) 26 else 18).sp, W6, fontFamily = Geist, lineHeight = 1.2.em)
     // the field keeps its own text, so a slow save can't make letters jump
     var t by remember { mutableStateOf(value) }
-    BasicTextField(t, { t = it; onChange(it.trim()) }, Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 9.dp).semantics { contentDescription = label }, textStyle = style, cursorBrush = SolidColor(C.ink), singleLine = single && !big,
-        keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences)) { inner -> Box(Modifier.heightIn(if (big) 32.dp else 23.dp)) { if (t.isEmpty()) BasicText("Add", style = style.copy(C.off)); inner() } }
+    BasicTextField(t, { x -> t = if (single) x.replace('\n', ' ') else x; onChange(t.trim()) }, Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 9.dp).semantics { contentDescription = label }, textStyle = style, cursorBrush = SolidColor(C.ink), singleLine = false,
+        keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = if (single) ImeAction.Next else ImeAction.Default)) { inner -> Box(Modifier.heightIn(if (big) 32.dp else 23.dp)) { if (t.isEmpty()) BasicText("Add", style = style.copy(C.off)); inner() } }
     Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
 }
 /** An own word or a new one: a box with a plus. */
