@@ -136,7 +136,7 @@ private fun Modifier.thread(up: Boolean, down: Boolean) = drawBehind { val x = 1
         Box(Modifier.width(27.dp).background(C.black), Alignment.Center) { Ic(l.brewer.icon, 29, modifier = Modifier.requiredSize(29.dp)) }; T(l.brewer.title, 15, C.soft)
     }
     is Line.One -> { val b = l.b
-        OpensOut("brew ${b.id}", Modifier.fillMaxWidth().thread(true, !l.last).tap(onClick = { openBrew(b.id) })) { Row(Modifier.fillMaxWidth().heightIn(60.dp).padding(vertical = 4.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+        OpensOut("brew ${b.id}", C.black, Modifier.fillMaxWidth().thread(true, !l.last).tap(onClick = { openBrew(b.id) })) { Row(Modifier.fillMaxWidth().heightIn(60.dp).padding(vertical = 4.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
             Box(Modifier.background(C.black, CircleShape).padding(vertical = 5.dp)) { Circle(b.rating, 27, color = if (b.letGo(today)) C.off else null) }
             Column(Modifier.weight(1f)) {
                 T(buildAnnotatedString { withStyle(SpanStyle(if (b.letGo(today)) C.faint else if (b.rating == null) C.rate else C.ink, fontWeight = W5)) { append(b.rating?.name ?: "Rate") }; if (b.words.isNotEmpty()) append(", " + b.words.joinToString().lowercase()) }, 17, C.soft)

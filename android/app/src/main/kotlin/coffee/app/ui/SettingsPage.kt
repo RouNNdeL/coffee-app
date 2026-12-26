@@ -23,7 +23,7 @@ import java.time.*
 
 data class Device(val name: String, val link: Link, val battery: Int?, val connect: (Boolean) -> Unit)
 class ServerLine(val address: String, val state: Sync, val today: LocalDate, val busy: Boolean, val connect: (String) -> Unit, val disconnect: () -> Unit, val keepPhone: () -> Unit, val takeServer: () -> Unit, val retry: () -> Unit)
-private val INNER = Color(0xFF2A2A2E)
+val INNER = Color(0xFF2A2A2E)
 private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp to "1.3.0, 1.3.1, 1.3.2, 1.4.0", Grinder.C40 to "23, 24, 25", Grinder.KUltra to "7.4, 7.5, 7.6", Grinder.Encore to "21, 22, 23", Grinder.K6 to "89, 90, 91")
 
 /** One box per group, a line per setting. A tap folds the setting out in place, one at a time. */
@@ -44,7 +44,7 @@ private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp t
         }
         head("Brewing"); Column(box) {
             line("Pour profiles", { ProfilePicture(Profile.defaults[0], 27, 27, C.soft) }, { text("${lib.profiles.size}") }, true) {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(INNER)) { lib.profiles.forEachIndexed { i, p -> if (i > 0) Rule(); OpensOut("profile ${p.id}", Modifier.fillMaxWidth().tap(onClick = { profile(p.id) })) { Row(Modifier.fillMaxWidth().heightIn(58.dp).padding(14.dp, 7.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) { ProfilePicture(p, 36, 30); T(p.name, 17, weight = W5, modifier = Modifier.weight(1f)); if (!p.free) T(clock(p.ends().last()), 16, Color(0xFFA3A1A5), font = Mono); Ic(R.drawable.ic_right, 20, C.off) } } } }
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(INNER)) { lib.profiles.forEachIndexed { i, p -> if (i > 0) Rule(); OpensOut("profile ${p.id}", INNER, Modifier.fillMaxWidth().tap(onClick = { profile(p.id) })) { Row(Modifier.fillMaxWidth().heightIn(58.dp).padding(14.dp, 7.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) { ProfilePicture(p, 36, 30); T(p.name, 17, weight = W5, modifier = Modifier.weight(1f)); if (!p.free) T(clock(p.ends().last()), 16, Color(0xFFA3A1A5), font = Mono); Ic(R.drawable.ic_right, 20, C.off) } } } }
                 AddRow(listOf("New profile")) { newProfile() }
             }
             line("Extra water", { icon(R.drawable.ic_set_water) }, { text("${s.extraG} g") }) { Step2("Extra water", unit("${s.extraG}", "g", 17.sp)) { d -> set { it.copy(extraG = (it.extraG + 5 * d).coerceIn(0, 60)) } } }

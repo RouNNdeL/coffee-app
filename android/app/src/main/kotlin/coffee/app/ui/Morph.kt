@@ -43,7 +43,7 @@ private fun change(moves: Boolean, from: Pair<Int, Page>, to: Pair<Int, Page>): 
     AnimatedContent(depth to page, Modifier.fillMaxSize(), { change(moves, initialState, targetState) }, contentKey = { it.toString() }) { (d, p) -> CompositionLocalProvider(LocalMorph provides if (moves) Morph(this@SharedTransitionLayout, this) else null) {
         // without animations the page before is still there for a single frame, but never seen
         val seen = moves || d == depth && p == page; Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (seen) 1f else 0f }.background(Color.Black)) {
-            when (p) { is Page.Brew -> Opened("brew ${p.id}") { content(d, p) }; is Page.Archive -> Opened("archive") { content(d, p) }; is Page.Pours -> Opened("profile ${p.id}") { content(d, p) }; else -> content(d, p) }
+            when (p) { is Page.Brew -> Opened("brew ${p.id}", Color.Black) { content(d, p) }; is Page.Archive -> Opened("archive", C.tile, 18.dp) { content(d, p) }; is Page.Pours -> Opened("profile ${p.id}", INNER) { content(d, p) }; else -> content(d, p) }
         }
     } }
 }
@@ -100,26 +100,30 @@ const val FOLD = 220
 }
 
 /** The card of a coffee. [same]: the other page's card says the same in the same places. If not, what's only on this one waits until there's room for it. [other]: the other page's colour. */
-@Composable fun CoffeeCard(id: Long, color: Color, corner: Dp, same: Boolean, modifier: Modifier = Modifier, other: Color = color, content: @Composable ColumnScope.() -> Unit) = Sheet("coffee $id", color, corner, modifier, other, corner, same, 190, content)
-val SHEET = Color(0xFF2E2E33)
-/** A row that a page grows out of. Nothing of it shows until then. */
-@Composable fun OpensOut(key: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Sheet(key, Color.Transparent, 0.dp, modifier, SHEET, 18.dp, content = content)
-@Composable private fun Opened(key: String, content: @Composable () -> Unit) = Sheet(key, Color.Black, 0.dp, Modifier.fillMaxSize(), SHEET, 18.dp) { Box(Modifier.fillMaxSize()) { content() } }
+@Composable fun CoffeeCard(id: Long, color: Color, corner: Dp, same: Boolean, modifier: Modifier = Modifier, other: Color = color, content: @Composable ColumnScope.() -> Unit) = Sheet("coffee $id", color, corner, modifier, other, corner, same, 190, content = content)
+/** A row that a page grows out of. [ground]: what it lies on. Nothing of it shows until then. */
+@Composable fun OpensOut(key: String, ground: Color, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Sheet(key, ground, 0.dp, modifier, Color.Black, wait = 110, plain = true, content = content)
+/** The page that grows out of a row, which lies on [ground] and has round corners if it's a [corner] of its own. */
+@Composable private fun Opened(key: String, ground: Color, corner: Dp = 0.dp, content: @Composable () -> Unit) = Sheet(key, Color.Black, 0.dp, Modifier.fillMaxSize(), ground, corner, plain = true, leave = 150) { Box(Modifier.fillMaxSize()) { content() } }
 /**
  * Something that's on two pages in different sizes, and moves from one to the other. Its colour never fades on the way, only what's written on it.
- * [same]: it says the same in the same places on both, so nothing fades at all. [other], [otherCorner]: what it looks like when it sets off.
+ * [same]: it says the same in the same places on both, so nothing fades at all. [other], [otherCorner]: what it looks like on the other page.
+ * [plain]: it has the colour of what's around it, on the way as well. No gray, no outline, that was a flash.
  */
-@Composable fun Sheet(key: String, color: Color, corner: Dp, modifier: Modifier = Modifier, other: Color = color, otherCorner: Dp = corner, same: Boolean = false, wait: Int = 50, content: @Composable ColumnScope.() -> Unit) = Box(modifier) {
+@Composable fun Sheet(key: String, color: Color, corner: Dp, modifier: Modifier = Modifier, other: Color = color, otherCorner: Dp = corner, same: Boolean = false, wait: Int = 50, leave: Int = 90, plain: Boolean = false, content: @Composable ColumnScope.() -> Unit) = Box(modifier) {
     val m = LocalMorph.current; val shape = RoundedCornerShape(corner)
     if (m == null) { Box(Modifier.matchParentSize().background(color, shape)); Column(Modifier.fillMaxSize().clip(shape), content = content) }
     else with(m.shared) {
-        val sheet = rememberSharedContentState("sheet $key")
-        // a row without a colour of its own keeps the page's until it's back in its place, so it never lies over its neighbours
-        val c by m.visible.transition.animateColor({ if (color == Color.Transparent && targetState == EnterExitState.Visible) tween(90, TIME - 70) else tween(TIME) }, "colour") { if (it == EnterExitState.Visible) color else other }
-        val r by m.visible.transition.animateDp({ tween(TIME) }, "corner") { if (it == EnterExitState.Visible) corner else otherCorner }
-        Box(Modifier.matchParentSize().sharedElement(sheet, m.visible, MOVE).drawBehind { val moving = sheet.isMatchFound; drawRoundRect(if (moving) c else color, cornerRadius = CornerRadius((if (moving) r else corner).toPx())) })
+        val sheet = rememberSharedContentState("sheet $key"); val t = m.visible.transition
+        val c by t.animateColor({ tween(TIME) }, "colour") { if (it == EnterExitState.Visible) color else other }
+        val r by t.animateDp({ tween(TIME) }, "corner") { if (it == EnterExitState.Visible) corner else otherCorner }
+        Box(Modifier.matchParentSize().sharedElement(sheet, m.visible, MOVE).drawBehind {
+            // nothing of a row that isn't on the way: it has the colour it lies on, and the line of the timeline goes through behind it
+            if (!sheet.isMatchFound) { if (!plain) drawRoundRect(color, cornerRadius = CornerRadius(corner.toPx())); return@drawBehind }
+            drawRoundRect(c, cornerRadius = CornerRadius(r.toPx()))
+        })
         Column(Modifier.fillMaxSize().sharedBounds(rememberSharedContentState("text $key"), m.visible,
-            if (same) EnterTransition.None else fadeIn(tween(if (wait > 50) 120 else 170, wait)), fadeOut(tween(if (same) 50 else 90)), MOVE,
+            if (same) EnterTransition.None else fadeIn(tween(if (wait > 50) 120 else 170, wait)), fadeOut(tween(if (same) 50 else leave)), MOVE,
             SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillWidth, Alignment.TopStart), clipInOverlayDuringTransition = OverlayClip(shape), zIndexInOverlay = 1f).clip(shape), content = content)
     }
 }

@@ -241,6 +241,23 @@ class ShellTest {
         c.runOnUiThread { nav.go(Page.Archive) }; see("finished"); val id = lib.archive.first().coffee.id; frames("old-in") { c.runOnUiThread { nav.go(Page.One(id)) } }; frames("old-out") { c.runOnUiThread { nav.back() } }
         c.runOnUiThread { nav.tab(Page.Coffees) }; see("Coffees"); frames("brew") { c.onAllNodesWithText("Brew").onFirst().performClick() }; holder.leave(); c.waitForIdle(); c.runOnUiThread { nav.tab(Page.Coffees); nav.go(Page.One(2)) }; see("Split"); frames("split") { c.onNodeWithText("Split").performClick() }
     }
+    @Test fun `brew frames`() {
+        org.junit.Assume.assumeTrue(System.getenv("FRAMES") != null); open(); see("Coffees"); val l = lib.coffee(2)!!.brews; val k = lib.coffee(1)!!.brews
+        c.runOnUiThread { nav.go(Page.One(2)) }; see("Split"); frames("b1-in") { c.runOnUiThread { nav.go(Page.Brew(l.first().id)) } }; frames("b1-out") { c.runOnUiThread { nav.back() } }
+        c.runOnUiThread { nav.tab(Page.Coffees); nav.go(Page.One(1)) }; see("Split"); frames("b2-in") { c.runOnUiThread { nav.go(Page.Brew(k.last().id)) } }; frames("b2-out") { c.runOnUiThread { nav.back() } }
+        c.runOnUiThread { nav.tab(Page.Brews) }; see("December"); frames("b3-in") { c.runOnUiThread { nav.go(Page.Brew(k.first().id)) } }; frames("b3-out") { c.runOnUiThread { nav.back() } }
+    }
+    @Test fun `a brew closes without any gray, and nothing on it jumps`() {
+        open(); see("Coffees"); c.runOnUiThread { nav.go(Page.One(2)) }; see("Split")
+        /** What isn't black at the edge, where nothing is ever written, and where the coffee's name ends on the brew's page. */
+        fun edge() = c.onRoot().captureToImage().asAndroidBitmap().let { p -> (0 until p.height).count { y -> p.getPixel(12, y) and 0xFFFFFF != 0 } }
+        fun way(start: () -> Unit) { c.waitForIdle(); c.mainClock.autoAdvance = false; c.runOnUiThread { start() }; val l = List(26) { c.mainClock.advanceTimeByFrame(); c.waitForIdle(); edge() }; c.mainClock.autoAdvance = true; c.waitForIdle(); assertTrue("$l", l.all { it == 0 }) }
+        val id = lib.coffee(2)!!.brews.first().id; way { nav.go(Page.Brew(id)) }; see("beans"); c.onAllNodesWithContentDescription("Coffee").assertCountEquals(0)
+        fun top() = c.onAllNodesWithText("beans").onFirst().fetchSemanticsNode().size.height to c.onAllNodesWithText("Timemore C3 ESP").onFirst().fetchSemanticsNode().positionInRoot.y
+        val before = top(); c.mainClock.autoAdvance = false; c.runOnUiThread { nav.back() }; c.mainClock.advanceTimeByFrame(); c.waitForIdle(); c.mainClock.advanceTimeByFrame(); c.waitForIdle(); val after = top(); c.mainClock.autoAdvance = true; c.waitForIdle()
+        assertTrue("$before $after", kotlin.math.abs(before.second - after.second) < 10)
+        way { nav.go(Page.Brew(id)) }; way { nav.back() }
+    }
     @Test fun `the weight and the name are there all the way`() {
         open(); see("Coffees"); val red = 0x9C1F36
         /** Bright pixels in the top and in the bottom left part of the red card. */

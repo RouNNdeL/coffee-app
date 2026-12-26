@@ -54,7 +54,9 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
 
 /** One brew. Rating, words and note can be changed; an unrated one opens ready to be rated. */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun BrewPage(b: BrewRow, name: String, words: List<String>, today: LocalDate, edit0: Boolean, linked: Boolean, on: BrewPageActions) = Column(Modifier.fillMaxSize().imePadding()) {
+@Composable fun BrewPage(b: BrewRow, name: String, words: List<String>, today: LocalDate, edit0: Boolean, linked0: Boolean, on: BrewPageActions) = Column(Modifier.fillMaxSize().imePadding()) {
+    // not another one while the page goes away, or everything jumps
+    val linked = remember { linked0 }
     var edit by remember { mutableStateOf(edit0) }; val open = edit || b.rating == null
     BackBar(on::back, if (b.rating != null) (if (edit) "Done" else "Edit") else null) { edit = !edit }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 18.dp)) {

@@ -55,7 +55,7 @@ private val ARCHIVED = Color(0xFF18181A)
             tiles(cold, today, open)
         }
         if (lib.archive.isNotEmpty()) item {
-            Sheet("archive", C.tile, 18.dp, Modifier.fillMaxWidth().padding(top = 13.dp).height(56.dp).tap(onClick = archive)) { Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Sheet("archive", C.tile, 18.dp, Modifier.fillMaxWidth().padding(top = 13.dp).height(56.dp).tap(onClick = archive), Color.Black, 0.dp, wait = 150) { Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Ic(R.drawable.ic_archive, 23, C.mut); T("Archive", 17, weight = W5, modifier = Modifier.weight(1f)); T("${lib.archive.size}", 19, C.mut, W5, font = Mono)
             } }
         }
