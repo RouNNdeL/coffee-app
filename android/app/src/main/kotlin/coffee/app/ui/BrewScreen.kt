@@ -77,6 +77,8 @@ fun BrewHolder.actions(leave: () -> Unit) = object : BrewActions {
                 Box(Modifier.fillMaxWidth().padding(top = if (small) 7.dp else 10.dp).then((if (small) 26.dp else 30.dp).let { if (f.kept != null) Modifier.height(it) else Modifier.heightIn(it) }), Alignment.TopCenter) { f.kept?.let { Kept(it, b.step.place()) } ?: T(stars(f.sub), if (small) 20 else 23, MUTED, height = 1.3) }
                 if (!low) Spacer(Modifier.weight(1f))
                 f.second?.let { SecondLine(it, w, h, f.dimSecond); Spacer(Modifier.weight(1f)) }
+                    // its room is there before the first pour too, or the large number would jump up just then
+                    ?: if (b.step == Step.Pour) { Box(Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics { }) { SecondLine("*0*s", w, h, false) }; Spacer(Modifier.weight(1f)) } else Unit
                 if (f.fields.isNotEmpty()) Fields(f.fields, w - 48)
                 Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(if (small) 6.dp else 8.dp)) { Extra(b, bags, askEmpty, small, on) }
                 if (low) { Spacer(Modifier.height(14.dp)); Spacer(Modifier.weight(1f)) }
@@ -155,8 +157,7 @@ private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_
 @Composable private fun Stepper(label: String, sub: String, value: String, small: Boolean, by: (Int) -> Unit) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) { T(label, 16, height = 1.2); if (sub.isNotEmpty()) T(sub, 14, MUTED, height = 1.2, lines = 1) }
     if (value.isNotEmpty()) T(value, 27, C.ink, W5, font = Mono, spacing = 0.0, lines = 1)
-    val h = if (small) 42.dp else 46.dp
-    Small("−", Modifier.width(48.dp), size = 25, height = h, label = "$label down") { by(-1) }; Small("+", Modifier.width(48.dp), size = 25, height = h, label = "$label up") { by(1) }
+    Bits(label, if (small) 42.dp else 46.dp, by = by)
 }
 
 @Composable private fun Extra(b: Brew, bags: List<Bag>, askEmpty: Bag?, small: Boolean, on: BrewActions) = when (b.step) {

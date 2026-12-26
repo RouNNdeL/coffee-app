@@ -255,7 +255,7 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
   - A corrected brew counts for the next one: brewer, grinder, grind and profile, and "same water". The TWW and temperature a new brew starts with are still the ones that were wanted.
   - **The list of taste words** (26 Dec, the user) gets a page of its own, opened from the settings, because every word has a subtitle ("like lemon"). Word and subtitle can both be changed, own words can have a subtitle too. Picking words on a brew stays as it is.
   - On that page every word is a row with a handle to sort it (the order is the one on a brew). A tap anywhere else on the row folds it out: word, subtitle, Remove. What's typed counts at once; an empty name or one that's already there isn't used. "New word" is at the end. (26 Dec, the user chose variant A of docs/mockups/words.)
-  - (open) Whether a renamed word also changes in old brews. Asked twice, no answer yet. Until then old brews keep the old word.
+  - (open) Whether a renamed word also changes in old brews. 26 Dec: the user finds it tough and asked for the options. Until it's decided old brews keep the old word.
 - **First screen without a tag** (mockup: `mockups/home/`, chosen 26 Dec as "c1"; it replaces the cards with drawn bags):
   - The coffee brewed last is one large card: name, taste, process and age, then the latest great brew (or the last one if none was great) with rating, brewer, grinder, grind and date, then the grams left with a **Brew** button next to them. Brew starts that coffee without opening its page.
   - If the coffee brewed last is only in the freezer, the button says "Take one out" and opens its page. Nothing is taken out by that alone.
@@ -361,3 +361,13 @@ Not changed: "Take it out" has no undo (asked on 25 Dec, fine for now).
 - Concentrates other than TWW. Must not add a step or a field to a normal brew.
 
 Decided 26 Dec: a tag the app doesn't know offers "New coffee".
+
+Decided 26 Dec after the design reviews:
+- One size for all page titles, one look for all minus and plus buttons, and the same red button for deleting a brew or a profile.
+- A coffee's facts have the same order everywhere: process, country, region, farm, variety, altitude, harvest, roaster, roasted for, Q score.
+- A year is only shown when it isn't this one.
+- Tapping the chosen country (or another fact) again keeps it.
+- The large number stays in its place when the pour starts.
+- Bags that don't fit one by one are counted in words: "6 bags".
+- Rows only get an arrow where it isn't obvious that they open something.
+- Minus and plus on the brew screen stay single steps, also while held.

@@ -120,7 +120,7 @@ class Picks(val brewer: (Brewer) -> Unit, val grinder: (Grinder) -> Unit, val pr
 @Composable fun PickPage(what: Int, brewer: Brewer, grinder: Grinder, profile: Profile, lib: Library, on: Picks, done: () -> Unit) = Column(Modifier.fillMaxSize()) {
     BackBar(done); val s = lib.settings
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 16.dp), Arrangement.spacedBy(10.dp)) {
-        T(listOf("Brewer", "Grinder", "Profile")[what], 24, weight = W6, modifier = Modifier.padding(bottom = 4.dp).asTitle())
+        Title(listOf("Brewer", "Grinder", "Profile")[what], below = 4.dp)
         @Composable fun tile(icon: Int, title: String, chosen: Boolean, m: Modifier, tap: () -> Unit) = Column(m.heightIn(132.dp).background(if (chosen) C.ink else C.tile, RoundedCornerShape(20.dp)).tap(selected = chosen) { tap(); done() }.padding(14.dp), Arrangement.SpaceBetween) { val c = if (chosen) C.dark else C.ink; Ic(icon, 68, c); T(title, 17, c, W5, Modifier.padding(top = 14.dp), height = 1.2) }
         when (what) {
             0 -> Pairs((s.brewers + brewer).distinct()) { x, m -> tile(x.icon, x.title, x == brewer, m) { on.brewer(x) } }

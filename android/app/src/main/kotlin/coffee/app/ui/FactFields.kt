@@ -21,12 +21,11 @@ import coffee.app.data.Library
 import coffee.core.*
 import kotlinx.coroutines.launch
 
-private val FACTS = listOf(Info.Country, Info.Region, Info.Farm, Info.Process, Info.Variety, Info.Altitude, Info.Harvest, Info.Score, Info.Roaster, Info.RoastedFor)
 
 /** Everything that can be known about a coffee besides its name. What has a list is picked, metres and points are numbers. */
 @Composable fun FactFields(get: (Info) -> String, set: (Info, String) -> Unit, pick: (Info) -> Unit) {
     Field("Taste", get(Info.Taste)) { set(Info.Taste, it) }
-    Pairs(FACTS) { i, m -> when (i) {
+    Pairs(Info.FACTS) { i, m -> when (i) {
         Info.Country, Info.Region, Info.Process, Info.Variety, Info.RoastedFor -> Picked(i.title, get(i), m) { pick(i) }
         Info.Altitude -> Metres(get(i), m) { set(i, it) }
         Info.Score -> Field(i.title, get(i), m, keep = { x -> x.replace(',', '.').filter { it.isDigit() || it == '.' }.take(5) }) { set(i, it) }
@@ -47,7 +46,7 @@ private val FACTS = listOf(Info.Country, Info.Region, Info.Farm, Info.Process, I
 @Composable fun PickFact(i: Info, value: String, country: String, had: List<String>, set: (String) -> Unit, back: () -> Unit) = Column(Modifier.fillMaxSize().imePadding()) {
     BackHandler(onBack = back); val many = i == Info.Variety; val chosen = if (many) value.split(", ").filter { it.isNotEmpty() } else listOf(value).filter { it.isNotEmpty() }
     val all = remember(i, country) { Facts.options(i, country).orEmpty() }; val first = remember(i) { (chosen + had.filter { i == Info.Region || it in all }).distinct() }; var find by remember { mutableStateOf("") }; val p = plain(find.trim())
-    fun tap(x: String) { if (many) set((if (x in chosen) chosen - x else chosen + x).joinToString()).also { find = "" } else { set(if (x in chosen) "" else x); back() } }
+    fun tap(x: String) { if (many) set((if (x in chosen) chosen - x else chosen + x).joinToString()).also { find = "" } else { set(x); back() } }
     BackBar(back, if (chosen.isEmpty()) null else "Clear") { set("") }
     val az = i == Info.Region && p.isEmpty(); val letters = remember(all) { all.groupBy { plain(it).first().uppercaseChar() } }; val scroll = rememberScrollState(); val at = remember(all) { mutableMapOf<Char, Int>() }; val scope = rememberCoroutineScope()
     Column(Modifier.padding(horizontal = 18.dp)) { Title(i.title)

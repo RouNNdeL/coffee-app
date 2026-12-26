@@ -53,9 +53,9 @@ import java.time.LocalDate
 }
 
 val Info.title get() = when (this) { Info.Date -> "Roast date"; Info.Weight -> "Bag weight"; Info.Farm -> "Farm or station"; Info.RoastedFor -> "Roasted for"; Info.Score -> "Q score"; else -> name }
-private fun shown(i: Info, v: String, today: LocalDate) = when (i) { Info.Altitude -> Facts.shown(i, v); Info.Date -> LocalDate.parse(v).let { if (it.year == today.year) it.short() else "${it.short()} ${it.year}" }; Info.Weight -> "$v g"; else -> v }
+private fun shown(i: Info, v: String, today: LocalDate) = when (i) { Info.Altitude -> Facts.shown(i, v); Info.Date -> LocalDate.parse(v).short(today); Info.Weight -> "$v g"; else -> v }
 /** What a tapped line can be; the rest is recognised by its form. */
-private val CHOICES = listOf(Info.Name, Info.Taste, Info.Roaster, Info.Region, Info.Farm, Info.Variety, Info.Process, Info.Harvest, Info.Score)
+private val CHOICES = listOf(Info.Name, Info.Taste) + (Info.FACTS - setOf(Info.Country, Info.Altitude, Info.RoastedFor))
 
 /** The first web address in a text, always over https. */
 fun link(s: String?): String? = Regex("(?i)\\b(?:https?://)?((?:[a-z0-9-]+\\.)+[a-z]{2,}(?::\\d+)?(?:[/?#][^\\s]*)?)").find(s.orEmpty())?.takeIf { it.value.startsWith("http", true) || '/' in it.value || it.value.startsWith("www.", true) || it.value.length == s!!.trim().length }?.let { "https://" + it.groupValues[1] }
@@ -72,7 +72,7 @@ fun host(link: String) = link.substringAfter("://").substringBefore('/').lowerca
         ReadingLine(reading, again = again); val name = found[Info.Name]; T(name ?: "Name", 21, if (name == null) C.off else C.ink, W6, height = 1.18)
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) { listOf(Info.Date, Info.Weight).forEach { i -> val v = found[i]
             Column(Modifier.weight(1f).background(C.tile, RoundedCornerShape(14.dp)).padding(13.dp, 9.dp)) { T(i.title, 14, C.mut); T(v?.let { shown(i, it, today) } ?: "–", 21, if (v == null) C.off else C.ink, W5, lines = 1) } } }
-        val rest = found.filterKeys { it != Info.Name && it != Info.Date && it != Info.Weight }
+        val rest = found.toSortedMap().filterKeys { it != Info.Name && it != Info.Date && it != Info.Weight }
         if (rest.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { rest.forEach { (i, v) -> Column { if (i != Info.Decaf) T(i.title, 14, C.mut); T(shown(i, v, today), 17) } } }
     }
     Big(next, Modifier.fillMaxWidth(), found.isNotEmpty(), onClick = on)
@@ -109,7 +109,7 @@ private val PANEL = 306.dp
     LaunchedEffect(seen?.url) { var last = -1; for (i in 0..7) { val n = seen?.lines?.size ?: return@LaunchedEffect; if (n > 3 && n == last) break; last = n; delay(1500) }; seen?.let(on) }
     Column(Modifier.fillMaxSize()) {
         BackBar(back)
-        Looking(PANEL, { page(url) { seen = it } }) { Known(known.toSortedMap(), today, if (known.isEmpty()) "Type it in" else "Next", reading, { seen?.let(on) }, next) }
+        Looking(PANEL, { page(url) { seen = it } }) { Known(known, today, if (known.isEmpty()) "Type it in" else "Next", reading, { seen?.let(on) }, next) }
     }
 }
 @Composable fun LinkPage(back: () -> Unit, open: (String) -> Unit) = Column(Modifier.fillMaxSize().imePadding()) {

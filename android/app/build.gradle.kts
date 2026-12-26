@@ -11,7 +11,7 @@ android {
     defaultConfig {
         applicationId = "coffee.dial"
         minSdk = 33; targetSdk = 36
-        versionCode = 27; versionName = "0.9.15"
+        versionCode = 28; versionName = "0.9.16"
         ndk { abiFilters += "arm64-v8a" }
     }
     // runs much smoother than the debug build; signed with this computer's key, so updates have to be built here

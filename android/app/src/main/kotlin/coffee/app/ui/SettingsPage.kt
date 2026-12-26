@@ -68,7 +68,7 @@ private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp t
     SetRow(name, icon, Modifier.tap(onClick = tap).semantics { stateDescription = if (open) "Open" else "Closed" }) { if (!open) value(); Ic(R.drawable.ic_down, 20, C.mut, Modifier.rotate(turned(open))) }
     Unfold(open) { Column(Modifier.fillMaxWidth().padding(12.dp, 2.dp, 12.dp, 14.dp), content = body) }
 }
-private fun time(at: Long, today: LocalDate) = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).let { if (it.toLocalDate() == today) "%d:%02d".format(it.hour, it.minute) else it.toLocalDate().short() }
+private fun time(at: Long, today: LocalDate) = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).let { if (it.toLocalDate() == today) "%d:%02d".format(it.hour, it.minute) else it.toLocalDate().short(today) }
 @Composable private fun ServerState(s: ServerLine) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { val x = s.state
     Lamp(when (x) { is Sync.Done -> C.good; Sync.Off, is Sync.Away -> C.off; else -> C.rate })
     T(when (x) { Sync.Off -> "Off"; Sync.Looking -> "Looking"; is Sync.Done -> "Saved ${time(x.at, s.today)}"; is Sync.Away -> if (x.at > 0) "Last ${time(x.at, s.today)}" else "Not found"; is Sync.Ask -> "Choose"; is Sync.Trouble -> "Problem" }, 16, C.label) }
@@ -97,9 +97,9 @@ private fun Device.color() = when (link) { Link.On -> C.good; Link.Connecting ->
     Column { T(d.name, 17, weight = W5); T(when (d.link) { Link.On -> "Connected"; Link.Connecting -> "Looking"; Link.Off -> "Not connected" }, 15, C.label, modifier = Modifier.padding(top = 3.dp)) }
     if (d.link == Link.Off) Small("Connect", chosen = true) { d.connect(true) } else Small(if (d.link == Link.On) "Disconnect" else "Stop", color = C.key) { d.connect(false) }
 }
-/** − value + */
-@Composable fun Step2(label: String, value: AnnotatedString, color: Color = C.inner, by: (Int) -> Unit) = Row(Modifier.fillMaxWidth().height(58.dp).background(color, RoundedCornerShape(15.dp)).padding(5.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-    Small("−", Modifier.width(58.dp), color = C.key, size = 25, height = 48.dp, label = "$label: less") { by(-1) }; T(value, 25, weight = W5, font = Mono); Small("+", Modifier.width(58.dp), color = C.key, size = 25, height = 48.dp, label = "$label: more") { by(1) }
+/** A value with − and +, in a box of its own. */
+@Composable private fun Step2(label: String, value: AnnotatedString, color: Color = C.inner, by: (Int) -> Unit) = Row(Modifier.fillMaxWidth().height(58.dp).background(color, RoundedCornerShape(15.dp)).padding(start = 15.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    T(value, 25, weight = W5, modifier = Modifier.weight(1f), font = Mono, lines = 1); Bits(label, by = by)
 }
 @OptIn(ExperimentalLayoutApi::class)
 @Composable private fun AddRow(l: List<String>, add: (Int) -> Unit) = FlowRow(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { l.forEachIndexed { i, t -> Row(Modifier.heightIn(46.dp).border(1.5.dp, C.edge, RoundedCornerShape(14.dp)).tap("Add $t") { add(i) }.padding(14.dp, 8.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) { Ic(R.drawable.ic_plus, 15); T(t, 16, weight = W5) } } }
@@ -141,6 +141,6 @@ private fun Device.color() = when (link) { Link.On -> C.good; Link.Connecting ->
             }
         }
         AddRow(listOf("Pour")) { save(p.copy(pours = p.pours + Pour((p.pours.lastOrNull()?.times ?: 0.0) + 3, 30))) }
-        if (!last) Rare("Delete this profile", Modifier.padding(top = 20.dp), delete)
+        if (!last) Delete("Delete profile", onClick = delete)
     }
 }

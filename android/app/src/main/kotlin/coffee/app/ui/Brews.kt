@@ -77,13 +77,13 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
             if (edit && !rating) BackBar(null, "Done") { edit = false }
             else BackBar(on::back, if (edit) "Done" else "Edit") { edit = !edit; rating = false }
             Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(18.dp, 0.dp, 18.dp, 18.dp)) {
-                Row(if (linked && !edit) Modifier.tap(onClick = on::coffee) else Modifier, verticalAlignment = Alignment.CenterVertically) { T(name, 25, weight = W6, height = 1.14, modifier = Modifier.weight(1f, false).padding(top = 2.dp, bottom = 12.dp)); if (linked && !edit) Ic(R.drawable.ic_right, 24, C.off, Modifier.padding(bottom = 8.dp)) }
+                Row(if (linked && !edit) Modifier.tap(onClick = on::coffee) else Modifier, verticalAlignment = Alignment.CenterVertically) { Title(name, Modifier.weight(1f, false), 12.dp); if (linked && !edit) Ic(R.drawable.ic_right, 24, C.off, Modifier.padding(bottom = 8.dp)) }
                 if (edit || b.rating == null) {
                     T(b.date.dayName(today).replaceFirstChar(Char::uppercase), 17, C.mut, modifier = Modifier.padding(bottom = 14.dp))
                     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(9.dp)) { Rating.entries.forEach { r -> Column(Modifier.weight(1f).background(if (b.rating == r) C.chosen else C.tile, RoundedCornerShape(18.dp)).tap(selected = b.rating == r) { if (!edit) { edit = true; rating = true }; on.rate(r) }.padding(0.dp, 14.dp, 0.dp, 11.dp), Arrangement.spacedBy(7.dp), Alignment.CenterHorizontally) { Circle(r, 34); T(r.name, 18, weight = W6) } } }
                 }
                 if (edit) { Taste(b, lib.settings.words, lib.settings.hints, on); Made(b, on) { focus.clearFocus(); pick = it }
-                    Row(Modifier.padding(top = 26.dp).fillMaxWidth().heightIn(58.dp).onGloballyPositioned { c -> page?.takeIf { it.isAttached }?.let { button = it.localBoundingBoxOf(c) } }.background(C.goneTile, RoundedCornerShape(16.dp)).tap { focus.clearFocus(); ask = true }, Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { Ic(R.drawable.ic_bin, 24, C.gone); T("Delete brew", 18, C.gone, W6) }
+                    Delete("Delete brew", Modifier.onGloballyPositioned { c -> page?.takeIf { it.isAttached }?.let { button = it.localBoundingBoxOf(c) } }) { focus.clearFocus(); ask = true }
                 } else Facts(b, today)
             }
         }
@@ -107,7 +107,7 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
     @Composable fun number(label: String, value: String?, u: String, add: () -> Unit, by: (Int) -> Unit) = Row(Modifier.fillMaxWidth().heightIn(62.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
         T(label, 17, weight = W5, modifier = Modifier.weight(1f))
         if (value == null) Box(Modifier.heightIn(46.dp).widthIn(60.dp).tap("Add $label", onClick = add), Alignment.CenterEnd) { T("Add", 17, C.off, W6) }
-        else { T(unit(value, u, 15.sp), 25, weight = W5, modifier = Modifier.padding(end = 5.dp).semantics { contentDescription = "$label $value $u".trim() }, font = Mono, spacing = -.05, lines = 1); Bit("−", "$label down") { by(-1) }; Bit("+", "$label up") { by(1) } }
+        else { T(unit(value, u, 15.sp), 25, weight = W5, modifier = Modifier.padding(end = 5.dp).semantics { contentDescription = "$label $value $u".trim() }, font = Mono, spacing = -.05, lines = 1); Bits(label, hold = true, by = by) }
     }
     gear(b.brewer.title, 0) { Ic(b.brewer.icon, 34) }; Rule(); gear(b.grinder.title, 1) { Ic(b.grinder.icon, 34) }; Rule()
     number("Grind", b.grindText, "", {}) { n -> on.correct { it.copy(grind = (it.grind + n).coerceIn(it.grinder.scale.range)) } }; Rule()

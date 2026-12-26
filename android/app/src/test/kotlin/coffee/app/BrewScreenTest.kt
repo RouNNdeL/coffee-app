@@ -64,6 +64,10 @@ class BrewScreenTest {
         screen(); set(states()["18-pour"]!!); c.waitForIdle(); c.onNodeWithText("Next").assertDoesNotExist(); c.onNodeWithText("Tare").assertDoesNotExist(); c.onNodeWithText("70 g").assertExists()
         c.onNodeWithContentDescription("Back").performClick(); set(states()["23-done"]!!.let { (b, t) -> b.copy(savedId = 7) to t }); c.waitForIdle(); c.onNodeWithContentDescription("Back").performClick(); assertEquals(listOf("back", "back"), did); c.picture("brew/25-done-back")
     }
+    private fun staysPut() { screen(); fun top(n: String): Float { set(states()[n]!!); c.waitForIdle(); return c.onNode(SemanticsMatcher("the large number") { x -> x.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) { null }?.any { Regex("\\d+ g").matches(it.text) } == true }).fetchSemanticsNode().positionInRoot.y }
+        val y = top("17-before-pour"); listOf("18-pour", "19-wait", "20-due").forEach { assertEquals(it, y, top(it), 1f) } }
+    @Test fun `the large number stays where it is when the pour starts`() = staysPut()
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi") fun `also on a small phone`() = staysPut()
     @Test fun `the grind dial follows the finger and stops on whole settings`() {
         screen(); set(states()["11-cooling"]!!); c.waitForIdle()
         // the inner ring's band is about 112 dp further in than the outer one

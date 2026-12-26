@@ -29,9 +29,10 @@ import kotlinx.coroutines.*
 fun age(days: Int?) = when (days) { null -> null; 1 -> "1 day old"; else -> "$days days old" }
 fun g(tenths: Int) = wholeGrams(tenths)
 private val MONTHS = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
-fun LocalDate.short() = "$dayOfMonth ${MONTHS[monthValue - 1].take(3)}"
+/** With its year only if it isn't this one. */
+fun LocalDate.short(today: LocalDate) = "$dayOfMonth ${MONTHS[monthValue - 1].take(3)}" + if (year == today.year) "" else " $year"
 fun LocalDate.near(today: LocalDate) = when (this) { today -> "Today"; today.minusDays(1) -> "Yesterday"; else -> dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() } + " $dayOfMonth" }
-fun LocalDate.dayName(today: LocalDate) = when (this) { today -> "today"; today.minusDays(1) -> "yesterday"; else -> short() }
+fun LocalDate.dayName(today: LocalDate) = when (this) { today -> "today"; today.minusDays(1) -> "yesterday"; else -> short(today) }
 fun monthTitle(m: Int, today: LocalDate) = MONTHS[m % 12] + if (m / 12 == today.year) "" else " ${m / 12}"
 val BrewRow.date: LocalDate get() = dayOf(at)
 /** Not rated, and older than yesterday: it can still be rated, but doesn't ask for it any more. */
@@ -65,14 +66,16 @@ fun List<Bag>.inOrder() = sortedWith(compareByDescending<Bag> { it.startTenths }
 // headings, rows and boxes
 
 @Composable fun TopBar(title: String, right: @Composable RowScope.() -> Unit = {}) = Row(Modifier.fillMaxWidth().height(70.dp).padding(horizontal = 18.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-    T(title, 27, weight = W6, height = 1.2, spacing = -.01, modifier = Modifier.semantics { heading() }); Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = right)
+    T(title, TITLE, weight = W6, height = 1.2, spacing = -.01, modifier = Modifier.asTitle()); Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = right)
 }
 /** Without [onBack] there's only what's on the right. */
 @Composable fun BackBar(onBack: (() -> Unit)?, right: String? = null, onRight: () -> Unit = {}) = Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
     if (onBack == null) Spacer(Modifier) else Box(Modifier.height(58.dp).widthIn(90.dp).tap("Back", onClick = onBack), Alignment.CenterStart) { T("← Back", 17, weight = W5) }
     if (right != null) Box(Modifier.height(58.dp).widthIn(70.dp).tap(onClick = onRight), Alignment.CenterEnd) { T(right, 17, weight = W5) }
 }
-@Composable fun Title(s: String, size: Number = 29, modifier: Modifier = Modifier) = T(s, size, weight = W6, height = 1.14, modifier = modifier.padding(top = 2.dp, bottom = 14.dp).semantics { heading() })
+/** What a page is about, as large everywhere. */
+@Composable fun Title(s: String, modifier: Modifier = Modifier, below: Dp = 14.dp) = T(s, TITLE, weight = W6, height = 1.14, modifier = modifier.padding(top = 2.dp, bottom = below).asTitle())
+private const val TITLE = 27
 /** A button in the title bar. */
 @Composable fun Chip(text: String?, icon: Int?, label: String? = null, color: Color = C.tile, tint: Color = C.ink, outline: Boolean = false, onClick: () -> Unit) =
     Row(Modifier.height(44.dp).then(if (outline) Modifier.border(1.5.dp, C.edge, RoundedCornerShape(14.dp)) else Modifier.background(color, RoundedCornerShape(14.dp))).tap(label, onClick = onClick).padding(horizontal = 13.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
@@ -84,6 +87,8 @@ fun List<Bag>.inOrder() = sortedWith(compareByDescending<Bag> { it.startTenths }
 @Composable fun Rare(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(modifier.fillMaxWidth(), Alignment.Center) {
     Box(Modifier.heightIn(46.dp).tap(onClick = onClick).padding(18.dp, 12.dp), Alignment.Center) { T(buildAnnotatedString { withStyle(SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)) { append(text) } }, 16, C.soft) }
 }
+/** At the end of a page: takes away what it's about. */
+@Composable fun Delete(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) = Row(modifier.padding(top = 26.dp).fillMaxWidth().heightIn(58.dp).background(C.goneTile, RoundedCornerShape(16.dp)).tap(onClick = onClick), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { Ic(R.drawable.ic_bin, 24, C.gone); T(text, 18, C.gone, W6) }
 /** The three ratings as a filter; the ones not picked fade. */
 @Composable fun Ratings(on: Set<Rating>, tap: (Rating) -> Unit) = Row(Modifier.background(C.tile, RoundedCornerShape(14.dp)).padding(3.dp)) {
     listOf(Rating.Great, Rating.OK, Rating.Bad).forEach { r -> Box(Modifier.size(42.dp, 38.dp).tap("Only ${r.name}", selected = r in on) { tap(r) }, Alignment.Center) { Circle(r, 20, Modifier.alpha(if (on.isEmpty() || r in on) 1f else .25f)) } }
@@ -115,11 +120,12 @@ fun List<Bag>.inOrder() = sortedWith(compareByDescending<Bag> { it.startTenths }
 @Composable fun Picked(label: String, value: String, modifier: Modifier = Modifier, tap: () -> Unit) = Column(modifier.tap(onClick = tap).padding(top = 9.dp)) {
     T(label, 14, C.mut); T(value.ifEmpty { "Add" }, 18, if (value.isEmpty()) C.off else C.ink, W6, Modifier.padding(top = 2.dp, bottom = 9.dp), height = 1.2); Rule()
 }
-/** − or +. Held down it goes on by itself. */
-@Composable fun Bit(sign: String, label: String, tap: () -> Unit) { val act by rememberUpdatedState(tap); var down by remember { mutableStateOf(false) }
-    Box(Modifier.size(48.dp, 46.dp).graphicsLayer { alpha = if (down) .65f else 1f }.background(C.press, RoundedCornerShape(12.dp)).semantics { contentDescription = label; role = Role.Button; onClick { act(); true } }.pointerInput(Unit) {
+/** − and +, the same everywhere. With [hold] they go on by themselves while held down. */
+@Composable fun Bits(label: String, high: Dp = 46.dp, hold: Boolean = false, by: (Int) -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Bit("−", "$label down", high, hold) { by(-1) }; Bit("+", "$label up", high, hold) { by(1) } }
+@Composable private fun Bit(sign: String, label: String, high: Dp, hold: Boolean, tap: () -> Unit) { val act by rememberUpdatedState(tap); var down by remember { mutableStateOf(false) }
+    Box(Modifier.size(48.dp, high).graphicsLayer { alpha = if (down) .65f else 1f }.background(C.key, RoundedCornerShape(12.dp)).semantics { contentDescription = label; role = Role.Button; onClick { act(); true } }.pointerInput(hold) {
         coroutineScope { detectTapGestures(onPress = { down = true; var held = false
-            val go = launch { delay(450); held = true; while (true) { act(); delay(90) } }
+            val go = launch { if (!hold) return@launch; delay(450); held = true; while (true) { act(); delay(90) } }
             val up = tryAwaitRelease(); go.cancel(); down = false; if (up && !held) act()
         }) }
     }, Alignment.Center) { T(sign, 25, weight = W5) }

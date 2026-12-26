@@ -72,10 +72,10 @@ interface NewActions { fun link(); fun back(); fun finish(n: NewBag); fun turnOn
                     // one closure per field sees the newest state
                     val now by rememberUpdatedState(n); val put2 by rememberUpdatedState<(String, String) -> Unit> { k, v -> set(now.copy(coffee = now.coffee + (k to v), mine = now.mine + k)) }
                     ReadingLine(reading, Modifier.padding(bottom = 10.dp))
-                    if (n.same != null) Title(n["name"], 27) else Field("Name", n["name"], big = true) { put2("name", it) }
+                    if (n.same != null) Title(n["name"]) else Field("Name", n["name"], big = true) { put2("name", it) }
                     Row(Modifier.fillMaxWidth().padding(top = 14.dp).height(IntrinsicSize.Max), Arrangement.spacedBy(10.dp)) {
                         val d = n.day?.let(LocalDate::ofEpochDay)
-                        Box2("Roast date", AnnotatedString(d?.short() ?: if (n.noDay) "No date" else "Add"), d == null && !n.noDay, d == null, Modifier.weight(1f).fillMaxHeight()) { pickDate(c, d, today) { set(n.copy(day = it.toEpochDay(), noDay = false, mine = n.mine + "day")) } }
+                        Box2("Roast date", AnnotatedString(d?.short(today) ?: if (n.noDay) "No date" else "Add"), d == null && !n.noDay, d == null, Modifier.weight(1f).fillMaxHeight()) { pickDate(c, d, today) { set(n.copy(day = it.toEpochDay(), noDay = false, mine = n.mine + "day")) } }
                         Box2("Bag weight", if (n.grams > 0) unit("${n.grams}", "g", 19.sp) else AnnotatedString("Add"), n.grams == 0, n.grams == 0, Modifier.weight(1f).fillMaxHeight()) { set(n.copy(step = Add.Weight)) }
                     }
                     if (n.day == null && !n.noDay) Rare("No date on the bag") { set(n.copy(noDay = true, mine = n.mine + "day")) }
@@ -96,9 +96,9 @@ interface NewActions { fun link(); fun back(); fun finish(n: NewBag); fun turnOn
             }
             Add.Same -> { val k = lib.named(n["name"])
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
-                    Title("You've had this one before", 30)
+                    Title("You've had this one before")
                     if (k != null) Column(Modifier.fillMaxWidth().background(C.tile, RoundedCornerShape(22.dp)).padding(18.dp)) {
-                        T(k.coffee.name, 23, weight = W6, height = 1.18); k.bags.maxByOrNull { it.id }?.roasted?.let { T("Last bag roasted ${it.short()}", 17, C.mut, modifier = Modifier.padding(top = 6.dp)) }
+                        T(k.coffee.name, 23, weight = W6, height = 1.18); k.bags.maxByOrNull { it.id }?.roasted?.let { T("Last bag roasted ${it.short(today)}", 17, C.mut, modifier = Modifier.padding(top = 6.dp)) }
                         Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(7.dp)) { k.brews.mapNotNull { it.rating }.take(7).forEach { Circle(it, 27) } }
                     }
                 }
