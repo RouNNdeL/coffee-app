@@ -30,8 +30,10 @@ class CoffeeApp : Application() {
         val kept = getSharedPreferences("server", MODE_PRIVATE)
         // starting empty it no longer knows the server's copy, so that one isn't replaced without asking
         val db = Repo.open(this) { kept.edit(commit = true) { remove("rev") } }; repo = Repo(db, scope); reminder = Reminder(this)
-        scale = Scale(BleWire(this, scope, "TIMEMORE", Dot.SERVICE, listOf(Dot.NOTIFY), { repo.library.value.settings.scale }) { a -> repo.settings { it.copy(scale = a) } }, scope)
-        thermometer = Thermometer(BleWire(this, scope, Thermo.NAME, Thermo.SERVICE, listOf(Thermo.EVENTS, Thermo.TEMPS), { repo.library.value.settings.thermometer }) { a -> repo.settings { it.copy(thermometer = a) } }, scope)
+        val charges = Charges(getSharedPreferences("devices", MODE_PRIVATE))
+        scale = Scale(BleWire(this, scope, "TIMEMORE", Dot.SERVICE, listOf(Dot.NOTIFY), { repo.library.value.settings.scale }) { a -> repo.settings { it.copy(scale = a) } }, scope, charge = charges.last("scale"))
+        thermometer = Thermometer(BleWire(this, scope, Thermo.NAME, Thermo.SERVICE, listOf(Thermo.EVENTS, Thermo.TEMPS), { repo.library.value.settings.thermometer }) { a -> repo.settings { it.copy(thermometer = a) } }, scope, charge = charges.last("thermometer"))
+        scope.launch { scale.battery.filterNotNull().collect { charges.keep("scale", it) } }; scope.launch { thermometer.battery.filterNotNull().collect { charges.keep("thermometer", it) } }
         splitter = Splitter(repo, scale, scope)
         holder = BrewHolder(repo, scale, thermometer, File(filesDir, "brew.json"), scope,
             onSaved = { row -> reminder.plan(row, repo.library.value.coffee(row.coffeeId)?.coffee?.name.orEmpty(), repo.library.value.settings.reminderMin) },

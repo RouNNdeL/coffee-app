@@ -1,5 +1,7 @@
 package coffee.app.ble
 
+import android.content.SharedPreferences
+import androidx.core.content.edit
 import coffee.core.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -19,6 +21,16 @@ interface Wire {
     suspend fun write(characteristic: String, bytes: ByteArray): Boolean
 }
 
+/** How full a battery was, and when that was last heard. */
+data class Charge(val percent: Int, val at: Long)
+/** The last known charge of each device. It belongs to this phone, so it isn't part of what the server keeps. */
+class Charges(private val kept: SharedPreferences) {
+    fun last(device: String) = kept.getInt(device, -1).takeIf { it >= 0 }?.let { Charge(it, kept.getLong("$device at", 0)) }
+    fun keep(device: String, c: Charge) = kept.edit { putInt(device, c.percent); putLong("$device at", c.at) }
+}
+/** The thermometer says it every few seconds: the same again only counts after a minute. */
+private fun MutableStateFlow<Charge?>.heard(percent: Int, now: Long) { val c = value; if (c == null || c.percent != percent || now - c.at >= 60_000) value = Charge(percent, now) }
+
 /** Keeps a device connected for as long as something needs it, and a minute longer: the next brew or bag often comes soon. */
 class Need(private val wire: Wire, private val scope: CoroutineScope) {
     private val by = mutableSetOf<Any>(); private var end: Job? = null
@@ -32,10 +44,11 @@ class Need(private val wire: Wire, private val scope: CoroutineScope) {
 }
 
 /** The Timemore Dot. Every byte that goes to it passes [send], which only lets known, harmless commands through. */
-class Scale(private val wire: Wire, private val scope: CoroutineScope, private val now: () -> Long = System::currentTimeMillis) {
+class Scale(private val wire: Wire, private val scope: CoroutineScope, private val now: () -> Long = System::currentTimeMillis, charge: Charge? = null) {
     val link get() = wire.link
     val need = Need(wire, scope)
-    val battery = MutableStateFlow<Int?>(null)
+    /** The last one known, also while it's not connected. */
+    val battery = MutableStateFlow(charge)
     val weight = MutableStateFlow(DotEvent.Weight(0, 0, 0))
     private val _events = MutableSharedFlow<Pair<Long, DotEvent>>(extraBufferCapacity = 256)
     val events: SharedFlow<Pair<Long, DotEvent>> = _events
@@ -54,7 +67,7 @@ class Scale(private val wire: Wire, private val scope: CoroutineScope, private v
         val e = f.event() ?: return
         when (e) {
             is DotEvent.Weight -> weight.value = e
-            is DotEvent.Battery -> battery.value = e.percent
+            is DotEvent.Battery -> battery.heard(e.percent, now())
             is DotEvent.Mode -> stage = if (e.mode == 2) e.stage else 0
         }
         _events.tryEmit(now() to e)
@@ -100,10 +113,11 @@ class Scale(private val wire: Wire, private val scope: CoroutineScope, private v
 }
 
 /** The Deiss thermometer: one probe in the kettle. */
-class Thermometer(private val wire: Wire, scope: CoroutineScope) {
+class Thermometer(private val wire: Wire, scope: CoroutineScope, private val now: () -> Long = System::currentTimeMillis, charge: Charge? = null) {
     val link get() = wire.link
     val need = Need(wire, scope)
-    val battery = MutableStateFlow<Int?>(null)
+    /** The last one known, also while it's not connected. */
+    val battery = MutableStateFlow(charge)
     /** Null: not connected, or no probe plugged in. */
     val temp = MutableStateFlow<Int?>(null)
     /** Counts readings, because the same temperature twice is news too. */
@@ -113,7 +127,7 @@ class Thermometer(private val wire: Wire, scope: CoroutineScope) {
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             wire.data.collect { (c, b) ->
                 if (c == core.TEMPS) { val t = core.temps(b).firstOrNull { it != null }; temp.value = t; readings.tryEmit(t) }
-                if (c == core.EVENTS) core.batteryPercent(b)?.let { battery.value = it }
+                if (c == core.EVENTS) core.batteryPercent(b)?.let { battery.heard(it, now()) }
             }
         }
         scope.launch {

@@ -177,7 +177,7 @@ private fun place(depth: Int, p: Page) = "$depth $p"
         // a profile edited from here changes this brew too
         LaunchedEffect(lib.profiles) { lib.profiles.find { it.id == b.profile.id }?.let { if (it != b.profile) k.holder.profile(it) } }
         val battery by k.scale.battery.collectAsState()
-        StartScreen(b, lib, day, battery?.takeIf { link == Link.On }, object : StartActions {
+        StartScreen(b, lib, day, battery?.percent?.takeIf { link == Link.On }, object : StartActions {
             override fun weigh() { k.ready(); k.holder.next() }; override fun leave() { leave() }; override fun all() { leave() }; override fun brewer(b: Brewer) = k.holder.gear(brewer = b); override fun grinder(g: Grinder) = k.holder.gear(grinder = g)
             override fun grind(n: Int) = k.holder.grind(n); override fun profile(p: Profile) = k.holder.profile(p); override fun edit(p: Profile) = nav.go(Page.Pours(p.id))
         })

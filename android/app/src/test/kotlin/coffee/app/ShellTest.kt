@@ -261,6 +261,12 @@ class ShellTest {
 
     /** The words on a brew. */
     private fun on(brew: Long) = lib.brews.first { it.id == brew }.words.map { id -> lib.words.first { it.id == id }.name }
+    @Test fun `the last battery level is remembered`() {
+        open(Page.Settings); see("Gear"); c.onAllNodesWithText("Off, 80%").assertCountEquals(0); tap("Scale"); tap("Connect"); see("Battery 80%"); see("Connected"); assertEquals(80, scale.battery.value!!.percent)
+        tap("Disconnect"); see("Battery 80% today"); c.picture("app/17d-battery"); tap("Scale"); see("Off, 80%"); c.picture("app/17e-battery-off")
+        // the next start of the app
+        val kept = coffee.app.ble.Charges(RuntimeEnvironment.getApplication().getSharedPreferences("test", 0)); assertEquals(null, kept.last("scale")); kept.keep("scale", scale.battery.value!!); assertEquals(scale.battery.value, Scale(FakeDot(scope, now), scope, now, kept.last("scale")).battery.value); assertEquals(null, kept.last("thermometer"))
+    }
     @Test fun `the list of taste words`() {
         open(Page.Settings); tap("Taste words"); assertEquals(Page.Words, nav.page)
         fun type(field: String, s: String) { c.onNodeWithContentDescription(field).performScrollTo().performTextReplacement(s) }

@@ -16,12 +16,13 @@ import androidx.compose.ui.text.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.zIndex
 import coffee.app.R
+import coffee.app.ble.Charge
 import coffee.app.ble.Link
 import coffee.app.data.*
 import coffee.core.*
 import java.time.*
 
-data class Device(val name: String, val link: Link, val battery: Int?, val connect: (Boolean) -> Unit)
+data class Device(val name: String, val link: Link, /** The last one known. */ val battery: Charge?, val connect: (Boolean) -> Unit)
 class ServerLine(val address: String, val state: Sync, val today: LocalDate, val busy: Boolean, val connect: (String) -> Unit, val disconnect: () -> Unit, val keepPhone: () -> Unit, val takeServer: () -> Unit, val retry: () -> Unit)
 private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp to "1.3.0, 1.3.1, 1.3.2, 1.4.0", Grinder.C40 to "23, 24, 25", Grinder.KUltra to "7.4, 7.5, 7.6", Grinder.Encore to "21, 22, 23", Grinder.K6 to "89, 90, 91")
 
@@ -38,8 +39,8 @@ private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp t
         head("Gear", 0); Column(box) {
             line("Brewers", { icon(R.drawable.ic_brewer_v60) }, { text("${s.brewers.size}") }, true) { Own(s.brewers, Brewer.entries, { it.title }, { it.icon }, { null }) { l -> set { it.copy(brewers = l) } } }
             line("Grinders", { icon(R.drawable.ic_grinder_ode2) }, { text("${s.grinders.size}") }) { Own(s.grinders, Grinder.entries, { it.title }, { it.icon }, { COUNTS[it] }) { l -> set { it.copy(grinders = l) } } }
-            line("Scale", { icon(R.drawable.ic_set_scale) }, { Status(scale) }) { DeviceRow(scale) }
-            line("Thermometer", { icon(R.drawable.ic_set_thermometer) }, { Status(thermometer) }) { DeviceRow(thermometer) }
+            line("Scale", { icon(R.drawable.ic_set_scale) }, { Status(scale) }) { DeviceRow(scale, server.today) }
+            line("Thermometer", { icon(R.drawable.ic_set_thermometer) }, { Status(thermometer) }) { DeviceRow(thermometer, server.today) }
         }
         head("Brewing"); Column(box) {
             line("Pour profiles", { ProfilePicture(Profile.defaults[0], 27, 27, C.soft) }, { text("${lib.profiles.size}") }, true) {
@@ -92,9 +93,10 @@ private fun time(at: Long, today: LocalDate) = Instant.ofEpochMilli(at).atZone(Z
     } }
 }
 private fun Device.color() = when (link) { Link.On -> C.good; Link.Connecting -> C.rate; Link.Off -> C.off }
-@Composable private fun Status(d: Device) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Lamp(d.color()); T(when (d.link) { Link.On -> d.battery?.let { "$it%" } ?: "On"; Link.Connecting -> "Looking"; Link.Off -> "Off" }, 16, C.label) }
-@Composable private fun DeviceRow(d: Device) = Row(Modifier.fillMaxWidth().padding(5.dp, 2.dp, 4.dp, 0.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-    Column { T(d.name, 17, weight = W5); T(when (d.link) { Link.On -> "Connected"; Link.Connecting -> "Looking"; Link.Off -> "Not connected" }, 15, C.label, modifier = Modifier.padding(top = 3.dp)) }
+@Composable private fun Status(d: Device) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Lamp(d.color()); T(when (d.link) { Link.On -> d.battery?.let { "${it.percent}%" } ?: "On"; Link.Connecting -> "Looking"; Link.Off -> d.battery?.let { "Off, ${it.percent}%" } ?: "Off" }, 16, C.label) }
+@Composable private fun DeviceRow(d: Device, today: LocalDate) = Row(Modifier.fillMaxWidth().padding(5.dp, 2.dp, 4.dp, 0.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+    Column(Modifier.weight(1f)) { T(d.name, 17, weight = W5); T(when (d.link) { Link.On -> "Connected"; Link.Connecting -> "Looking"; Link.Off -> "Not connected" }, 15, C.label, modifier = Modifier.padding(top = 3.dp))
+        d.battery?.let { T("Battery ${it.percent}%" + if (d.link == Link.On) "" else " ${dayOf(it.at).dayName(today)}", 15, C.label) } }
     if (d.link == Link.Off) Small("Connect", chosen = true) { d.connect(true) } else Small(if (d.link == Link.On) "Disconnect" else "Stop", color = C.key) { d.connect(false) }
 }
 /** A value with − and +, in a box of its own. */
