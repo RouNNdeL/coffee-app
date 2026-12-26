@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lifting the cup</title>
-<meta name="claude:search" content="A coffee scale screen comparison. Lift a cup off a simulated scale, put it back, add or take out beans, and watch six ways of showing the weight react at the same time. Dark cards, each with a dial and a large number.">
+<meta name="claude:search" content="A coffee scale screen comparison. Lift a cup off a simulated scale, put it back, add or take out beans, and watch four ways of showing the weight react at the same time. Dark cards, each with a dial and a large number.">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box;min-width:0}
 body{margin:0;background:#000;color:#f5f3f0;font:16px/1.4 Geist,system-ui,sans-serif;padding:14px 12px 112px;overflow-x:clip}
 main{max-width:1000px;margin:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 h1{font-size:24px;line-height:1.1;font-weight:600;margin:2px 4px 12px;max-width:1000px}
-@media(min-width:760px){main{grid-template-columns:repeat(3,minmax(0,1fr))}h1{margin-inline:auto}}
+@media(min-width:760px){main{grid-template-columns:repeat(4,minmax(0,1fr))}h1{margin-inline:auto}}
 section{background:#151516;border-radius:18px;overflow:hidden;text-align:center;padding-bottom:12px}
 h2{font-size:15px;font-weight:600;margin:0;padding:10px 8px 6px;background:#000}
 canvas{display:block;width:100%;height:84px}
@@ -24,23 +24,19 @@ button:disabled{color:#77757a}button:focus-visible{outline:3px solid #78b8ff;out
 <nav><p id="raw"></p><div><button id="lift">Lift the cup</button><button id="add">Add beans</button><button id="out">Take some out</button></div></nav>
 <script>{
 const CUP=182, $=i=>document.getElementById(i), f=v=>(v<-.05?'−':'')+Math.abs(v).toFixed(1);
-let beans=15.2, on=true, load=0, last=[], held=15.2, kept=15.2, off=false, wait=0, up=9;
-// each way gets the scale's reading, the last steady weight and whether the cup is off, and says what to show
+let beans=15.2, on=true, load=0, last=[], held=15.2, up=9;
+// every number is the scale's reading of this moment, never held back; below -1 g the cup is off
 const ways=[
  ['Today', r=>({v:r<-1?held:r})],
  ['1  What the scale says', r=>({v:r})],
- ['2  Stays, greyed', ()=>({v:kept,dim:off})],
- ['3  Stays, scale below', r=>({v:kept,dim:off,s:off?`scale <b>${f(r)}</b> g`:''})],
- ['4  Scale, weighed below', r=>off?{v:r,dim:true,s:`weighed <b>${f(kept)}</b> g`}:{v:kept}],
- ['5  Empty until it’s back', ()=>off?{v:null,s:`weighed <b>${f(kept)}</b> g`,at:kept}:{v:kept}]];
+ ['4  Scale, weighed below', r=>r<-1?{v:r,dim:true,s:`weighed <b>${f(held)}</b> g`}:{v:r}],
+ ['5  Empty until it’s back', r=>r<-1?{v:null,s:`weighed <b>${f(held)}</b> g`,at:held}:{v:r}]];
 $('m').innerHTML=ways.map(w=>`<section><h2>${w[0]}</h2><canvas></canvas><div class="n"></div><div class="s"></div></section>`).join('');
 const cards=[...document.querySelectorAll('section')].map((e,i)=>({w:ways[i][1],c:e.querySelector('canvas'),n:e.querySelector('.n'),s:e.querySelector('.s'),at:15.2,to:15.2,dim:false}));
 function read(){ load+=((on?beans:-CUP)-load)*(on?.45:[.02,.04,.09,.25][up]??.5); up++; // a hand lifts slowly at first
   const r=Math.round(load*10)/10; last=[...last,r].slice(-5);
   const calm=n=>last.length>=n&&Math.max(...last.slice(-n))-Math.min(...last.slice(-n))<=.3;
   if(calm(5)&&r>-1)held=r;
-  // the proposed rule: a sudden fall isn't shown until it's clear where it ends
-  if(r<-1){off=true;wait=0} else if(off){if(calm(3)){off=false;kept=r}} else if(kept-r>1&&!calm(3)&&wait<6)wait++; else{kept=r;wait=0}
   $('raw').textContent=`scale ${f(r).padStart(6,'\u00a0')} g`;
   for(const c of cards){const x=c.w(r); c.n.innerHTML=(x.v===null?'–':f(x.v))+'<small>g</small>'; c.n.className='n'+(x.dim||x.v===null?' dim':''); c.s.innerHTML=x.s||''; c.to=Math.max(0,x.at??x.v); c.dim=!!x.dim||x.v===null}}
 function draw(c){const d=devicePixelRatio||1,w=c.c.clientWidth,h=84; if(c.c.width!==Math.round(w*d)){c.c.width=Math.round(w*d);c.c.height=h*d} const g=c.c.getContext('2d'); g.setTransform(d,0,0,d,0,0);
