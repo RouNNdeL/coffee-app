@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Where the flags go</title>
+<meta name="claude:search" content="Five tappable mock-ups of a coffee app showing where a coffee's country flag could appear: only in the details, before the name, on the bag, in the small line, or large on the right. Each has the coffee list, one coffee, the brew timeline and the filter. Black background with brown and blue coffee bags.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Color+Emoji&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#F4F3F1;--mut:#AAA8A6;--soft:#C2BFC0;--card:#1D1D20;--tile:#1F1F22;--raised:#29292C;--line:#38383B;--brew:#CF6A34}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#000;color:var(--ink);font:400 17px/1.25 Geist,system-ui,"Noto Color Emoji",sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;cursor:pointer}button:focus-visible{outline:2px solid #A9CDF0;outline-offset:2px}
+.top{position:sticky;top:0;z-index:5;background:#121214;border-bottom:1px solid var(--line);padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:center}.top h1{display:none;font-size:20px;font-weight:600;margin:0}
+.seg{display:flex;gap:4px;background:#000;border-radius:14px;padding:4px}.seg button{min-width:44px;height:44px;padding:0 11px;border-radius:11px;text-align:center;color:var(--mut);font-weight:500}.seg [aria-pressed=true]{background:var(--ink);color:#111}
+.deck{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.idea{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
+.idea h2{font-size:15px;line-height:20px;font-weight:500;color:var(--mut);margin:0;padding:8px 18px 0;text-align:center}
+.ph{height:calc(100dvh - 164px);min-height:480px;display:flex;flex-direction:column;background:#000;overflow:hidden}
+.sc{flex:1;overflow-y:auto;padding:0 18px 26px;scrollbar-width:none}
+@media(min-width:860px){.top h1{display:block}.nums{display:none}.deck{display:grid;grid-template-columns:repeat(auto-fit,390px);justify-content:center;gap:34px 40px;padding:20px 0 60px;overflow:visible}.idea h2{padding:0 0 10px;font-size:17px;color:var(--ink)}.ph{height:820px;border:1px solid var(--line);border-radius:36px}}
+.f{font-family:"Noto Color Emoji";line-height:1;font-weight:400;flex:none;display:inline-block}
+.hd{display:flex;justify-content:space-between;align-items:center;height:70px;font-size:29px;font-weight:600}.hd span{display:flex;gap:8px}.hd i{font:500 17px/40px Geist;background:var(--tile);border-radius:13px;padding:0 13px}.hd i.b{background:#1f3d63}
+.cd{display:block;width:100%;background:var(--card);border-radius:18px;margin-bottom:10px;overflow:hidden;position:relative}
+.m{display:flex;gap:13px;padding:12px 14px 12px 12px}.m>div{flex:1}.n{font-size:18px;font-weight:600;line-height:1.2;display:block}.s{display:block;font-size:15px;color:#A3A1A5;margin-top:3px}.t{display:block;font-size:15px;margin-top:3px;color:#E4E2E0}
+.r{display:flex;gap:7px;margin-top:9px;align-items:center;font-size:14px;color:var(--mut)}.r b{margin-left:auto;font-weight:400}
+.o{width:16px;height:16px;border-radius:50%;border:2px solid var(--brew);flex:none}.o.g{background:var(--brew)}.o.k{background:linear-gradient(0deg,var(--brew) 50%,transparent 50%)}.o.x{border-color:#8F8D92}
+.bg{position:relative;width:72px;height:77px;flex:none}.bg svg{display:block}.bg em{position:absolute;left:0;right:0;top:39px;text-align:center;font:500 21px/1 "Geist Mono",monospace;letter-spacing:-.05em}.bg em small{font-size:12px;margin-left:3px}.bg.w em{font-size:18px}
+.bg .f{position:absolute;left:0;right:0;text-align:center;top:15px;font-size:21px}.bg.lab em{top:45px}
+.fr{display:flex;gap:5px;align-items:center;background:#14263A;padding:8px 14px;color:#A9CDF0;font-size:15px}.fr u{text-decoration:none;background:#2F5276;border-radius:4px 4px 7px 7px;border-top:5px solid #6F9CC8;width:33px;height:40px;text-align:center;font:500 14px/36px "Geist Mono",monospace;color:#E8F2FC}.fr svg{margin-right:8px}
+.ice{background:#14263A;padding:12px 14px}.ice .s{color:#9FB3C8}.ice .fr{padding:10px 0 0}.sub{font-size:17px;color:#A9CDF0;font-weight:500;margin:18px 0 10px}
+.n .f{font-size:.98em;margin-right:8px;transform:translateY(1px)}.s .f{font-size:17px;margin-right:7px;transform:translateY(2px)}
+.rt{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}.rt>.f{font-size:32px;margin:-3px 0 -10px}
+.bar{display:flex;justify-content:space-between;height:58px;align-items:center;font-weight:500}.bar button{min-height:44px}
+.big{font-size:29px;font-weight:600;line-height:1.14;margin:2px 0 14px}.big .f{font-size:.93em;margin-right:10px;transform:translateY(2px)}.rt .big{flex:1}.rt.p>.f{font-size:46px;margin-top:-5px}
+.bt{display:flex;gap:9px;margin:10px 0 18px}.bt span{flex:1;height:50px;border-radius:14px;background:var(--tile);display:grid;place-items:center;font-weight:500}.bt span:first-child{background:var(--ink);color:#111;font-weight:600}
+.dt{display:grid;grid-template-columns:1fr 1fr;gap:15px 18px;padding:0 2px}.dt small{display:block;font-size:14px;color:#A3A1A5;margin-bottom:2px}.dt .f{font-size:19px;margin-right:8px;transform:translateY(2px)}
+.mo{font:400 16px "Geist Mono",monospace;color:var(--soft);margin:14px 0 6px}
+.li{display:grid;grid-template-columns:28px 1fr auto;gap:0 11px;align-items:center;min-height:56px;position:relative}.li svg.ic{width:26px;height:26px;color:var(--soft)}.li .o{width:25px;height:25px;border-width:2.6px;margin-left:1px}.li small{display:block;font-size:14px;color:var(--mut)}.li .q{text-align:right;font:500 18px/1.2 "Geist Mono",monospace}.li .q small{font-size:13px}.li h4{font-size:18px;font-weight:600;margin:0;line-height:1.2;padding:9px 0}.li h4 .f{font-size:.98em;margin-right:8px;transform:translateY(1px)}.li .v{color:var(--mut);display:flex;gap:12px;align-items:center}.li .v .f{font-size:25px}.li+.li.he{margin-top:10px}
+.li:not(.he)::before{content:"";position:absolute;left:13.5px;top:-14px;height:26px;width:2px;background:#55535A}
+.fi h4{font-size:21px;font-weight:600;margin:6px 0 12px}.pt{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:22px}.pt button{background:var(--tile);border-radius:15px;min-height:56px;padding:8px 13px;display:flex;gap:11px;align-items:center;font-weight:500;line-height:1.15}.pt .f{font-size:25px}.pt svg.ic{width:32px;height:32px;flex:none}.pt [aria-pressed=true]{background:var(--ink);color:#111}
+.go{background:var(--ink);color:#111;border-radius:15px;height:54px;display:grid;place-items:center;font-weight:600;margin-top:4px}
+@media(prefers-reduced-motion:no-preference){.deck{scroll-behavior:smooth}}
+</style></head><body>
+<div class="top"><h1>Where the flags go</h1><div class="seg" id="what"></div><div class="seg nums" id="nums"></div></div><main class="deck" id="deck"></main>
+<script>{
+const ic=(p,w=64)=>`<svg class="ic" viewBox="0 0 ${w} 64" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${p}</svg>`;
+/* solid part, see-through part, fine line */
+const So=(d,o=1)=>`<path d="${d}" fill="currentColor" fill-rule="evenodd" stroke="none"${o<1?` opacity="${o}"`:''}/>`,Gl=d=>`<path d="${d}" fill="currentColor" fill-opacity=".22"/>`,Ln=(d,w=1.6)=>`<path d="${d}" stroke-width="${w}"/>`;
+const rr=(x,y,w,h,r)=>`M${x+r} ${y}h${w-2*r}a${r} ${r} 0 0 1 ${r} ${r}v${h-2*r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w-2*r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h-2*r)}a${r} ${r} 0 0 1 ${r} ${-r}z`,ci=(x,y,r)=>`M${x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0z`;
+const BI=[
+/* V60 */Gl('M3.500 12H50L35.500 42.500h-17z')+Ln('M12 13.500c1.500 9 6 14 9.500 27.500M21.500 13.500c0 9 3.500 15 3.500 27.500M31.500 13.500c1 9-2 16-2.500 27.500M41.500 13.500c.5 7-6 14-8.500 25')+Ln('M48.500 16.500c8-3.500 13.500 1 12 7-1.500 5.500-9 7.500-18.500 8.500',2.8)+So(rr(5,44.5,44,4.6,2.3))+So(rr(16,50.5,22,5.5,1.6)),
+/* Deep 27 */Gl('M13 4h34L36.500 50h-13z')+Ln('M20 5.500 27 48.500M26.700 5.500 29 48.500M33.300 5.500 31 48.500M40 5.500 33 48.500')+Ln('M46.500 8c9-2 13.500 1.500 11.500 8.500C55 27 41.500 32 40.500 48',2.8)+So('M5 56c0-3 8-4.500 25-4.500S55 53 55 56s-8 5-25 5S5 59 5 56z'),
+/* Aeropress */So(rr(14,2.5,36,4.6,2.2))+Gl('M22 8.500h20V17H22z')+Gl('M19.500 17h25v33h-25z')+So(ci(32,25,2)+ci(32,33.5,2)+ci(32,42,2))+So('M13 51h38l3 2.800-3 2.800H13l-3-2.800z')+So(rr(20,58,24,4,1.6)),
+/* French press */So(ci(28,5,3.6))+Ln('M28 8v9',2.4)+So('M13 21.500c1-4 7-5.500 15-5.500s14 1.500 15 5.500z')+Gl('M14 23h28v35H14z')+Ln('M28 23v15',2)+So('M15.500 38h25v3.600h-25z')+So('M14 41.600h28V58H14z',.45)+So(rr(11.5,58,33,4,1.6))+Ln('M14 24l-5.500-2.500')+Ln('M43 26.500h9.500a2 2 0 0 1 2 2v21a2 2 0 0 1-2 2H43',3.6),
+/* Moka pot */So('M26.500 2.500h8l-1.500 7h-5z')+So('M15 17 27 11h7l12 6z')+So('M14 18.500h10l1.500 17H20L18 27l-9-7z',.5)+So('M25.300 18.500h10.400L34.500 35.500h-8z')+So('M37 18.500h8.500L41 35.500h-5.200z',.7)+So(rr(18.5,37,24,4.4,1.4))+So('M20 43h5l-1.500 18.500H14.500z',.5)+So('M26.300 43h8.400L36 61.500H25z')+So('M36 43h5l5.500 18.500h-9.200z',.7)+So('M46.500 14.500H54c5 0 7 3 6 7.500L56.500 39l-5-1.500 3-15c.3-1.700-.4-2.500-2-2.500h-7z')];
+const crank=(x,y)=>Ln(`M${x} ${y}h7c2.500 0 2.500 3 5 3h3.500c2.500 0 3-1.500 3-4v-1.500`,2.6),cone=(x,y)=>So(`M${x} ${y}h13l-2.800 8.500h-7.400z`);
+const GI=[
+/* Ode */Gl('M20.500 2h23v8h-23z')+So(rr(17,11,30,28,1.6)+ci(32,25,11.3)+ci(32,25,9.6)+'M32.900 21.300 36.200 15.600 37.900 16.600 34.600 22.300z')+So('M21 40.500h22v13.500a2 2 0 0 1-2 2H23a2 2 0 0 1-2-2z',.6)+So(rr(17,57.5,30,5,1)+ci(43,60,1.2)),
+/* Timemore C3 ESP: fixed crank, cone knob, ribbed grip, smooth cup */So(rr(20,8.5,8,4.5,1))+crank(28,11)+cone(39.5,.5)+So('M15 16a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v27H15z'+[18.5,22.5,26.5,30.5,34.5,38.5].map(y=>`M17 ${y}h14v1.500H17z`).join(''))+So('M15 44.500h18V60a2 2 0 0 1-2 2H17a2 2 0 0 1-2-2z',.65),
+/* Comandante: round knob, wooden body, glass jar */So(rr(21,7.5,7,4,1))+Ln('M27 9.500h15',2.6)+So(ci(46.5,8,5))+So(rr(13,13,23,4.5,1.6))+So('M14 19h21v18H14z',.6)+Ln('M19 20v16M24.500 20v16M30 20v16',1)+So('M15.500 38.500h18v3h-18z')+Gl('M14.500 43h20v15a4 4 0 0 1-4 4h-12a4 4 0 0 1-4-4z'),
+/* K-Ultra: wide numbered ring, narrower cup, straight arm */So(rr(20.5,5,8,5,1))+Ln('M28 7h16',3)+So(rr(43,1,8,12,3))+So(rr(11.5,11.5,26,8.5,1.8)+[14.5,19,23.5,28,32.5].map(x=>`M${x} 14.500h1.800v3h-1.800z`).join(''))+So('M14 21.500h21V42H14z',.65)+Ln('M35.500 25h5.500v13h-5.500',2.4)+So('M16 43.500h17V60a2 2 0 0 1-2 2H18a2 2 0 0 1-2-2z'),
+/* Encore ESP: hopper with lid, dial collar, bin */So(rr(14,2,36,3.6,1.6))+Gl('M16.500 7h31L41 21H23z')+So(rr(17,22.5,30,4.5,1.6))+So('M17.500 28.500h29L49 62H15z'+rr(22.5,39,19,17,2),.95)+So(rr(24.5,41,15,13,1.5),.5)+So(ci(45,34.5,1.6),.1),
+/* Kingrinder K6: outer ring, rubber grip */So(rr(20.5,6.5,7,4,1))+Ln('M27 8.500h15',2.6)+So(ci(46,8,4.6))+So(rr(13.5,12,21,6.5,1.6))+So('M15 20h18v5H15z',.6)+So('M14 26h20v16H14z'+[17,20.2,23.4,26.6,29.8].map(x=>`M${x} 28h1.500v12h-1.500z`).join(''))+So('M15 43.500h18V60a2 2 0 0 1-2 2H17a2 2 0 0 1-2-2z',.6)];
+
+const NAMES=['Only next to the country','Before the name','On the bag','In the small line','Large on the right'],TABS=['Coffees','Coffee','Brews','Filter'];
+let S={tab:'Coffees',c:0,at:0,f:[]};
+const C=[{n:'Kenya Kiambu Gititu Peaberry',k:'Kenya',f:'🇰🇪',p:'Washed',a:'14 days old',t:'Blackcurrant, grapefruit, brown sugar',g:148,of:250,r:'kkgxg',d:'today',fr:[50,50,51],x:[['Region','Kiambu'],['Farm or station','Gititu factory'],['Variety','SL28, Ruiru 11'],['Altitude','1,700–1,900 m']]},
+{n:'Ethiopia Guji Shakiso Natural Anaerobic',k:'Ethiopia',f:'🇪🇹',p:'Anaerobic natural',a:'5 days old',t:'Strawberry, jasmine',g:996,of:1000,r:'gx',d:'today',x:[['Region','Guji'],['Variety','Heirloom'],['Altitude','1,950–2,100 m']]},
+{n:'Winter Espresso',k:'',f:'',p:'Natural',a:'20 days old',t:'Dark chocolate, cherry',g:203,of:350,r:'k',d:'23 Dec',x:[['Roaster','A roaster'],['Roasted for','Espresso']]},
+{n:'Colombia Huila',k:'Colombia',f:'🇨🇴',p:'Washed',a:'31 days old',t:'Red apple, caramel',g:11,of:250,r:'k',d:'24 Dec',x:[['Region','Huila'],['Variety','Caturra, Castillo']]},
+{n:'Brazil Fazenda Santa Inês Yellow Bourbon',k:'Brazil',f:'🇧🇷',p:'Pulped natural',a:'10 days old',t:'Hazelnut, milk chocolate',ice:1,g:50,of:50,r:'',d:'',fr:[50,51,51,52,53,54],x:[['Region','Sul de Minas'],['Variety','Yellow Bourbon']]}];
+const $=i=>document.getElementById(i),fl=c=>c.f?`<span class="f" role="img" aria-label="${c.k}">${c.f}</span>`:'';
+const flake='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M3.300 7l17.400 10M20.700 7 3.300 17M9 3.500l3 3 3-3M9 20.500l3-3 3 3"/></svg>';
+const bag=(c,lab)=>{const h=61*c.g/c.of,i=c.ice;return `<span class="bg ${c.g>999?'w':''} ${lab&&c.f?'lab':''}"><svg width="72" height="77" viewBox="0 0 72 77"><clipPath id="b"><path d="M9 14H63L69 71a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z"/></clipPath><g clip-path="url(#b)"><rect width="72" height="77" fill="${i?'#335A80':'#39393F'}"/>${i?'':`<rect y="${76-h}" width="72" height="${h}" fill="#8A5733"/>`}</g><path d="M9 1h54v11H9z" fill="${i?'#27425E':'#4B4B52'}"/><path d="M9 12.500h54" stroke="${i?'#6F9CC8':'#6C6B73'}" stroke-width="2"/></svg>${lab?fl(c):''}<em>${c.g}<small>g</small></em></span>`};
+const dots=r=>[...r].map(x=>`<span class="o ${x}"></span>`).join('');
+const small=(c,o)=>`<span class="s">${o==3&&c.f?fl(c)+c.k+', '+c.p.toLowerCase():c.p}, ${c.a}</span>`;
+const head=(c,o)=>{const x=`<span class="n">${o==1?fl(c):''}${c.n}</span>`;return o==4&&c.f?`<div class="rt">${x}${fl(c)}</div>`:x};
+const ice=c=>c.fr?`<div class="fr">${flake}${c.fr.map(g=>`<u>${g}</u>`).join('')}</div>`:'';
+const card=(c,i,o)=>c.ice?`<div class="sub">Only in the freezer</div><button class="cd ice" data-c="${i}">${head(c,o)}${o==2?`<span class="s">${fl(c)}${c.p}, ${c.a}</span>`:small(c,o)}${ice(c)}</button>`:`<button class="cd" data-c="${i}"><div class="m">${bag(c,o==2)}<div>${head(c,o)}${small(c,o)}<span class="t">${c.t}</span><div class="r">${dots(c.r)}<b>${c.d}</b></div></div></div>${ice(c)}</button>`;
+const facts=c=>`<div class="dt"><div><small>Process</small>${c.p}</div>${c.k?`<div><small>Country</small>${fl(c)}${c.k}</div>`:''}${c.x.map(([a,b])=>`<div><small>${a}</small>${b}</div>`).join('')}</div>`;
+const one=(c,o)=>{const t=`<h3 class="big">${o==1?fl(c):''}${c.n}</h3>`;return `<div class="bar"><button data-t="Coffees">← Back</button><button>Edit</button></div>${o==4&&c.f?`<div class="rt p">${t}${fl(c)}</div>`:t}<div class="cd"><div class="m">${bag(c,o==2)}<div>${small(c,o)}<span class="t">${c.t}</span></div></div>${ice(c)}</div><div class="bt"><span>${c.ice?'Take it out':'Brew'}</span><span>Split</span><span>Details</span></div>${facts(c)}`};
+const T=[[0,0,[['k','OK, sweet, juicy','Today','5.0'],['k','OK, sour','Today','5.1']]],[1,1,[['g','Great, floral','Today','1.4.0']]],[2,0,[['k','OK, bitter','Yesterday','5.0']]],[0,0,[['g','Great, sweet, juicy','Yesterday','5.2'],['x','Bad, sour','Yesterday','5.0']]],[3,2,[['k','OK, dry','Thu 24','6.0']]],[4,0,[['g','Great, sweet','Wed 23','5.2']]]];
+const brews=o=>`<div class="hd">Brews</div><div class="mo">December</div>`+T.map(([i,b,l])=>{const c=C[i];return `<button class="li he" style="width:100%" data-c="${i}">${ic(BI[b])}<h4>${o==1?fl(c):''}${c.n}</h4><span class="v">${o==4?fl(c):''}›</span></button>`+l.map(([r,a,d,g])=>`<div class="li"><span class="o ${r}"></span><div>${a}<small>${d}</small></div><div class="q">${g}<small>15.0 g</small></div></div>`).join('')}).join('');
+const filt=()=>{const p=(k,h)=>`<button data-f="${k}" aria-pressed="${S.f.includes(k)}">${h}<span>${k}</span></button>`;return `<div class="bar"><button data-t="Brews">← Back</button></div><div class="fi"><h4>Brewer</h4><div class="pt">${p('Hario V60 02',ic(BI[0]))}${p('Cafec Deep 27',ic(BI[1]))}</div><h4>Country</h4><div class="pt">${C.filter(c=>c.f).map(c=>p(c.k,fl(c))).join('')}${p('Rwanda','<span class="f">🇷🇼</span>')}${p('Papua New Guinea','<span class="f">🇵🇬</span>')}</div><button class="go" style="width:100%" data-t="Brews"><span>Show brews</span></button></div>`};
+const list=o=>`<div class="hd">Coffees<span><i class="b">Freezer</i><i>+ New</i></span></div>`+C.map((c,i)=>card(c,i,o)).join('');
+$('deck').innerHTML=NAMES.map((n,i)=>`<section class="idea" id="i${i}"><h2>${i+1}. ${n}</h2><div class="ph"><div class="sc"></div></div></section>`).join('');
+function draw(up){$('what').innerHTML=TABS.map(x=>`<button data-t="${x}" aria-pressed="${x==S.tab}">${x}</button>`).join('');$('nums').innerHTML=NAMES.map((n,i)=>`<button data-n="${i}" aria-label="${n}" aria-pressed="${i==S.at}">${i+1}</button>`).join('');
+ NAMES.forEach((_,o)=>{const s=document.querySelector(`#i${o} .sc`);s.innerHTML=S.tab=='Coffees'?list(o):S.tab=='Coffee'?one(C[S.c],o):S.tab=='Brews'?brews(o):filt();if(up)s.scrollTop=0})}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.t){S.tab=d.t;draw(1)}else if(d.c){S.c=+d.c;S.tab='Coffee';draw(1)}else if(d.f){S.f=S.f.includes(d.f)?S.f.filter(x=>x!=d.f):[...S.f,d.f];draw()}else if(d.n)$('i'+d.n).scrollIntoView({block:'nearest',inline:'start'})});
+$('deck').addEventListener('scroll',()=>{const n=Math.round($('deck').scrollLeft/$('deck').clientWidth);if(n!=S.at){S.at=n;draw()}});
+document.addEventListener('keydown',e=>{const d=e.key=='ArrowRight'?1:e.key=='ArrowLeft'?-1:0;if(d)$('i'+Math.max(0,Math.min(4,S.at+d))).scrollIntoView({block:'nearest',inline:'start'})});
+const start=d=>{if(d?.tab)S=d;draw();if(S.at)$('i'+S.at).scrollIntoView({block:'nearest',inline:'start',behavior:'instant'})};
+window.claude?.hot?.snapshot(()=>S);window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}</script></body></html>

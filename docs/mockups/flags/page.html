@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Where the flags go</title>
+<meta name="claude:search" content="Five tappable mock-ups of a coffee app showing where a coffee's country flag could appear: only in the details, before the name, on the bag, in the small line, or large on the right. Each has the coffee list, one coffee, the brew timeline and the filter. Black background with brown and blue coffee bags.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Noto+Color+Emoji&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#F4F3F1;--mut:#AAA8A6;--soft:#C2BFC0;--card:#1D1D20;--tile:#1F1F22;--raised:#29292C;--line:#38383B;--brew:#CF6A34}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#000;color:var(--ink);font:400 17px/1.25 Geist,system-ui,"Noto Color Emoji",sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;cursor:pointer}button:focus-visible{outline:2px solid #A9CDF0;outline-offset:2px}
+.top{position:sticky;top:0;z-index:5;background:#121214;border-bottom:1px solid var(--line);padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:center}.top h1{display:none;font-size:20px;font-weight:600;margin:0}
+.seg{display:flex;gap:4px;background:#000;border-radius:14px;padding:4px}.seg button{min-width:44px;height:44px;padding:0 11px;border-radius:11px;text-align:center;color:var(--mut);font-weight:500}.seg [aria-pressed=true]{background:var(--ink);color:#111}
+.deck{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.idea{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
+.idea h2{font-size:15px;line-height:20px;font-weight:500;color:var(--mut);margin:0;padding:8px 18px 0;text-align:center}
+.ph{height:calc(100dvh - 164px);min-height:480px;display:flex;flex-direction:column;background:#000;overflow:hidden}
+.sc{flex:1;overflow-y:auto;padding:0 18px 26px;scrollbar-width:none}
+@media(min-width:860px){.top h1{display:block}.nums{display:none}.deck{display:grid;grid-template-columns:repeat(auto-fit,390px);justify-content:center;gap:34px 40px;padding:20px 0 60px;overflow:visible}.idea h2{padding:0 0 10px;font-size:17px;color:var(--ink)}.ph{height:820px;border:1px solid var(--line);border-radius:36px}}
+.f{font-family:"Noto Color Emoji";line-height:1;font-weight:400;flex:none;display:inline-block}
+.hd{display:flex;justify-content:space-between;align-items:center;height:70px;font-size:29px;font-weight:600}.hd span{display:flex;gap:8px}.hd i{font:500 17px/40px Geist;background:var(--tile);border-radius:13px;padding:0 13px}.hd i.b{background:#1f3d63}
+.cd{display:block;width:100%;background:var(--card);border-radius:18px;margin-bottom:10px;overflow:hidden;position:relative}
+.m{display:flex;gap:13px;padding:12px 14px 12px 12px}.m>div{flex:1}.n{font-size:18px;font-weight:600;line-height:1.2;display:block}.s{display:block;font-size:15px;color:#A3A1A5;margin-top:3px}.t{display:block;font-size:15px;margin-top:3px;color:#E4E2E0}
+.r{display:flex;gap:7px;margin-top:9px;align-items:center;font-size:14px;color:var(--mut)}.r b{margin-left:auto;font-weight:400}
+.o{width:16px;height:16px;border-radius:50%;border:2px solid var(--brew);flex:none}.o.g{background:var(--brew)}.o.k{background:linear-gradient(0deg,var(--brew) 50%,transparent 50%)}.o.x{border-color:#8F8D92}
+.bg{position:relative;width:72px;height:77px;flex:none}.bg svg{display:block}.bg em{position:absolute;left:0;right:0;top:39px;text-align:center;font:500 21px/1 "Geist Mono",monospace;letter-spacing:-.05em}.bg em small{font-size:12px;margin-left:3px}.bg.w em{font-size:18px}
+.bg .f{position:absolute;left:0;right:0;text-align:center;top:15px;font-size:21px}.bg.lab em{top:45px}
+.fr{display:flex;gap:5px;align-items:center;background:#14263A;padding:8px 14px;color:#A9CDF0;font-size:15px}.fr u{text-decoration:none;background:#2F5276;border-radius:4px 4px 7px 7px;border-top:5px solid #6F9CC8;width:33px;height:40px;text-align:center;font:500 14px/36px "Geist Mono",monospace;color:#E8F2FC}.fr svg{margin-right:8px}
+.ice{background:#14263A;padding:12px 14px}.ice .s{color:#9FB3C8}.ice .fr{padding:10px 0 0}.sub{font-size:17px;color:#A9CDF0;font-weight:500;margin:18px 0 10px}
+.n .f{font-size:.98em;margin-right:8px;transform:translateY(1px)}.s .f{font-size:17px;margin-right:7px;transform:translateY(2px)}
+.rt{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}.rt>.f{font-size:32px;margin:-3px 0 -10px}
+.bar{display:flex;justify-content:space-between;height:58px;align-items:center;font-weight:500}.bar button{min-height:44px}
+.big{font-size:29px;font-weight:600;line-height:1.14;margin:2px 0 14px}.big .f{font-size:.93em;margin-right:10px;transform:translateY(2px)}.rt .big{flex:1}.rt.p>.f{font-size:46px;margin-top:-5px}
+.bt{display:flex;gap:9px;margin:10px 0 18px}.bt span{flex:1;height:50px;border-radius:14px;background:var(--tile);display:grid;place-items:center;font-weight:500}.bt span:first-child{background:var(--ink);color:#111;font-weight:600}
+.dt{display:grid;grid-template-columns:1fr 1fr;gap:15px 18px;padding:0 2px}.dt small{display:block;font-size:14px;color:#A3A1A5;margin-bottom:2px}.dt .f{font-size:19px;margin-right:8px;transform:translateY(2px)}
+.mo{font:400 16px "Geist Mono",monospace;color:var(--soft);margin:14px 0 6px}
+.li{display:grid;grid-template-columns:28px 1fr auto;gap:0 11px;align-items:center;min-height:56px;position:relative}.li svg.ic{width:26px;height:26px;color:var(--soft)}.li .o{width:25px;height:25px;border-width:2.6px;margin-left:1px}.li small{display:block;font-size:14px;color:var(--mut)}.li .q{text-align:right;font:500 18px/1.2 "Geist Mono",monospace}.li .q small{font-size:13px}.li h4{font-size:18px;font-weight:600;margin:0;line-height:1.2;padding:9px 0}.li h4 .f{font-size:.98em;margin-right:8px;transform:translateY(1px)}.li .v{color:var(--mut);display:flex;gap:12px;align-items:center}.li .v .f{font-size:25px}.li+.li.he{margin-top:10px}
+.li:not(.he)::before{content:"";position:absolute;left:13.5px;top:-14px;height:26px;width:2px;background:#55535A}
+.fi h4{font-size:21px;font-weight:600;margin:6px 0 12px}.pt{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:22px}.pt button{background:var(--tile);border-radius:15px;min-height:56px;padding:8px 13px;display:flex;gap:11px;align-items:center;font-weight:500;line-height:1.15}.pt .f{font-size:25px}.pt svg.ic{width:32px;height:32px;flex:none}.pt [aria-pressed=true]{background:var(--ink);color:#111}
+.go{background:var(--ink);color:#111;border-radius:15px;height:54px;display:grid;place-items:center;font-weight:600;margin-top:4px}
+@media(prefers-reduced-motion:no-preference){.deck{scroll-behavior:smooth}}
+</style></head><body>
+<div class="top"><h1>Where the flags go</h1><div class="seg" id="what"></div><div class="seg nums" id="nums"></div></div><main class="deck" id="deck"></main>
+<script>{
+/*ICONS*/
+const NAMES=['Only next to the country','Before the name','On the bag','In the small line','Large on the right'],TABS=['Coffees','Coffee','Brews','Filter'];
+let S={tab:'Coffees',c:0,at:0,f:[]};
+const C=[{n:'Kenya Kiambu Gititu Peaberry',k:'Kenya',f:'🇰🇪',p:'Washed',a:'14 days old',t:'Blackcurrant, grapefruit, brown sugar',g:148,of:250,r:'kkgxg',d:'today',fr:[50,50,51],x:[['Region','Kiambu'],['Farm or station','Gititu factory'],['Variety','SL28, Ruiru 11'],['Altitude','1,700–1,900 m']]},
+{n:'Ethiopia Guji Shakiso Natural Anaerobic',k:'Ethiopia',f:'🇪🇹',p:'Anaerobic natural',a:'5 days old',t:'Strawberry, jasmine',g:996,of:1000,r:'gx',d:'today',x:[['Region','Guji'],['Variety','Heirloom'],['Altitude','1,950–2,100 m']]},
+{n:'Winter Espresso',k:'',f:'',p:'Natural',a:'20 days old',t:'Dark chocolate, cherry',g:203,of:350,r:'k',d:'23 Dec',x:[['Roaster','A roaster'],['Roasted for','Espresso']]},
+{n:'Colombia Huila',k:'Colombia',f:'🇨🇴',p:'Washed',a:'31 days old',t:'Red apple, caramel',g:11,of:250,r:'k',d:'24 Dec',x:[['Region','Huila'],['Variety','Caturra, Castillo']]},
+{n:'Brazil Fazenda Santa Inês Yellow Bourbon',k:'Brazil',f:'🇧🇷',p:'Pulped natural',a:'10 days old',t:'Hazelnut, milk chocolate',ice:1,g:50,of:50,r:'',d:'',fr:[50,51,51,52,53,54],x:[['Region','Sul de Minas'],['Variety','Yellow Bourbon']]}];
+const $=i=>document.getElementById(i),fl=c=>c.f?`<span class="f" role="img" aria-label="${c.k}">${c.f}</span>`:'';
+const flake='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M3.300 7l17.400 10M20.700 7 3.300 17M9 3.500l3 3 3-3M9 20.500l3-3 3 3"/></svg>';
+const bag=(c,lab)=>{const h=61*c.g/c.of,i=c.ice;return `<span class="bg ${c.g>999?'w':''} ${lab&&c.f?'lab':''}"><svg width="72" height="77" viewBox="0 0 72 77"><clipPath id="b"><path d="M9 14H63L69 71a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z"/></clipPath><g clip-path="url(#b)"><rect width="72" height="77" fill="${i?'#335A80':'#39393F'}"/>${i?'':`<rect y="${76-h}" width="72" height="${h}" fill="#8A5733"/>`}</g><path d="M9 1h54v11H9z" fill="${i?'#27425E':'#4B4B52'}"/><path d="M9 12.500h54" stroke="${i?'#6F9CC8':'#6C6B73'}" stroke-width="2"/></svg>${lab?fl(c):''}<em>${c.g}<small>g</small></em></span>`};
+const dots=r=>[...r].map(x=>`<span class="o ${x}"></span>`).join('');
+const small=(c,o)=>`<span class="s">${o==3&&c.f?fl(c)+c.k+', '+c.p.toLowerCase():c.p}, ${c.a}</span>`;
+const head=(c,o)=>{const x=`<span class="n">${o==1?fl(c):''}${c.n}</span>`;return o==4&&c.f?`<div class="rt">${x}${fl(c)}</div>`:x};
+const ice=c=>c.fr?`<div class="fr">${flake}${c.fr.map(g=>`<u>${g}</u>`).join('')}</div>`:'';
+const card=(c,i,o)=>c.ice?`<div class="sub">Only in the freezer</div><button class="cd ice" data-c="${i}">${head(c,o)}${o==2?`<span class="s">${fl(c)}${c.p}, ${c.a}</span>`:small(c,o)}${ice(c)}</button>`:`<button class="cd" data-c="${i}"><div class="m">${bag(c,o==2)}<div>${head(c,o)}${small(c,o)}<span class="t">${c.t}</span><div class="r">${dots(c.r)}<b>${c.d}</b></div></div></div>${ice(c)}</button>`;
+const facts=c=>`<div class="dt"><div><small>Process</small>${c.p}</div>${c.k?`<div><small>Country</small>${fl(c)}${c.k}</div>`:''}${c.x.map(([a,b])=>`<div><small>${a}</small>${b}</div>`).join('')}</div>`;
+const one=(c,o)=>{const t=`<h3 class="big">${o==1?fl(c):''}${c.n}</h3>`;return `<div class="bar"><button data-t="Coffees">← Back</button><button>Edit</button></div>${o==4&&c.f?`<div class="rt p">${t}${fl(c)}</div>`:t}<div class="cd"><div class="m">${bag(c,o==2)}<div>${small(c,o)}<span class="t">${c.t}</span></div></div>${ice(c)}</div><div class="bt"><span>${c.ice?'Take it out':'Brew'}</span><span>Split</span><span>Details</span></div>${facts(c)}`};
+const T=[[0,0,[['k','OK, sweet, juicy','Today','5.0'],['k','OK, sour','Today','5.1']]],[1,1,[['g','Great, floral','Today','1.4.0']]],[2,0,[['k','OK, bitter','Yesterday','5.0']]],[0,0,[['g','Great, sweet, juicy','Yesterday','5.2'],['x','Bad, sour','Yesterday','5.0']]],[3,2,[['k','OK, dry','Thu 24','6.0']]],[4,0,[['g','Great, sweet','Wed 23','5.2']]]];
+const brews=o=>`<div class="hd">Brews</div><div class="mo">December</div>`+T.map(([i,b,l])=>{const c=C[i];return `<button class="li he" style="width:100%" data-c="${i}">${ic(BI[b])}<h4>${o==1?fl(c):''}${c.n}</h4><span class="v">${o==4?fl(c):''}›</span></button>`+l.map(([r,a,d,g])=>`<div class="li"><span class="o ${r}"></span><div>${a}<small>${d}</small></div><div class="q">${g}<small>15.0 g</small></div></div>`).join('')}).join('');
+const filt=()=>{const p=(k,h)=>`<button data-f="${k}" aria-pressed="${S.f.includes(k)}">${h}<span>${k}</span></button>`;return `<div class="bar"><button data-t="Brews">← Back</button></div><div class="fi"><h4>Brewer</h4><div class="pt">${p('Hario V60 02',ic(BI[0]))}${p('Cafec Deep 27',ic(BI[1]))}</div><h4>Country</h4><div class="pt">${C.filter(c=>c.f).map(c=>p(c.k,fl(c))).join('')}${p('Rwanda','<span class="f">🇷🇼</span>')}${p('Papua New Guinea','<span class="f">🇵🇬</span>')}</div><button class="go" style="width:100%" data-t="Brews"><span>Show brews</span></button></div>`};
+const list=o=>`<div class="hd">Coffees<span><i class="b">Freezer</i><i>+ New</i></span></div>`+C.map((c,i)=>card(c,i,o)).join('');
+$('deck').innerHTML=NAMES.map((n,i)=>`<section class="idea" id="i${i}"><h2>${i+1}. ${n}</h2><div class="ph"><div class="sc"></div></div></section>`).join('');
+function draw(up){$('what').innerHTML=TABS.map(x=>`<button data-t="${x}" aria-pressed="${x==S.tab}">${x}</button>`).join('');$('nums').innerHTML=NAMES.map((n,i)=>`<button data-n="${i}" aria-label="${n}" aria-pressed="${i==S.at}">${i+1}</button>`).join('');
+ NAMES.forEach((_,o)=>{const s=document.querySelector(`#i${o} .sc`);s.innerHTML=S.tab=='Coffees'?list(o):S.tab=='Coffee'?one(C[S.c],o):S.tab=='Brews'?brews(o):filt();if(up)s.scrollTop=0})}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.t){S.tab=d.t;draw(1)}else if(d.c){S.c=+d.c;S.tab='Coffee';draw(1)}else if(d.f){S.f=S.f.includes(d.f)?S.f.filter(x=>x!=d.f):[...S.f,d.f];draw()}else if(d.n)$('i'+d.n).scrollIntoView({block:'nearest',inline:'start'})});
+$('deck').addEventListener('scroll',()=>{const n=Math.round($('deck').scrollLeft/$('deck').clientWidth);if(n!=S.at){S.at=n;draw()}});
+document.addEventListener('keydown',e=>{const d=e.key=='ArrowRight'?1:e.key=='ArrowLeft'?-1:0;if(d)$('i'+Math.max(0,Math.min(4,S.at+d))).scrollIntoView({block:'nearest',inline:'start'})});
+const start=d=>{if(d?.tab)S=d;draw();if(S.at)$('i'+S.at).scrollIntoView({block:'nearest',inline:'start',behavior:'instant'})};
+window.claude?.hot?.snapshot(()=>S);window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}</script></body></html>
