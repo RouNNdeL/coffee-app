@@ -27,5 +27,5 @@ fun checked(told: Map<Info, String>, ask: Ask): Map<Info, String> {
         Info.Weight -> v.toIntOrNull() in 50..3000; Info.Score -> v.toDoubleOrNull()?.let { it in 75.0..99.9 } == true && Regex("\\d+").findAll(v).all { it.value in Regex("\\d+").findAll(ask.text).map { m -> m.value } }
         Info.Altitude -> counted(v); Info.Name, Info.Taste, Info.Region, Info.Farm, Info.Variety -> written(v, .5)
         Info.Decaf, Info.Country, Info.Process, Info.RoastedFor, Info.Harvest, Info.Roaster -> true
-    } }
+    } }.mapValues { (i, v) -> when (i) { Info.Altitude -> Label(today).altitude(v) ?: v; Info.Taste -> Label.tidyList(v); else -> v } } // written alike, whatever the site does
 }
