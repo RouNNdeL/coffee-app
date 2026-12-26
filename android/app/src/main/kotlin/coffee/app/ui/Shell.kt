@@ -114,9 +114,11 @@ private fun place(depth: Int, p: Page) = "$depth $p"
                 is Page.New -> AddPage(k, nav, lib, day, page.tag, page.link)
                 Page.Split -> Splitting(k, nav, lib, link, day)
             } } } }
-            // brewing, splitting and adding hold on to the scale, tags or the camera, so no other page is ever there at the same time
+            // Brewing, splitting and adding hold on to the scale, tags or the camera. They grow over the page before, which is gone once they're there, and leave at once.
             val busy = page is Page.Flow || page is Page.New || page is Page.Split; val first = remember { booleanArrayOf(true) }; val start = first[0]; SideEffect { first[0] = false }
-            if (busy) key(place(nav.stack.size, page)) { Arriving(!start && page !is Page.New, true) { show(nav.stack.size, page) } } else Arriving(!start, false) { Turning(nav.stack.size, page, show) }
+            val here = place(nav.stack.size, page); var there by remember(if (busy) here else "") { mutableStateOf(start || !moves) }; val ground = lately((nav.stack.size to page).takeIf { !busy })
+            if (ground != null && (!busy || !there)) Returning(!start) { Turning(ground.first, ground.second, show) }
+            if (busy) key(here) { Arriving(!there, { there = true }) { show(nav.stack.size, page) } }
             val low by animateDpAsState(if (tabs) TAB_BAR else 0.dp, if (moves) tween(260) else snap()); val what = if (!strip) null else if (notice != null) Bar.Notice else if (running != null && stop) Bar.Stop else if (running != null) Bar.Brew else if (last != null) Bar.Rate else null
             // what's on its way out still shows what it was
             val n = lately(notice); val b = lately(running); val l = lately(last)
@@ -136,7 +138,7 @@ private fun place(depth: Int, p: Page) = "$depth $p"
 @Composable private fun Close(label: String, tap: () -> Unit) = Box(Modifier.size(44.dp, 52.dp).tap(label, onClick = tap), Alignment.Center) { Ic(R.drawable.ic_cross, 19, Color(0xFFB5B2B5)) }
 @Composable private fun Running(b: Brew, link: Link, now: () -> Long, open: () -> Unit, ask: () -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
     val t by produceState(now()) { while (true) { value = now(); delay(250) } }; val n = maxOf(0, b.step.place()); val f = b.face(t, link == Link.On, link == Link.Connecting)
-    Row(Modifier.weight(1f).heightIn(56.dp).tap(onClick = open).padding(start = 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Ic(STEP_ICONS[n], 26, STEP_COLORS[n]); Column(Modifier.weight(1f)) { T(if (b.step == Step.Heat) b.step.stepName else b.label(t), 17, weight = W6, height = 1.2, lines = 1); T(b.coffee, 14, Color(0xFFB5B2B5), height = 1.2, lines = 1) }
+    Row(Modifier.weight(1f).origin(Color(0xFF323238)).heightIn(56.dp).tap(onClick = open).padding(start = 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Ic(STEP_ICONS[n], 26, STEP_COLORS[n]); Column(Modifier.weight(1f)) { T(if (b.step == Step.Heat) b.step.stepName else b.label(t), 17, weight = W6, height = 1.2, lines = 1); T(b.coffee, 14, Color(0xFFB5B2B5), height = 1.2, lines = 1) }
         // the same number as on the brew screen; while heating the kettle's, but without a thermometer that's only the target
         if (f.unit == "g" || b.step == Step.Heat && b.probe && b.kettle.now != null) T(unit(f.number, f.unit, 15.sp), 24, if ((link == Link.On || b.step == Step.Heat) && !f.dimNumber) C.ink else Color(0xFFB5B2B5), W5, font = Mono, spacing = -.05, lines = 1) }
     Close("Stop this brew", ask)

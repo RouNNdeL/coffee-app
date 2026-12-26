@@ -260,10 +260,12 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
   - Without photos: bag pictures have different shapes, and cutting them out by hand is no option.
   - Tried and not chosen: one coffee at a time, a dial, bands, photos in several shapes, shelves, drawn bags, sizes by amount, all the same size, dark tiles, two large ones, slim full-width rows, three columns, the last three brews on the card, unopened ones apart.
 - **Animations** (one switch in Settings under App, on by default; off means every page is there at once):
-  - A coffee's card grows into the one on its own page and shrinks back, from the first page, the freezer part and the archive. Its colour never fades on the way.
-  - Tabs fade. Other pages come in a little from the side, and go back the other way.
-  - Brew and Split come up from below, once the page before is gone: pages that hold on to the scale, a tag or the camera never overlap with another one.
+  - Things open out of what was tapped, and go back into it: a coffee out of its card, a brew out of its row, a pour profile and the archive out of theirs. The colour never fades on the way.
+  - The bar with the frozen bags (and the one with other open bags) has two sizes; it, its icon and every bag grow evenly from one to the other.
+  - Brew, Split, New and the strip of a running brew: that page grows out of the button over the page before. Leaving it is at once, since pages that hold on to the scale, a tag or the camera are never there twice.
+  - Tabs slide sideways in their order. Edit, Filter and a coffee opened from a brew come in from the right over the page before, and leave the same way.
   - Details and the lines in Settings fold out. The tabs and the strip above them slide in and out.
+  - Tried and dropped: a small sideways move while fading (nobody sees it), ratings and icons flying on their own.
   - The numbers and dials of a brew are not part of this and never wait for an animation.
 - **Archive:** coffees that have run out, reached from the end of the coffees screen. Name, process, when it was finished, and its latest ratings, by year, newest first. 
   - When a brew leaves less than about 5 g in a bag, the summary asks "Is this bag empty?". A bag can also be marked empty at any time, at the end of the coffee's edit page.

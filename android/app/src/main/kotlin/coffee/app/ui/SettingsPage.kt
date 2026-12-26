@@ -28,7 +28,7 @@ private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp t
 
 /** One box per group, a line per setting. A tap folds the setting out in place, one at a time. */
 @Composable fun SettingsPage(lib: Library, scale: Device, thermometer: Device, server: ServerLine, room: Dp, set: ((Settings) -> Settings) -> Unit, profile: (Long) -> Unit, newProfile: () -> Unit) = Column(Modifier.fillMaxSize()) {
-    var open by remember { mutableStateOf("") }; val s = lib.settings
+    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }; val s = lib.settings
     TopBar("Settings")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 18.dp + room).imePadding()) {
         @Composable fun line(name: String, icon: @Composable () -> Unit, value: @Composable () -> Unit, first: Boolean = false, body: @Composable ColumnScope.() -> Unit) = Fold(name, icon, value, open == name, first, { open = if (open == name) "" else name }, body)
@@ -44,7 +44,7 @@ private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp t
         }
         head("Brewing"); Column(box) {
             line("Pour profiles", { ProfilePicture(Profile.defaults[0], 27, 27, C.soft) }, { text("${lib.profiles.size}") }, true) {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(INNER)) { lib.profiles.forEachIndexed { i, p -> if (i > 0) Rule(); Row(Modifier.fillMaxWidth().heightIn(58.dp).tap(onClick = { profile(p.id) }).padding(14.dp, 7.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) { ProfilePicture(p, 36, 30); T(p.name, 17, weight = W5, modifier = Modifier.weight(1f)); if (!p.free) T(clock(p.ends().last()), 16, Color(0xFFA3A1A5), font = Mono); Ic(R.drawable.ic_right, 20, C.off) } } }
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(INNER)) { lib.profiles.forEachIndexed { i, p -> if (i > 0) Rule(); OpensOut("profile ${p.id}", Modifier.fillMaxWidth().tap(onClick = { profile(p.id) })) { Row(Modifier.fillMaxWidth().heightIn(58.dp).padding(14.dp, 7.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) { ProfilePicture(p, 36, 30); T(p.name, 17, weight = W5, modifier = Modifier.weight(1f)); if (!p.free) T(clock(p.ends().last()), 16, Color(0xFFA3A1A5), font = Mono); Ic(R.drawable.ic_right, 20, C.off) } } } }
                 AddRow(listOf("New profile")) { newProfile() }
             }
             line("Extra water", { icon(R.drawable.ic_set_water) }, { text("${s.extraG} g") }) { Step2("Extra water", unit("${s.extraG}", "g", 17.sp)) { d -> set { it.copy(extraG = (it.extraG + 5 * d).coerceIn(0, 60)) } } }

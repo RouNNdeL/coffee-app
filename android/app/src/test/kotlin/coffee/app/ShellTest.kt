@@ -217,6 +217,9 @@ class ShellTest {
         c.runOnUiThread { nav.go(Page.One(4)) }; see("Take it out"); backKey(); see("Archive"); assertEquals(was, y())
         c.runOnUiThread { nav.go(Page.One(1)) }; see("Split"); way("edit-open") { c.runOnUiThread { nav.go(Page.Edit(1)) } }; way("edit-back") { c.runOnUiThread { nav.back() } }; way("details") { c.onNodeWithText("Details").performClick() }; see("Gititu factory")
         way("brew") { c.onNodeWithText("Brew").performClick() }; see("Weigh beans"); way("brew-back") { holder.leave(); c.runOnUiThread { nav.back() } }; see("Split"); c.onAllNodesWithText("Weigh beans").assertCountEquals(0)
+        way("row-open") { c.onAllNodesWithText("Great", substring = true).onFirst().performScrollTo().performClick() }; assertTrue(nav.page is Page.Brew); way("row-back") { c.runOnUiThread { nav.back() } }; see("Split")
+        c.runOnUiThread { nav.tab(Page.Settings) }; tap("Pour profiles"); way("profile") { c.onNodeWithText("3x 6x 15x").performClick() }; see("Pour 1"); way("profile-back") { c.runOnUiThread { nav.back() } }; c.onNodeWithText("New profile").assertExists()
+        c.runOnUiThread { nav.tab(Page.Coffees) }; c.waitForIdle(); way("new") { c.onNodeWithText("New").performClick() }; see("Roast date"); backKey(); c.onNode(hasScrollToIndexAction()).performScrollToIndex(4); way("archive") { c.onNodeWithText("Archive").performClick() }; way("archive-back") { c.runOnUiThread { nav.back() } }
         way("tab") { c.runOnUiThread { nav.tab(Page.Brews) } }; see("December")
     }
     @Test fun `without animations everything is there at once`() {

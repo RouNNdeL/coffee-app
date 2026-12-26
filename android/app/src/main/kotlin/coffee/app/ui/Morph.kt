@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.layout.*
 import androidx.compose.ui.unit.*
 
 // How pages change. One switch in the settings turns all of it off. The numbers and dials of a brew have nothing to do with this.
@@ -17,30 +20,54 @@ import androidx.compose.ui.unit.*
 val LocalMotion = staticCompositionLocalOf { true }
 private class Morph(val shared: SharedTransitionScope, val visible: AnimatedVisibilityScope)
 private val LocalMorph = compositionLocalOf<Morph?> { null }
-private const val TIME = 320
+private const val TIME = 340
 private val MOVE = BoundsTransform { _, _ -> tween(TIME, easing = FastOutSlowInEasing) }
 
-private fun Page.hasCards() = this is Page.Coffees || this is Page.Archive
 private val ORDER = listOf(Page.Coffees, Page.Brews, Page.Settings)
-/** Between a coffee's page and the ones with its card, the card moves and the rest fades. Tabs fade. Others come in from the side, and leave to it on the way back. */
-private fun change(moves: Boolean, from: Pair<Int, Page>, to: Pair<Int, Page>, way: Int): ContentTransform {
-    val (d0, a) = from; val (d1, b) = to; val fade = fadeIn(tween(190, 60)); val gone = fadeOut(tween(100))
-    return if (!moves || a is Page.One && b is Page.One && a.id == b.id) ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null)
-    else if (a is Page.One && b.hasCards() || b is Page.One && a.hasCards() || a in ORDER && b in ORDER) ContentTransform(fade, gone, sizeTransform = null)
-    else { val w = if (d1 >= d0) way else -way; val t = tween<IntOffset>(260, easing = FastOutSlowInEasing); ContentTransform(fade + slideInHorizontally(t) { w }, gone + slideOutHorizontally(t) { -w }, sizeTransform = null) }
+/** [deep] grows out of something on [from]: a coffee out of its card, a brew out of its row. */
+private fun grows(deep: Page, from: Page) = when (deep) { is Page.One -> from is Page.Coffees || from is Page.Archive; is Page.Brew -> from is Page.Brews || from is Page.One; is Page.Archive -> from is Page.Coffees; is Page.Pours -> from is Page.Settings; else -> false }
+/** What grows does so over a page that fades. Tabs go sideways in their order. All others come in from the right over the page before, and leave to the right on the way back. */
+private fun change(moves: Boolean, from: Pair<Int, Page>, to: Pair<Int, Page>): ContentTransform {
+    val (d0, a) = from; val (d1, b) = to; val t = tween<IntOffset>(TIME, easing = FastOutSlowInEasing); val top = d1.toFloat()
+    return if (!moves || a is Page.One && b is Page.One && a.id == b.id) ContentTransform(EnterTransition.None, ExitTransition.None, top, null)
+    else if (a in ORDER && b in ORDER) { val s = if (ORDER.indexOf(b) > ORDER.indexOf(a)) 1 else -1; ContentTransform(slideInHorizontally(t) { it * s }, slideOutHorizontally(t) { -it * s }, top, null) }
+    else if (d1 > d0 && grows(b, a) || d1 < d0 && grows(a, b)) ContentTransform(fadeIn(tween(190, 60)), fadeOut(tween(if (a is Page.One || b is Page.One) 110 else 240)), top, null)
+    else if (d1 >= d0) ContentTransform(slideInHorizontally(t) { it }, slideOutHorizontally(t) { -it / 4 } + fadeOut(tween(TIME), .35f), top, null)
+    else ContentTransform(slideInHorizontally(t) { -it / 4 } + fadeIn(tween(TIME), .35f), slideOutHorizontally(t) { it }, top, null)
 }
 /** Shows [page]. For a moment the one before it is still there, so it's not for pages that hold on to the scale, the camera or tags. */
 @Composable fun Turning(depth: Int, page: Page, content: @Composable (Int, Page) -> Unit) = SharedTransitionLayout(Modifier.fillMaxSize()) {
-    val moves = LocalMotion.current; val way = with(androidx.compose.ui.platform.LocalDensity.current) { 44.dp.roundToPx() }
-    AnimatedContent(depth to page, Modifier.fillMaxSize(), { change(moves, initialState, targetState, way) }, contentKey = { it.toString() }) { (d, p) -> CompositionLocalProvider(LocalMorph provides if (moves) Morph(this@SharedTransitionLayout, this) else null) {
+    val moves = LocalMotion.current
+    AnimatedContent(depth to page, Modifier.fillMaxSize(), { change(moves, initialState, targetState) }, contentKey = { it.toString() }) { (d, p) -> CompositionLocalProvider(LocalMorph provides if (moves) Morph(this@SharedTransitionLayout, this) else null) {
         // without animations the page before is still there for a single frame, but never seen
-        val seen = moves || d == depth && p == page; Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (seen) 1f else 0f }) { content(d, p) }
+        val seen = moves || d == depth && p == page; Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (seen) 1f else 0f }.background(Color.Black)) {
+            when (p) { is Page.Brew -> Opened("brew ${p.id}") { content(d, p) }; is Page.Archive -> Opened("archive") { content(d, p) }; is Page.Pours -> Opened("profile ${p.id}") { content(d, p) }; else -> content(d, p) }
+        }
     } }
 }
-/** Comes in alone, after the page before it has gone: from below, or if not [rise] just fading. */
-@Composable fun Arriving(on: Boolean, rise: Boolean, content: @Composable () -> Unit) {
+
+/** Where the last tap was that opens a page of its own, and in which colour. */
+class Origin { var rect: Rect? = null; var color = Color.Black; fun take() = rect.also { rect = null } }
+val LocalOrigin = staticCompositionLocalOf { Origin() }
+/** The page this opens grows out of it. */
+@Composable fun Modifier.origin(color: Color): Modifier { val o = LocalOrigin.current; val at = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    return onGloballyPositioned { at[0] = it }.pointerInput(color) { awaitPointerEventScope { while (true) if (awaitPointerEvent(PointerEventPass.Initial).type == PointerEventType.Press) at[0]?.takeIf { it.isAttached }?.let { o.rect = it.boundsInRoot(); o.color = color } } }
+}
+/** A page that holds on to the scale, the camera or tags: it grows out of the button over the page before, and nothing of it is ever there twice. */
+@Composable fun Arriving(on: Boolean, there: () -> Unit, content: @Composable () -> Unit) {
+    val o = LocalOrigin.current; val from = remember { o.take() }; val color = remember { o.color }; val a = remember { Animatable(if (on) 0f else 1f) }; var at by remember { mutableStateOf(Offset.Zero) }; val path = remember { Path() }
+    LaunchedEffect(Unit) { a.animateTo(1f, tween(TIME + 40, easing = FastOutSlowInEasing)); there() }
+    // nothing goes through to the page below
+    Box(Modifier.fillMaxSize().onGloballyPositioned { at = it.positionInRoot() }.pointerInput(Unit) { }.drawWithContent {
+        val t = a.value; if (t >= 1f) return@drawWithContent drawContent()
+        val r = lerp(from?.translate(-at) ?: Rect(0f, size.height, size.width, size.height), Rect(Offset.Zero, size), t); path.rewind(); path.addRoundRect(RoundRect(r, CornerRadius(15.dp.toPx() * (1 - t))))
+        clipPath(path) { drawRect(Color.Black); this@drawWithContent.drawContent(); if (from != null) drawRect(color, alpha = (1.15f - t * 1.7f).coerceIn(0f, 1f)) }
+    }) { content() }
+}
+/** The page below it is back. */
+@Composable fun Returning(on: Boolean, content: @Composable () -> Unit) {
     val move = LocalMotion.current && on; val a = remember { Animatable(if (move) 0f else 1f) }; LaunchedEffect(Unit) { a.animateTo(1f, tween(260, easing = LinearOutSlowInEasing)) }
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = a.value; translationY = if (rise) (1 - a.value) * 56.dp.toPx() else 0f }) { content() }
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = a.value; val s = .92f + .08f * a.value; scaleX = s; scaleY = s }) { content() }
 }
 /** Folds out and in below what was tapped. */
 @Composable fun Unfold(open: Boolean, content: @Composable () -> Unit) {
@@ -61,18 +88,32 @@ const val FOLD = 220
         else -> ContentTransform(fadeIn(tween(140)), fadeOut(tween(140)), sizeTransform = null) } }, Alignment.BottomCenter) { if (it != null) content(it) }
 }
 
+/** The card of a coffee. [same]: the other page's card says the same in the same places. [other]: the other page's colour. */
+@Composable fun CoffeeCard(id: Long, color: Color, corner: Dp, same: Boolean, modifier: Modifier = Modifier, other: Color = color, content: @Composable ColumnScope.() -> Unit) = Sheet("coffee $id", color, corner, modifier, other, corner, same, content)
+val SHEET = Color(0xFF2E2E33)
+/** A row that a page grows out of. Nothing of it shows until then. */
+@Composable fun OpensOut(key: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Sheet(key, Color.Transparent, 0.dp, modifier, SHEET, 18.dp, content = content)
+@Composable private fun Opened(key: String, content: @Composable () -> Unit) = Sheet(key, Color.Black, 0.dp, Modifier.fillMaxSize(), SHEET, 18.dp) { Box(Modifier.fillMaxSize()) { content() } }
 /**
- * The card of a coffee. Its colour never fades on the way, only what's written on it.
- * [same]: the other page's card says the same in the same places, so nothing fades at all. [other]: the other page's colour.
+ * Something that's on two pages in different sizes, and moves from one to the other. Its colour never fades on the way, only what's written on it.
+ * [same]: it says the same in the same places on both, so nothing fades at all. [other], [otherCorner]: what it looks like when it sets off.
  */
-@Composable fun CoffeeCard(id: Long, color: Color, shape: RoundedCornerShape, same: Boolean, modifier: Modifier = Modifier, other: Color = color, content: @Composable ColumnScope.() -> Unit) = Box(modifier) {
-    val m = LocalMorph.current
+@Composable fun Sheet(key: String, color: Color, corner: Dp, modifier: Modifier = Modifier, other: Color = color, otherCorner: Dp = corner, same: Boolean = false, content: @Composable ColumnScope.() -> Unit) = Box(modifier) {
+    val m = LocalMorph.current; val shape = RoundedCornerShape(corner)
     if (m == null) { Box(Modifier.matchParentSize().background(color, shape)); Column(Modifier.fillMaxSize().clip(shape), content = content) }
     else with(m.shared) {
-        val c by m.visible.transition.animateColor({ tween(TIME) }, "card") { if (it == EnterExitState.Visible) color else other }
-        Box(Modifier.matchParentSize().sharedElement(rememberSharedContentState("card $id"), m.visible, MOVE).background(c, shape))
-        Column(Modifier.fillMaxSize().sharedBounds(rememberSharedContentState("text $id"), m.visible,
+        val sheet = rememberSharedContentState("sheet $key")
+        // a row without a colour of its own keeps the page's until it's back in its place, so it never lies over its neighbours
+        val c by m.visible.transition.animateColor({ if (color == Color.Transparent && targetState == EnterExitState.Visible) tween(90, TIME - 70) else tween(TIME) }, "colour") { if (it == EnterExitState.Visible) color else other }
+        val r by m.visible.transition.animateDp({ tween(TIME) }, "corner") { if (it == EnterExitState.Visible) corner else otherCorner }
+        Box(Modifier.matchParentSize().sharedElement(sheet, m.visible, MOVE).drawBehind { val moving = sheet.isMatchFound; drawRoundRect(if (moving) c else color, cornerRadius = CornerRadius((if (moving) r else corner).toPx())) })
+        Column(Modifier.fillMaxSize().sharedBounds(rememberSharedContentState("text $key"), m.visible,
             if (same) EnterTransition.None else fadeIn(tween(170, 50)), fadeOut(tween(if (same) 50 else 90)), MOVE,
             SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillWidth, Alignment.TopStart), clipInOverlayDuringTransition = OverlayClip(shape), zIndexInOverlay = 1f).clip(shape), content = content)
     }
+}
+/** A part of it that's on both pages in different sizes, like the bar with the frozen bags: it goes its own way. [stretch]: a background, otherwise it's scaled. */
+@Composable fun Modifier.flies(key: String, stretch: Boolean = false): Modifier { val m = LocalMorph.current ?: return this
+    return with(m.shared) { val s = rememberSharedContentState(key); if (stretch) sharedElement(s, m.visible, MOVE, zIndexInOverlay = 2f)
+        else sharedBounds(s, m.visible, EnterTransition.None, fadeOut(snap()), MOVE, SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillBounds, Alignment.Center), zIndexInOverlay = 3f) }
 }
