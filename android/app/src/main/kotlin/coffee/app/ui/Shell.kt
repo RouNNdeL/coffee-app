@@ -32,6 +32,7 @@ import java.time.*
     @Serializable data class Pours(val id: Long) : Page
     @Serializable data object Flow : Page; @Serializable data class New(val tag: String? = null, val link: String? = null) : Page; @Serializable data object Split : Page
 }
+private val TABS = setOf(Page.Coffees, Page.Brews, Page.Settings)
 /** Where Back leads: every step is remembered. */
 class Nav(first: List<Page> = listOf(Page.Coffees)) {
     var stack by mutableStateOf(first); private set
@@ -53,9 +54,14 @@ class Kitchen(val repo: Repo, val holder: BrewHolder, val scale: Scale, val ther
     /** Asks for what Bluetooth needs, if it's missing. */ val ready: () -> Unit = {}, /** Null: this phone has no NFC. */ val nfc: () -> Boolean? = { true }, val turnOnNfc: () -> Unit = {}, /** The camera, reading. Null: there's none, or it's not allowed. */ val camera: @Composable () -> (@Composable ((List<Seen>, String?) -> Unit) -> Unit)? = { null }, val page: @Composable (String, (Site) -> Unit) -> Unit = { u, see -> Browser(u, see) }, val rated: () -> Unit = {})
 private class Notice(val text: String, val action: String, val run: () -> Unit)
 
+private fun place(depth: Int, p: Page) = "$depth $p"
+
 @Composable fun Shell(k: Kitchen, nav: Nav) {
     val lib by k.repo.library.collectAsState(); val brew by k.holder.brew.collectAsState(); val last by k.holder.last.collectAsState(); val link by k.scale.link.collectAsState()
     var stop by remember { mutableStateOf(false) }; var notice by remember { mutableStateOf<Notice?>(null) }; var filters by remember { mutableStateOf(Filters()) }; val kept = rememberSaveableStateHolder()
+    // a page that was left starts over next time. The tabs keep their place.
+    val open = remember { mutableSetOf<String>() }
+    LaunchedEffect(nav.stack) { val now = nav.stack.mapIndexed { i, p -> place(i + 1, p) }.toSet(); (open - now).forEach(kept::removeState); open.clear(); nav.stack.forEachIndexed { i, p -> if (p !in TABS) open += place(i + 1, p) } }
     val day by produceState(Instant.ofEpochMilli(k.now()).atZone(ZoneId.systemDefault()).toLocalDate()) { while (true) { value = Instant.ofEpochMilli(k.now()).atZone(ZoneId.systemDefault()).toLocalDate(); delay(30_000) } }
     LaunchedEffect(notice) { if (notice != null) { delay(7000); notice = null } }; LaunchedEffect(brew?.live) { if (brew?.live != true) stop = false }
     fun launch(f: suspend () -> Unit) { k.scope.launch { f() } }
@@ -76,7 +82,7 @@ private class Notice(val text: String, val action: String, val run: () -> Unit)
     val running = brew?.takeIf { it.live }; val room = if (strip && (running != null || last != null || notice != null)) 84.dp else 0.dp
     Box(Modifier.fillMaxSize().background(C.black).safeDrawingPadding(), Alignment.TopCenter) { Column(Modifier.fillMaxSize().widthIn(max = 640.dp)) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            kept.SaveableStateProvider("${nav.stack.size} $page") { when (page) {
+            kept.SaveableStateProvider(place(nav.stack.size, page)) { when (page) {
                 Page.Coffees -> CoffeesPage(lib, day, room, { on -> launch { k.repo.settings { it.copy(showFreezer = on) } } }, { nav.go(Page.New()) }, { nav.go(Page.Archive) }) { nav.go(Page.One(it)) }
                 Page.Archive -> ArchivePage(lib, nav::back, room) { nav.go(Page.One(it)) }
                 Page.Brews -> BrewsPage(lib, filters, day, room, { filters = it }, { nav.go(Page.Filter) }, { nav.go(Page.One(it)) }) { nav.go(Page.Brew(it)) }

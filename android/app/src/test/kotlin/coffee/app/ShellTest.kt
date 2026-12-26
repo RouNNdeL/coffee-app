@@ -78,6 +78,16 @@ class ShellTest {
         scan("NEWNEWAA"); see("This tag isn't on a bag yet"); tap("New coffee"); assertEquals(Page.New("NEWNEWAA"), nav.page)
     }
 
+    private fun name() = c.onAllNodes(hasSetTextAction()).onFirst()
+    @Test fun `a coffee that wasn't added is forgotten`() {
+        fun blank() { see("Roast date"); assertEquals(0, c.onAllNodesWithText("Peru Cajamarca").fetchSemanticsNodes().size); assertTrue(c.onAllNodesWithText("No date").fetchSemanticsNodes().isEmpty()) }
+        open(); tap("New"); see("Roast date"); name().performTextInput("Peru Cajamarca"); tap("No date on the bag"); see("No date"); tap("Country"); tap("Peru"); see("Peru Cajamarca"); tap("← Back"); see("Coffees"); tap("New"); blank()
+        name().performTextInput("Peru Cajamarca"); backKey(); see("Coffees"); tap("New"); blank()
+        name().performTextInput("Peru Cajamarca"); tap("No date on the bag"); tap("Bag weight"); tap("250 g"); tap("Save"); until("a tag is wanted") { k.tags.wanted }; scan("PERUAAAA"); until("its page") { nav.page is Page.One }; nav.tab(Page.Coffees); tap("New"); blank()
+    }
+    @Test fun `what's typed stays while another page is on top`() {
+        open(); tap("New"); name().performTextInput("Peru Cajamarca"); nav.go(Page.One(1)); see("Split"); backKey(); see("Peru Cajamarca")
+    }
     @Test fun `adding a coffee, with its tag`() {
         open(); tap("New"); see("Roast date"); c.picture("app/30-new"); c.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Peru Cajamarca"); tap("Country"); see("Search"); c.picture("app/30b-country"); c.onNodeWithContentDescription("Search").performTextInput("per"); tap("Peru"); see("Roast date"); tap("Variety"); c.picture("app/30c-variety"); tap("Caturra"); c.onNodeWithContentDescription("Search").performTextInput("geisha"); tap("Gesha"); c.picture("app/30d-two"); tap("Done"); see("Caturra, Gesha"); tap("Region"); c.picture("app/30e-region"); c.onNodeWithContentDescription("Search").performTextInput("villa rica"); assertEquals(0, c.onAllNodesWithText("Kiambu").fetchSemanticsNodes().size); c.onNodeWithText("Not on the list").assertDoesNotExist(); c.onNode(hasText("Villa Rica") and hasClickAction()).performClick(); c.waitForIdle(); c.onNode(hasContentDescription("Altitude")).performScrollTo().performTextInput("1750 m"); c.onNode(hasContentDescription("Altitude up to")).performTextInput("1900")
         c.onNodeWithText("Save").assertIsNotEnabled(); c.onNodeWithText("No date on the bag").performScrollTo(); tap("No date on the bag"); c.onNodeWithText("Bag weight").performScrollTo(); tap("Bag weight"); see("Other"); c.picture("app/31-weight"); tap("250 g"); c.picture("app/32-new-filled"); tap("Save"); see("Scan tag"); c.picture("app/33-scan"); until("a tag is wanted") { k.tags.wanted }
