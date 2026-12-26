@@ -28,6 +28,8 @@ fun LocalDate.near(today: LocalDate) = when (this) { today -> "Today"; today.min
 fun LocalDate.dayName(today: LocalDate) = when (this) { today -> "today"; today.minusDays(1) -> "yesterday"; else -> short() }
 fun monthTitle(m: Int, today: LocalDate) = MONTHS[m % 12] + if (m / 12 == today.year) "" else " ${m / 12}"
 val BrewRow.date: LocalDate get() = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()
+/** Not rated, and older than yesterday: it can still be rated, but doesn't ask for it any more. */
+fun BrewRow.letGo(today: LocalDate) = rating == null && date < today.minusDays(1)
 val BrewRow.grindText get() = grinder.scale.text(grind)
 val CoffeeView.last get() = brews.firstOrNull()
 
@@ -135,9 +137,9 @@ private fun Modifier.thread(up: Boolean, down: Boolean) = drawBehind { val x = 1
     }
     is Line.One -> { val b = l.b
         OpensOut("brew ${b.id}", Modifier.fillMaxWidth().thread(true, !l.last).tap(onClick = { openBrew(b.id) })) { Row(Modifier.fillMaxWidth().heightIn(60.dp).padding(vertical = 4.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-            Box(Modifier.background(C.black, CircleShape).padding(vertical = 5.dp)) { Circle(b.rating, 27) }
+            Box(Modifier.background(C.black, CircleShape).padding(vertical = 5.dp)) { Circle(b.rating, 27, color = if (b.letGo(today)) C.off else null) }
             Column(Modifier.weight(1f)) {
-                T(buildAnnotatedString { withStyle(SpanStyle(if (b.rating == null) C.rate else C.ink, fontWeight = W5)) { append(b.rating?.name ?: "Rate") }; if (b.words.isNotEmpty()) append(", " + b.words.joinToString().lowercase()) }, 17, C.soft)
+                T(buildAnnotatedString { withStyle(SpanStyle(if (b.letGo(today)) C.faint else if (b.rating == null) C.rate else C.ink, fontWeight = W5)) { append(b.rating?.name ?: "Rate") }; if (b.words.isNotEmpty()) append(", " + b.words.joinToString().lowercase()) }, 17, C.soft)
                 T(b.date.near(today), 14, C.faint)
             }
             Ic(b.grinder.icon, 38, C.soft)

@@ -34,7 +34,7 @@ interface StartActions { fun weigh(); fun leave(); fun all(); fun brewer(b: Brew
 private const val PER_ROW = 7
 @Composable private fun GrindMap(b: Brew, lib: Library, today: LocalDate, battery: Int?, on: StartActions, pick: (Int) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize(), Alignment.TopCenter) {
     val w = min(maxWidth.value, 430f); val h = maxHeight.value; val q = dialScale(h); val small = h < 680; val scale = b.grinder.scale; val per = scale.degrees() * PI / 180
-    val brews = lib.coffee(b.coffeeId)?.brews.orEmpty(); val list = brews.filter { it.brewer == b.brewer && it.grinder == b.grinder }; val at = list.groupBy { it.grind }
+    val brews = lib.coffee(b.coffeeId)?.brews.orEmpty(); val list = brews.filter { it.brewer == b.brewer && it.grinder == b.grinder }; val at = list.groupBy { it.grind }; val old = remember(list, today) { list.filter { it.letGo(today) }.map { it.id }.toSet() }
     var name by remember { mutableFloatStateOf(26f) }; val ringTop = 12 + name + 10; val top = max(60f, 12 + name + 38)
     var held by remember { mutableStateOf<Double?>(null) }; var goal by remember(b.brewer, b.grinder) { mutableIntStateOf(b.grind) }; val turn = remember(b.brewer, b.grinder) { Animatable(goal.toFloat()) }
     LaunchedEffect(goal, held, turn) { held?.let { turn.snapTo(it.toFloat()) } ?: turn.animateTo(goal.toFloat(), spring(1f, 300f)) }
@@ -51,7 +51,7 @@ private const val PER_ROW = 7
             at.forEach { (g, l) ->
                 val a = (g - turn.value) * per; val seen = ((.58 - abs(a)) / .1).coerceIn(0.0, 1.0).toFloat(); val n = min(12, l.size)
                 if (seen > 0) for (i in 0 until n) { val row = i / 6; val x = (i % 6 - (min(6, n - row * 6) - 1) / 2.0) * 10; val r = r0 + 12 - 107 * q - 3.75 - row * 10
-                    d.circle(l[i].rating, ((w / 2 + sin(a) * r + cos(a) * x) * d.density).toFloat(), ((cy - cos(a) * r + sin(a) * x) * d.density).toFloat(), 7.5f * d.density, seen, 1.5f * d.density) }
+                    d.circle(l[i].rating, ((w / 2 + sin(a) * r + cos(a) * x) * d.density).toFloat(), ((cy - cos(a) * r + sin(a) * x) * d.density).toFloat(), 7.5f * d.density, seen, 1.5f * d.density, if (l[i].id in old) C.off else null) }
             }
         }.padding(18.dp, 12.dp, 18.dp, 10.dp), Arrangement.spacedBy(10.dp)) {
             val density = LocalDensity.current
@@ -72,7 +72,7 @@ private const val PER_ROW = 7
                 (nearby.take(if (more) fit - 1 else fit).map { it as BrewRow? } + if (more) listOf(null) else emptyList()).chunked(PER_ROW).forEach { row ->
                     Row(Modifier.fillMaxWidth(), Arrangement.Center) { row.forEach { x ->
                         Box(Modifier.size(((w - 36) / PER_ROW).dp, 46.dp).tap(x?.let { "${it.rating?.name ?: "Not rated"}, ${it.date.dayName(today)}" } ?: "All brews", selected = x != null && x.id == sel) { if (x == null) on.all() else sel = x.id }, Alignment.Center) {
-                            if (x == null) T("+${nearby.size - fit + 1}", 17, weight = W5, font = Mono) else { if (x.id == sel) Canvas(Modifier.size(42.dp)) { drawCircle(Color.White, 19.75.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx())) }; Circle(x.rating, 31) }
+                            if (x == null) T("+${nearby.size - fit + 1}", 17, weight = W5, font = Mono) else { if (x.id == sel) Canvas(Modifier.size(42.dp)) { drawCircle(Color.White, 19.75.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx())) }; Circle(x.rating, 31, color = if (x.id in old) C.off else null) }
                         }
                     } }
                 }

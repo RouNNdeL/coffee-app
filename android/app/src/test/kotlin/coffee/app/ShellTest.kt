@@ -79,6 +79,12 @@ class ShellTest {
         probe.stop(); until("gone") { c.onAllNodesWithText("°C", substring = true).fetchSemanticsNodes().isEmpty() }
     }
 
+    @Test fun `an unrated brew asks today and the day after, then no more`() {
+        open(Page.Brews); see("December"); val today = java.time.Instant.ofEpochMilli(now()).atZone(java.time.ZoneId.systemDefault()).toLocalDate(); val b = lib.brews.first(); fun on(days: Long, h: Int, r: Rating? = null) = b.copy(rating = r, at = today.minusDays(days).atTime(h, 30).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()).letGo(today)
+        assertEquals(listOf(false, false, false, true, true), listOf(on(0, 8), on(1, 0), on(1, 23), on(2, 23), on(200, 8))); assertFalse(on(200, 8, Rating.Bad))
+        val old = lib.brews.first { it.letGo(today) }; c.onAllNodesWithText("Rate", substring = true).onFirst().performScrollTo(); c.picture("app/11b-unrated"); c.runOnUiThread { nav.go(Page.Brew(old.id)) }; tap("Great"); until("rated") { lib.brews.first { it.id == old.id }.rating == Rating.Great }
+    }
+
     @Test fun `scanning tags`() {
         open(); scan("GUJIAAAA"); until("the coffee's page") { nav.page == Page.One(2) }
         scan("FROZENAA"); until("the frozen bag") { nav.page == Page.One(1, 3) }; see("Take it out"); assertTrue(lib.bag(3)!!.isFrozen)

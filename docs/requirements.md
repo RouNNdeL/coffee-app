@@ -245,7 +245,7 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
       - Splitting: bags that were frozen before can't be split. With one open bag, Split starts right away. With several, a small popup at the Split button shows all open bags with their total days outside the freezer (before freezing plus after taking out, the same age as everywhere else). The ones that came out of the freezer are grayed out with a snowflake on the bag. A tap starts splitting that bag, a tap outside (or the phone's Back) closes it. Afterwards the large bag is the same as before.
       - The large bag is the last one used, until another is tapped or its tag is scanned.
       - (proposed) When the chosen bag is empty or completely split up, the next one takes its place.
-  - A brew without a rating shows a dashed circle and "Rate".
+  - A brew without a rating shows a dashed circle and "Rate": yellow today and the day after, then gray (decided 26 Dec). A gray one can still be tapped and rated. The same goes for the circles on the grind dial.
   - The three rating circles at the top show only those ratings; the ones not picked fade, without a box around the picked one. The filter page has brewer, grinder and country, only what there are brews for, and says how many brews are left. Active filters show above the list and go away with a tap.
   - Tapping a brew opens it: rating, words, note, brewer, grinder, profile, numbers and pours. Edit changes rating, words and note.
 - **First screen without a tag** (mockup: `mockups/home/`, chosen 26 Dec as "c1"; it replaces the cards with drawn bags):
