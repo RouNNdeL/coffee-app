@@ -11,7 +11,7 @@ android {
     defaultConfig {
         applicationId = "coffee.dial"
         minSdk = 33; targetSdk = 36
-        versionCode = 1; versionName = "0.1"
+        versionCode = 2; versionName = "0.2"
     }
     // runs much smoother than the debug build; signed with this computer's key, so updates have to be built here
     buildTypes { release { signingConfig = signingConfigs.getByName("debug"); isMinifyEnabled = false } }

@@ -145,7 +145,7 @@ private class Notice(val text: String, val action: String, val run: () -> Unit)
         val battery by k.scale.battery.collectAsState()
         StartScreen(b, lib, day, battery?.takeIf { link == Link.On }, object : StartActions {
             override fun weigh() { k.ready(); k.holder.next() }; override fun leave() { leave() }; override fun all() { leave() }; override fun brewer(b: Brewer) = k.holder.gear(brewer = b); override fun grinder(g: Grinder) = k.holder.gear(grinder = g)
-            override fun profile(p: Profile) = k.holder.profile(p); override fun edit(p: Profile) = nav.go(Page.Pours(p.id))
+            override fun grind(n: Int) = k.holder.grind(n); override fun profile(p: Profile) = k.holder.profile(p); override fun edit(p: Profile) = nav.go(Page.Pours(p.id))
         })
     } else { val ask by k.holder.askEmpty.collectAsState(); val a = remember(k) { k.holder.actions { } }
         BrewScreen(b, link, lib.coffee(b.coffeeId)?.bags.orEmpty(), ask, k.now, object : BrewActions by a { override fun next() { if (link != Link.On) k.ready(); a.next() }; override fun leave() { leave() }; override fun close() { leave() } }) }
@@ -178,7 +178,7 @@ private class Notice(val text: String, val action: String, val run: () -> Unit)
     var done by remember { mutableStateOf(false) }; var other by remember { mutableStateOf<Pair<Bag, String>?>(null) }; val name = lib.coffee(s.bag.coffeeId)?.coffee?.name.orEmpty()
     val on = object : SplitActions {
         override fun stop() { if (s.made.isEmpty()) { nav.back(); k.splitter.stop() } else { k.splitter.pause(); done = true } }
-        override fun keep() = k.splitter.save(null); override fun connect() { k.ready(); k.scale.connect() }
+        override fun tare() = k.splitter.tare(); override fun keep() = k.splitter.save(null); override fun connect() { k.ready(); k.scale.connect() }
         override fun done(empty: Boolean) { if (empty) k.scope.launch { k.repo.empty(s.bag.id) }; nav.back(); k.splitter.stop() }
     }
     BackHandler { if (done) on.done(false) else if (other != null) other = null else on.stop() }

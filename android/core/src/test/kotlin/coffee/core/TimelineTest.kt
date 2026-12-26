@@ -30,6 +30,14 @@ class FillingTest {
         on(3.6, .8); pour(0.0, 50.0); on(50.0); on(-3.6); assertEquals(500, f.shown); assertTrue(f.canSave)
         assertEquals(500, f.saved()); assertFalse(f.canSave); on(-3.6, .5); assertEquals(Fill.Wait, f.phase); assertEquals(2, tares); on(0.0); on(3.5, .8); assertEquals(3, tares); assertEquals(Fill.Fill, f.phase)
     }
-    @Test fun `coffee poured before the bag was noticed isn't tared away`() { on(31.0); assertEquals(0, tares); assertEquals(310, f.shown) }
+    @Test fun `coffee poured before the bag was noticed isn't tared away`() { on(0.0); pour(0.0, 31.0); on(31.0); assertEquals(0, tares); assertEquals(310, f.shown) }
+    @Test fun `a bowl with its bag is tared, and stays for the next bag`() {
+        on(0.0); on(183.6, .8); assertEquals(1, tares); on(0.0); pour(0.0, 50.0); on(50.2); assertEquals(Fill.Scan, f.phase); assertEquals(502, f.shown); assertEquals(1, tares)
+        on(-2.4, 1.0); assertEquals(502, f.shown); f.saved(); on(-2.4, .5); assertEquals(Fill.Wait, f.phase); on(0.0); on(2.4, .8); assertEquals(3, tares); on(0.0); pour(0.0, 48.0); on(48.0); assertEquals(480, f.shown)
+    }
+    @Test fun `first the bowl, then the bag into it`() { on(180.0, .8); on(0.0); on(2.4, .8); assertEquals(2, tares); on(0.0); pour(0.0, 4.0); on(4.0, 3.0); assertEquals(2, tares); assertEquals(40, f.shown) }
+    @Test fun `the bowl is lifted to put the next bag in`() { on(180.0, .8); on(0.0); pour(0.0, 50.0); on(50.0); f.saved(); on(-180.0, .5); on(0.0); on(182.4, .8); assertEquals(3, tares); assertEquals(Fill.Fill, f.phase); on(0.0); assertEquals(0, f.shown) }
+    @Test fun `a bag that weighs next to nothing keeps its coffee when it's lifted`() { on(180.0, .8); on(0.0); pour(0.0, 50.0); on(50.0); on(-.6); assertEquals(500, f.shown); assertTrue(f.canSave) }
+    @Test fun `the button tares anything`() { on(0.0); pour(0.0, 30.0); on(30.0); f.tare(); assertEquals(Fill.Taring, f.phase); f.tared(true); assertEquals(Fill.Fill, f.phase); on(0.0); assertEquals(0, f.shown); f.tare(); f.tared(true); assertEquals(Fill.Wait, f.phase) }
     @Test fun `a tare that failed is tried again`() { repeat(8) { if (f.read(36)) f.tared(false) }; assertEquals(Fill.Wait, f.phase); on(3.6, .8); assertEquals(Fill.Fill, f.phase) }
 }

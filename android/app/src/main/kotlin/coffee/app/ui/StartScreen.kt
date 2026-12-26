@@ -23,9 +23,9 @@ import coffee.core.*
 import java.time.LocalDate
 import kotlin.math.*
 
-interface StartActions { fun weigh(); fun leave(); fun all(); fun brewer(b: Brewer); fun grinder(g: Grinder); fun profile(p: Profile); fun edit(p: Profile) }
+interface StartActions { fun weigh(); fun leave(); fun all(); fun brewer(b: Brewer); fun grinder(g: Grinder); fun profile(p: Profile); fun grind(n: Int); fun edit(p: Profile) }
 
-/** The grind map of this coffee, and what to brew with. Nothing is measured here. */
+/** The grind map of this coffee, and what to brew with. Turning it sets the grind, which can still change later. */
 @Composable fun StartScreen(b: Brew, lib: Library, today: LocalDate, battery: Int?, on: StartActions) {
     var pick by remember { mutableIntStateOf(-1) }
     if (pick >= 0) { androidx.activity.compose.BackHandler { pick = -1 }; PickPage(pick, b, lib, on) { pick = -1 } } else FixedText { GrindMap(b, lib, today, battery, on) { pick = it } }
@@ -38,6 +38,8 @@ private const val PER_ROW = 7
     var name by remember { mutableFloatStateOf(26f) }; val ringTop = 12 + name + 10; val top = max(60f, 12 + name + 38)
     var held by remember { mutableStateOf<Double?>(null) }; var goal by remember(b.brewer, b.grinder) { mutableIntStateOf(b.grind) }; val turn = remember(b.brewer, b.grinder) { Animatable(goal.toFloat()) }
     LaunchedEffect(goal, held, turn) { held?.let { turn.snapTo(it.toFloat()) } ?: turn.animateTo(goal.toFloat(), spring(1f, 300f)) }
+    fun set(n: Int) { goal = n.coerceIn(scale.range); on.grind(goal) }
+    val from = remember(lib, b.coffeeId, b.brewer, b.grinder) { lib.start(b.coffeeId, b.brewer, b.grinder) }
     val here = turn.value.roundToInt().coerceIn(scale.range); val nearby = at[here].orEmpty(); var sel by remember(here, b.brewer, b.grinder) { mutableStateOf(nearby.firstOrNull()?.id) }
     val fade = remember { Animatable(1f) }; LaunchedEffect(here) { fade.snapTo(0f); fade.animateTo(1f, tween(180, easing = LinearEasing)) }
     val paint = rememberDial(); val ring = Ring(turn.value.toDouble(), scale.degrees(), 1.0, 1.0, min = scale.range.first.toDouble(), max = scale.range.last.toDouble(), grind = scale)
@@ -54,15 +56,15 @@ private const val PER_ROW = 7
         }.padding(18.dp, 12.dp, 18.dp, 10.dp), Arrangement.spacedBy(10.dp)) {
             val density = LocalDensity.current
             Box(Modifier.fillMaxWidth().padding(40.dp, 4.dp, 40.dp, 0.dp).onSizeChanged { name = it.height / density.density + 4 }, Alignment.TopCenter) { T(b.coffee, 17, C.mut, W6, align = TextAlign.Center, height = 1.15) }
-            val now by rememberUpdatedState(turn.value)
+            val now by rememberUpdatedState(turn.value); val put by rememberUpdatedState<(Int) -> Unit> { set(it) }
             Box(Modifier.fillMaxWidth().height(max(20f, top - ringTop + q * 107 + 35).dp).semantics { contentDescription = "Grind ${scale.text(here)}, ${nearby.size} brews" }.pointerInput(scale, w, top, ringTop) {
                 fun angle(o: Offset) = atan2(o.x / density.density + 18 - w / 2, top + w * RIM - ringTop - o.y / density.density).toDouble()
                 fun near(x: Double) = x.coerceIn(scale.range.first - .4, scale.range.last + .4)
                 awaitEachGesture {
                     val d = awaitFirstDown(); var a0 = 0.0; var v0 = 0.0
                     val go = awaitHorizontalTouchSlopOrCancellation(d.id) { c, _ -> c.consume(); a0 = angle(c.position); v0 = now.toDouble() }
-                    if (go == null) { val up = currentEvent.changes.firstOrNull { it.id == d.id }; if (up != null && !up.pressed && !up.isConsumed) goal = near(now + angle(d.position) / per).roundToInt().coerceIn(scale.range) }
-                    else { horizontalDrag(go.id) { held = near(v0 - (angle(it.position) - a0) / per); it.consume() }; held?.let { goal = it.roundToInt().coerceIn(scale.range) }; held = null }
+                    if (go == null) { val up = currentEvent.changes.firstOrNull { it.id == d.id }; if (up != null && !up.pressed && !up.isConsumed) put(near(now + angle(d.position) / per).roundToInt()) }
+                    else { horizontalDrag(go.id) { held = near(v0 - (angle(it.position) - a0) / per); it.consume() }; held?.let { put(it.roundToInt()) }; held = null }
                 }
             })
             val rows = min(if (h >= 800) 3 else if (h >= 720) 2 else 1, ceil((at.values.maxOfOrNull { it.size } ?: 0) / PER_ROW.toFloat()).toInt()); val fit = rows * PER_ROW; val more = nearby.size > fit
@@ -75,7 +77,7 @@ private const val PER_ROW = 7
                     } }
                 }
             }
-            Box(Modifier.fillMaxWidth().heightIn(if (list.isEmpty()) 60.dp else 82.dp), Alignment.TopCenter) { Result(nearby.find { it.id == sel }, b, brews, list, today) }
+            Box(Modifier.fillMaxWidth().heightIn(if (list.isEmpty()) 60.dp else 82.dp), Alignment.TopCenter) { Result(nearby.find { it.id == sel }, b, brews, list, today, from) }
             Gear(b, small, pick)
             if (battery != null && battery <= 15) T("Scale battery $battery%", 16, C.warn, modifier = Modifier.fillMaxWidth(), align = TextAlign.Center)
             Spacer(Modifier.weight(1f)); Big("Weigh beans", Modifier.fillMaxWidth(), height = if (h < 640) 46.dp else 54.dp, onClick = on::weigh)
@@ -83,7 +85,7 @@ private const val PER_ROW = 7
         Corner(R.drawable.ic_back, "Back", Modifier.align(Alignment.TopStart), on::leave)
     }
 }
-@Composable private fun Result(x: BrewRow?, b: Brew, all: List<BrewRow>, list: List<BrewRow>, today: LocalDate) {
+@Composable private fun Result(x: BrewRow?, b: Brew, all: List<BrewRow>, list: List<BrewRow>, today: LocalDate, from: Start?) {
     if (x != null) Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(bottom = 5.dp).heightIn(32.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             T(x.rating?.name ?: "Not rated", 18, weight = W6)
@@ -94,7 +96,7 @@ private const val PER_ROW = 7
     } else if (list.isNotEmpty()) T("No brews", 19)
     else Column(horizontalAlignment = Alignment.CenterHorizontally) {
         T(if (all.isEmpty()) "First brew of this coffee" else "No brews with these yet", 19, align = TextAlign.Center)
-        b.grindFrom?.let { T("${b.grinder.scale.text(b.grind)} was the last grind, for $it", 15, C.mut, align = TextAlign.Center, modifier = Modifier.padding(top = 3.dp)) }
+        from?.grindFrom?.let { T("${b.grinder.scale.text(from.grind)} was the last grind, for $it", 15, C.mut, align = TextAlign.Center, modifier = Modifier.padding(top = 3.dp)) }
     }
 }
 @Composable private fun Gear(b: Brew, small: Boolean, pick: (Int) -> Unit) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(if (small) 6.dp else 8.dp)) {

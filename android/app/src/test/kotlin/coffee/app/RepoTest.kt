@@ -31,6 +31,11 @@ class RepoTest {
         Brew(c, "Kenya Kiambu", bag, Brewer.V60, Grinder.Ode2, Profile.defaults[0], 16, 60, 93, step = Step.Done, parts = parts, weighed = parts.sumOf { it.tenths }, dose = parts.sumOf { it.tenths } - 5,
             mixed = Mixed(2350, 63), kettleAt = kettle, track = Track(phase = Phase.Ended, t0 = 1, starts = listOf(0.0, 35.0), stops = listOf(9.0, 45.0), totals = listOf(46.0, 90.0), ended = Ended(120.0, 900, false)))
 
+    @Test fun `beans from two bags are as old as the older ones`() = run {
+        val c = kenya(); val young = bagOf(c); val old = repo.addBag(c, 2500, LocalDate.of(2026, 11, 20), null)
+        assertEquals(36, repo.save(brew(c, young.id, listOf(Part(young.id, 120), Part(old, 35)))).ageDays)
+        assertEquals(12, repo.save(brew(c, young.id, listOf(Part(young.id, 20), Part(repo.addBag(c, 2500, null, null), 135)))).ageDays)
+    }
     @Test fun `a brew takes its beans off the bag and is saved once`() = run {
         val c = kenya(); val b = bagOf(c); val r = repo.save(brew(c, b.id)); repo.save(brew(c, b.id).copy(savedId = r.id))
         val l = lib { it.brews.isNotEmpty() && it.bag(b.id)!!.usedTenths > 0 }

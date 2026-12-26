@@ -61,7 +61,9 @@ class ShellTest {
         open(); runBlocking { repo.settings { it.copy(brewers = it.brewers + Brewer.Aeropress) } }; tap("Kenya Kiambu Gititu Peaberry"); tap("Brew"); see("Weigh beans"); c.picture("app/21-start"); assertEquals(Page.Flow, nav.page)
         press("Grinder "); see("Grinder"); c.picture("app/22-pick-grinder"); tap("Timemore C3 ESP"); until("the other grinder") { holder.brew.value!!.grinder == Grinder.C3Esp }; see("No brews with these yet"); c.picture("app/23-start-no-brews")
         press("Profile "); c.picture("app/24-pick-profile"); backKey(); see("Weigh beans"); press("Brewer "); tap("Aeropress"); until("a free pour") { holder.brew.value!!.profile.free }
-        tap("Weigh beans"); until("the beans") { holder.brew.value!!.step == Step.Beans && scale.link.value == Link.On }; dot.load = 182.0; until("the cup") { scale.weight.value.let { it != null && it.tenths > 1800 } }; holder.tare(); until("tared") { holder.brew.value!!.tared }; dot.load = 197.2; until("beans") { holder.brew.value!!.live && holder.brew.value!!.hold.shown == 152 }; backKey(); assertEquals(Page.One(1), nav.page); see("Peaberry"); c.picture("app/25-strip")
+        press("Grinder "); tap("Fellow Ode Gen 2"); until("the Ode") { holder.brew.value!!.grinder == Grinder.Ode2 }
+        c.onNodeWithContentDescription("Grind 4", substring = true).performTouchInput { swipe(center, center.copy(x = center.x - 200), 400) }; until("the dial sets the grind") { holder.brew.value!!.grind > 14 }; val grind = holder.brew.value!!.grind; c.picture("app/27-turned")
+        tap("Weigh beans"); assertEquals(grind, holder.brew.value!!.grind); until("the beans") { holder.brew.value!!.step == Step.Beans && scale.link.value == Link.On }; dot.load = 182.0; until("the cup") { scale.weight.value.let { it != null && it.tenths > 1800 } }; holder.tare(); until("tared") { holder.brew.value!!.tared }; dot.load = 197.2; until("beans") { holder.brew.value!!.live && holder.brew.value!!.hold.shown == 152 }; backKey(); assertEquals(Page.One(1), nav.page); see("Peaberry"); c.picture("app/25-strip")
         tap("Brew"); assertEquals(Page.Flow, nav.page); backKey(); press("Stop this brew"); c.picture("app/26-stop"); tap("Beans used"); until("no brew") { holder.brew.value == null }; until("the beans are off the bag") { lib.bag(1)!!.usedTenths == 1020 + 152 }
     }
 
@@ -86,7 +88,7 @@ class ShellTest {
     @Test fun `splitting a bag for the freezer`() {
         open(Page.One(2)); tap("Split"); assertEquals(Page.Split, nav.page); until("the scale") { scale.link.value == Link.On }; c.picture("app/40-split")
         dot.load = 3.6; until("the bag is tared") { k.splitter.state.value!!.phase == Fill.Fill }; dot.load = 53.9; until("ready to scan") { k.splitter.state.value!!.run { phase == Fill.Scan && canSave } }; c.picture("app/41-scan-tag"); until("a tag is wanted") { k.tags.wanted }
-        scan("SMALLAAA"); until("saved") { lib.coffee(2)!!.frozen.size == 1 }; dot.load = 0.0; until("the next bag") { k.splitter.state.value!!.phase == Fill.Wait }; dot.load = 3.4; until("tared again") { k.splitter.state.value!!.phase == Fill.Fill }; dot.load = 52.0
+        scan("SMALLAAA"); until("saved") { lib.coffee(2)!!.frozen.size == 1 }; dot.load = 0.0; until("the next bag") { k.splitter.state.value!!.phase == Fill.Wait }; dot.load = 183.4; until("tared again, now in a bowl") { k.splitter.state.value!!.phase == Fill.Fill }; dot.load = 232.0
         until("full") { k.splitter.state.value!!.canSave && k.splitter.state.value!!.shown > 480 }; tap("Save without tag"); until("two bags") { lib.coffee(2)!!.frozen.size == 2 }; c.picture("app/42-two-bags"); tap("Finish"); see("Into the freezer"); c.picture("app/43-split-done"); tap("Done"); assertEquals(Page.One(2), nav.page)
         lib.coffee(2)!!.run { assertEquals("SMALLAAA", frozen.minBy { it.id }.tag); assertEquals(9960 - 503 - 486, large!!.leftTenths) }
     }

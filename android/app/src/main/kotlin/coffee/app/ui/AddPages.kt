@@ -94,7 +94,7 @@ interface NewActions { fun back(); fun known(name: String, then: (CoffeeView?) -
     Spacer(Modifier.weight(1f)); Big("It's empty, use it again", Modifier.fillMaxWidth()) { reuse(true) }; Spacer(Modifier.height(10.dp)); Big("Use another bag", Modifier.fillMaxWidth(), false) { reuse(false) }
 }
 
-interface SplitActions { fun stop(); fun keep(); fun connect(); fun done(empty: Boolean) }
+interface SplitActions { fun tare(); fun stop(); fun keep(); fun connect(); fun done(empty: Boolean) }
 private const val FAILED = "The tag couldn't be written, hold it still"
 private val SPLIT_ICONS = listOf(R.drawable.ic_split_bag, R.drawable.ic_step_bean, R.drawable.ic_split_tag); private val SPLIT_COLORS = listOf(Color(0xFFC9C6C3), Color(0xFFC4875A), Color(0xFF8FC1F0))
 /** Filling small bags for the freezer. The scale shows what's in the bag; scanning its tag saves it. */
@@ -110,9 +110,12 @@ private val SPLIT_ICONS = listOf(R.drawable.ic_split_bag, R.drawable.ic_step_bea
                 Spacer(Modifier.weight(1f)); val mono = LocalContext.current; val p = remember { Paint().apply { typeface = androidx.core.content.res.ResourcesCompat.getFont(mono, R.font.mono_medium); textSize = 100f } }
                 T(unit(if (linked) grams(s.shown) else if (s.shown > 0) grams(s.shown) else "–", "g", .36.em), minOf(104f, (w - 80) / (4 * p.measureText("0") + 60) * 100), if (linked) C.ink else C.dim, W5, Modifier.fillMaxWidth(), Mono, TextAlign.Center, 1.0, -.06, 1)
                 Spacer(Modifier.weight(1f))
-                @OptIn(ExperimentalLayoutApi::class) FlowRow(Modifier.fillMaxWidth().padding(bottom = 16.dp), Arrangement.spacedBy(9.dp), Arrangement.spacedBy(9.dp), itemVerticalAlignment = Alignment.Bottom) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), Arrangement.spacedBy(10.dp), Alignment.Bottom) {
+                @OptIn(ExperimentalLayoutApi::class) FlowRow(Modifier.weight(1f), Arrangement.spacedBy(9.dp), Arrangement.spacedBy(9.dp), itemVerticalAlignment = Alignment.Bottom) {
                     val left = wholeGrams(s.left); Box(Modifier.size(74.dp, 80.dp), Alignment.Center) { Pouch(left.coerceAtLeast(0) / wholeGrams(s.bag.startTenths).coerceAtLeast(1).toFloat(), Modifier.fillMaxSize()); T(if (left < 0) "+${-left}" else "$left", 20, weight = W5, font = Mono, modifier = Modifier.padding(top = 20.dp)) }
                     s.made.forEach { MiniBag(wholeGrams(it), true) }
+                }
+                if (linked && s.phase != Fill.Saved) Small("Tare", Modifier.width(88.dp), color = Color(0xFF2A2A2E), size = 17, height = 54.dp, onClick = on::tare)
                 }
                 if (failed) T(FAILED, 17, C.warn, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp), align = TextAlign.Center)
                 if (!linked) Big(if (link == Link.Connecting) "Connecting" else "Connect scale", Modifier.fillMaxWidth().padding(bottom = 10.dp), enabled = link == Link.Off, onClick = on::connect)

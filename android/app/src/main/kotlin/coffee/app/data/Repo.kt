@@ -73,7 +73,9 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     suspend fun save(b: Brew): BrewRow = db.withTransaction {
         b.savedId?.let { rows.brew(it) }?.let { return@withTransaction it }
         val at = now(); val e = b.track?.ended ?: Ended(0.0, 0, false); val used = take(b, at)
-        val main = used.maxByOrNull { it.tenths }?.let { rows.bag(it.bagId) }?.bag()
+        val bags = used.sortedByDescending { it.tenths }.mapNotNull { rows.bag(it.bagId)?.bag() }
+        // from two bags: the older one counts
+        val main = bags.maxByOrNull { it.ageDays(today(at)) ?: -1 }
         val row = BrewRow(
             coffeeId = b.coffeeId, at = at, brewer = b.brewer, grinder = b.grinder, grind = b.grind, profile = b.profile,
             dose = b.dose ?: 0, purge = b.purge, ground = b.ground, strength = b.strength, mixed = b.mixed?.strength, leftover = b.mixed?.leftover == true,

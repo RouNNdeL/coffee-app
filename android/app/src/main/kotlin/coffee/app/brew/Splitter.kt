@@ -21,6 +21,7 @@ class Splitter(private val repo: Repo, private val scale: Scale, private val sco
         job = scope.launch { scale.events.collect { (_, e) -> if (e is DotEvent.Weight && !scale.busy && scale.link.value == Link.On) { if (fill.read(e.tenths)) { show(); launch { fill.tared(scale.tare()); show() } } else show() } } }
     }
     private fun show() { _state.update { it?.copy(phase = fill.phase, shown = fill.shown, canSave = fill.canSave && scale.link.value == Link.On) } }
+    fun tare() { if (_state.value == null || job == null || scale.busy || scale.link.value != Link.On) return; fill.tare(); show(); scope.launch { fill.tared(scale.tare()); show() } }
     /** Saves what's in the bag, with its tag or without. */
     fun save(tag: String?) {
         val s = _state.value ?: return; if (!fill.canSave || scale.link.value != Link.On) return
