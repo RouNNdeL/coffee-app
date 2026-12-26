@@ -7,12 +7,12 @@ import kotlin.math.roundToInt
 
 /** A line of text the camera sees, and where. */
 data class Seen(val text: String, val left: Float, val top: Float, val right: Float, val bottom: Float) { val height get() = bottom - top }
-enum class Info { Name, Date, Weight, Taste, Process, Country, Region, Farm, Variety, Altitude, Harvest, Roaster, RoastedFor, Decaf }
+enum class Info { Name, Date, Weight, Taste, Process, Country, Region, Farm, Variety, Altitude, Harvest, Roaster, RoastedFor, Score, Decaf }
 /** [value]: a date as 2026-12-14, a weight in grams, otherwise text. */
 data class Hit(val info: Info, val value: String, val at: Seen)
 
 /** What an opened web page shows. [brand] is who made it, if the page says so. */
-data class Site(val title: String, val name: String = "", val brand: String = "", val about: String = "", val lines: List<Seen> = emptyList())
+data class Site(val title: String, val name: String = "", val brand: String = "", val about: String = "", val lines: List<Seen> = emptyList(), val host: String = "", val category: String = "")
 
 /** Lowercase without accents: "Nariño" and "NARINO" are the same. */
 fun plain(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").replace('ł', 'l').replace('Ł', 'L').replace('’', '\'').lowercase()
@@ -28,12 +28,15 @@ class Label(private val today: LocalDate, names: List<String> = emptyList(), roa
         // "Region: Huila", or "REGION" with the value beside or below it
         for (l in lines) {
             val m = LABEL.find(plain(l.text)) ?: continue; val info = LABELS.getValue(m.groupValues[1]); val rest = l.text.drop(m.range.last + 1).trim(' ', ':', '-', '–', '|', '.')
+                .replace(Regex("^\\([^)]*\\)[\\s:]*"), "") // "Score (SCA)"
             val colon = m.groupValues[2].isNotBlank()
             // "Roast: Omni" isn't a date
             if (info == Info.Date) FOR[plain(rest.substringBefore('(')).trim()]?.let { add(Info.RoastedFor, it, l); used += l }
             if (rest.isEmpty()) { val v = beside(l, lines) ?: continue; used += l
                 // taste words often stand below each other
                 val more = if (info == Info.Taste) lines.drop(lines.indexOf(v) + 1).takeWhile { val w = words(it.text); w.size in 1..3 && w.any(::flavour) } else emptyList()
+                // below a bare heading may stand another heading: only a process that's known counts
+                if (info == Info.Process && process(v.text) == null) continue
                 value(info, (listOf(v) + more).joinToString { it.text })?.let { add(info, it, v); used += v; used += more } }
             else if (colon || rest.split(' ').size <= 4 && value(info, rest) != null && info in LISTED) { value(info, rest)?.let { add(info, it, l); used += l } }
         }
@@ -43,6 +46,7 @@ class Label(private val today: LocalDate, names: List<String> = emptyList(), roa
             date(l.text)?.takeIf { !BEST_BEFORE.containsMatchIn(p) }?.let { add(Info.Date, "$it", l); used += l }
             weight(l.text)?.let { add(Info.Weight, "$it", l); used += l }
             altitude(l.text)?.let { add(Info.Altitude, it, l); used += l }
+            score(l.text)?.let { add(Info.Score, it, l); used += l }
             if (DECAF.containsMatchIn(p)) add(Info.Decaf, "Decaf", l)
             FOR[p.trim()]?.let { add(Info.RoastedFor, it, l); used += l }
             roasters[p.trim()]?.let { add(Info.Roaster, it, l); used += l } ?: if (n <= 5 && ROASTER.containsMatchIn(p)) { add(Info.Roaster, tidy(l.text), l); used += l } else Unit
@@ -54,8 +58,11 @@ class Label(private val today: LocalDate, names: List<String> = emptyList(), roa
     }
 
     private fun beside(l: Seen, all: List<Seen>): Seen? {
-        val free = all.filter { it !== l && LABEL.find(plain(it.text))?.let { m -> m.value.length == plain(it.text).length } != true }
-        return free.filter { it.left >= l.right - l.height && it.left - l.right < l.height * 12 && minOf(it.bottom, l.bottom) - maxOf(it.top, l.top) > .5f * minOf(it.height, l.height) }.minByOrNull { it.left }
+        fun heading(x: Seen): Boolean { val p = plain(x.text).replace(Regex("\\s*\\([^)]*\\)\\s*:?$"), "").trim(); return LABEL.find(p)?.value?.length == p.length }
+        val heads = all.filter(::heading); val free = all.filter { it !== l && it !in heads }
+        // in a row of columns a value belongs to the heading above it, not to the one on its left
+        fun owned(v: Seen) = heads.any { it !== l && minOf(it.right, v.right) > maxOf(it.left, v.left) && abs(v.top - it.bottom) < v.height * .7f }
+        return free.filter { it.left >= l.right - l.height && it.left - l.right < l.height * 12 && minOf(it.bottom, l.bottom) - maxOf(it.top, l.top) > .5f * minOf(it.height, l.height) && !owned(it) }.minByOrNull { it.left }
             ?: free.filter { it.top >= l.bottom - l.height * .5f && it.top - l.bottom < l.height * 1.8f && minOf(it.right, l.right) > maxOf(it.left, l.left) }
                 // in columns the value starts where its heading does
                 .let { c -> val row = c.minOfOrNull { it.top } ?: return null; c.filter { it.top < row + it.height * .5f }.minByOrNull { abs(it.left - l.left) } }
@@ -65,7 +72,7 @@ class Label(private val today: LocalDate, names: List<String> = emptyList(), roa
         Info.Date -> date(s)?.toString(); Info.Weight -> weight(s)?.toString(); Info.Altitude -> altitude(s) ?: s.trim().takeIf { t -> t.count(Char::isDigit) >= 3 }
         Info.Country -> country(s); Info.Region -> s.split(',').filter { country(it) == null }.joinToString(",").let(::tidy)
         Info.Process -> process(s) ?: tidy(s); Info.Variety -> varieties(s) ?: tidyList(s); Info.Taste -> tidyList(s)
-        Info.RoastedFor -> FOR[plain(s).trim()]; else -> tidy(s)
+        Info.Score -> points(s); Info.RoastedFor -> FOR[plain(s).trim()]; else -> tidy(s)
     }
 
     /** The largest text that isn't something else. A coffee from the library is recognised wherever its words stand. */
@@ -90,16 +97,21 @@ class Label(private val today: LocalDate, names: List<String> = emptyList(), roa
         // what the title says is surer than what stands somewhere on the page
         country(s.title)?.let { c -> hits.removeAll { it.info == Info.Country }; add(Info.Country, c) }
         process(s.title)?.let { p -> val h = hits.find { it.info == Info.Process }; if (h == null) add(Info.Process, p) }
-        val by = s.brand.ifBlank { s.name }.replace(Regex("(?i)\\s*(online)?\\s*(shop|store|sklep)$"), ""); add(Info.Roaster, by.takeIf { it.length in 2..40 }?.let(::tidy)); add(Info.Weight, weight(s.title)?.toString())
-        if (hits.none { it.info == Info.RoastedFor }) add(Info.RoastedFor, words(s.title).let { w -> val f = "filter" in w || "przelew" in w; val e = "espresso" in w; if (f && e || "omni" in w) "Filter and espresso" else if (f) "Filter" else if (e) "Espresso" else null })
+        val by = s.brand.ifBlank { shop(s) }.replace(Regex("(?i)\\s*(online)?\\s*(shop|store|sklep)$"), ""); add(Info.Roaster, by.takeIf { it.length in 2..40 }?.let(::tidy)); add(Info.Weight, (weight(s.title) ?: lines.filter { ONLY_WEIGHT.matches(it.text.trim()) }.mapNotNull { weight(it.text) }.distinct().singleOrNull())?.toString())
+        if (hits.none { it.info == Info.RoastedFor }) add(Info.RoastedFor, words(s.title + " " + s.category).let { w -> val f = w.any { it == "filter" || it == "filtr" || it.startsWith("przelew") }; val e = "espresso" in w; if (f && e || "omni" in w) "Filter and espresso" else if (f) "Filter" else if (e) "Espresso" else null })
         if (DECAF.containsMatchIn(plain(s.title))) add(Info.Decaf, "Decaf")
         val text = listOf(s.about) + lines.map { it.text }
-        for (t in text) { if (hits.any { it.info == Info.Taste }) break; OF.find(t)?.groupValues?.get(1)?.takeIf { x -> words(x).any(::flavour) && x.length <= 90 }?.let { x -> add(Info.Taste, tidyList(x), lines.find { it.text == t } ?: at) } }
+        // the one that names most
+        text.mapNotNull { t -> OF.find(t)?.groupValues?.get(1)?.split(CLAUSE)?.first()?.takeIf { x -> words(x).any(::flavour) && x.length <= 90 }?.let { t to it } }.maxByOrNull { (_, x) -> words(x).count(::flavour) }?.let { (t, x) -> add(Info.Taste, tidyList(x), lines.find { it.text == t } ?: at) }
         if (hits.none { it.info == Info.Country }) text.firstNotNullOfOrNull { t -> country(t)?.let { c -> add(Info.Country, c, lines.find { it.text == t } ?: at) } }
         if (hits.none { it.info == Info.Process }) add(Info.Process, process(s.about))
         val name = s.title.split(Regex("\\s+[|–—•-]\\s+|\\s*\\|\\s*")).filter { x -> x.isNotBlank() && listOf(s.name, s.brand).none { b -> b.isNotBlank() && plain(b).let { plain(x) == it || plain(x) in it } } && !Regex("^\\d[\\w-]*$").matches(x.trim()) }.maxByOrNull { x -> words(x).size * (if (country(x) != null) 3 else 1) } ?: s.title
         add(Info.Name, clean(name, s.brand)); return hits
     }
+    /** Long shop names carry more than the roaster's name: the part that's also in the address is it. */
+    private fun shop(s: Site): String { val w = s.name.split(' ').filter { it.isNotBlank() }; val host = plain(s.host).removePrefix("www.").substringBefore('.').filter { it.isLetterOrDigit() }
+        if (w.size < 4) return s.name; for (i in w.indices) for (j in w.size downTo i + 1) if (w.subList(i, j).joinToString("") { plain(it).filter(Char::isLetterOrDigit) } == host) return w.subList(i, j).joinToString(" ")
+        return s.name.replace(Regex("(?i)^palarnia( kawy)?\\s+"), "") }
     /** Without the weight, the brand and words like "coffee beans". */
     private fun clean(s: String, brand: String): String {
         var t = s.replace(Regex("(?i)\\b\\d+(?:[.,]\\d+)?\\s?(?:g|gr|kg|oz|grams?)\\b"), " "); if (brand.isNotBlank()) t = t.replace(Regex("(?i)^\\s*" + Regex.escape(brand) + "\\b"), " ")
@@ -127,14 +139,18 @@ class Label(private val today: LocalDate, names: List<String> = emptyList(), roa
     fun altitude(s: String): String? = Regex("(\\d[ .,']?\\d{3})(?: ?(?:-|–|—|to|~) ?(\\d[ .,']?\\d{3}))? ?(?:m\\b|masl|m\\.|meters|metres|mnpm|msnm|mamsl)").find(digits(plain(s)))?.let { m ->
         val n = m.groupValues.drop(1).filter { it.isNotEmpty() }.map { it.filter(Char::isDigit).toInt() }; if (n.all { it in 400..3000 }) n.joinToString("–") { "%,d".format(java.util.Locale.US, it) } + " m" else null }
 
+    /** 86.75, with something beside it that says what it is. Shops also give points to their customers. */
+    fun score(s: String): String? { val p = digits(plain(s)); return if (Regex("\\bq[- ]?score|\\bsca\\b|cup(ping)? score").containsMatchIn(p)) points(p) else null }
     private fun country(s: String): String? { val p = plain(s); return COUNTRIES.filter { has(p, it.key) }.minByOrNull { p.indexOf(it.key) }?.value }
-    private fun flavour(w: String) = w in FLAVOURS || w.removeSuffix("s") in FLAVOURS || w.removeSuffix("ies") + "y" in FLAVOURS
+    private fun flavour(w: String) = w in FLAVOURS || w.removeSuffix("s") in FLAVOURS || w.removeSuffix("ies") + "y" in FLAVOURS || w.length > 4 && w.dropLast(if (w.last() in "aeioy") 1 else 0) in POLISH
     private fun process(s: String): String? { val p = plain(s); return PROCESSES.firstOrNull { has(p, it.first) }?.second }
     private fun varieties(s: String): String? { val p = plain(s).replace(Regex("\\b(sl|k|f)[- ](?=\\d)"), "$1"); val all = PLAIN.filter { has(p, it.first) }; return all.filter { v -> all.none { it !== v && it.first.contains(v.first) } }.sortedBy { p.indexOf(it.first) }.joinToString { it.second }.ifEmpty { null } }
     /** Two flavours or more, and little else. */
     private fun taste(s: String): Boolean { val w = words(s); val n = w.count(::flavour); return n >= 2 && n * 2 >= w.size }
 
     companion object {
+        /** The number in a score, if it can be one. */
+        fun points(s: String) = Regex("(?<![\\d.,/-])(\\d\\d(?:[.,]\\d{1,2})?)(?![\\d%])").findAll(s).map { it.groupValues[1].replace(',', '.') }.firstOrNull { it.toDouble() in 75.0..99.9 }
         fun words(s: String) = plain(s).split(Regex("[^a-z0-9']+")).filter { it.isNotEmpty() }
         private fun has(p: String, w: String): Boolean { var i = p.indexOf(w); while (i >= 0) { if ((i == 0 || !p[i - 1].isLetterOrDigit()) && (i + w.length == p.length || !p[i + w.length].isLetterOrDigit())) return true; i = p.indexOf(w, i + 1) }; return false }
         /** The camera likes to read 0 as the letter O. */
@@ -151,17 +167,19 @@ class Label(private val today: LocalDate, names: List<String> = emptyList(), roa
         private val KEEP = setOf("AAA", "PB", "SHB", "SHG", "MCM", "MAR")
         private val LABELS = listOf(
             Info.Date to "roast date,roasted on,date of roast,date roasted,roasted,roast,rostdatum,rostung,gerostet am,gerostet,data palenia,palona,palone,palono,wypalono,wypalona", Info.Weight to "net weight,net wt,weight,netto,waga,waga netto,inhalt",
-            Info.Taste to "tasting notes,taste notes,flavour notes,flavor notes,cup notes,notes,tastes like,taste,flavours,flavors,flavour,flavor,cup profile,we taste,profil,profil smakowy,nuty smakowe,smak,geschmack,aromen",
+            Info.Taste to "tasting notes,taste notes,flavour notes,flavor notes,cup notes,notes,tastes like,taste,flavours,flavors,flavour,flavor,cup profile,we taste,profil,profil smakowy,nuty smakowe,profil sensoryczny,nuty,smak,geschmack,aromen",
             Info.Process to "processing,process,processed,processing method,obrobka,metoda obrobki,aufbereitung,proceso", Info.Country to "country,country of origin,origin,kraj,kraj pochodzenia,pochodzenie,herkunft,land,ursprung", Info.Region to "region,location,area,province,rejon,departamento",
-            Info.Farm to "farm,producer,producers,station,washing station,wet mill,mill,estate,finca,cooperative,farmer,grower,farma,plantacja,producent,produzent,farm / station", Info.Variety to "variety,varieties,varietal,varietals,cultivar,odmiana,odmiany,varietat,varietaten,sorte,variedad",
+            Info.Farm to "farm,producer,producers,station,washing station,wet mill,mill,estate,finca,cooperative,farmer,grower,farma,plantacja,producent,produzent,farm / station", Info.Score to "q score,q-score,cupping score,sca score,cup score,score,sca,punktacja sca,punktacja,ocena sca", Info.Variety to "variety,varieties,varietal,varietals,cultivar,odmiana botaniczna,odmiana,odmiany,varietat,varietaten,sorte,variedad",
             Info.Altitude to "altitude,elevation,growing altitude,wysokosc,wysokosc uprawy,hohe,anbauhohe,altura", Info.Harvest to "harvest,crop,crop year,harvested,zbiory,zbior,ernte,cosecha", Info.Roaster to "roaster,roasted by,palarnia,rosterei", Info.RoastedFor to "roast profile,roast type,roasted for,roast for,brew method,best for",
         ).flatMap { (i, l) -> l.split(',').map { it to i } }.toMap()
         private val LABEL = Regex("^\\W*(" + LABELS.keys.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) } + ")(?![a-z])\\s*([:|–-]?)")
         /** Several facts in one paragraph. */
         private val INLINE = Regex("(?i)(?<=[\\s.,;|•·])(?=(?:" + LABELS.keys.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) } + ")\\s*:)|\\n")
+        private val CLAUSE = Regex("(?i),?\\s+(?:które|który|która|which|that|die|der)\\s")
+        private val ONLY_WEIGHT = Regex("(?i)\\d+(?:[.,]\\d+)? ?(?:g|kg)")
         private val OF = Regex("(?i)(?:(?:notes?|hints?|flavou?rs?|tastes?|aromas?|reminds) of|nutami|nuty|aromen von) ([^.;!\\n]+)")
         /** Without a colon only these count, "Farm fresh" isn't a farm. */
-        private val LISTED = setOf(Info.Date, Info.Weight, Info.Process, Info.Country, Info.Altitude, Info.Variety, Info.Region, Info.RoastedFor)
+        private val LISTED = setOf(Info.Score, Info.Date, Info.Weight, Info.Process, Info.Country, Info.Altitude, Info.Variety, Info.Region, Info.RoastedFor)
         private val BEST_BEFORE = Regex("best before|best by|\\bbb\\b|\\bbbe\\b|expir|use by|najlepiej|termin|spozyc|mindestens|haltbar|mhd|harvest|crop")
         private val DOSE = Regex("ratio|dose|brew|water|recipe|\\bper\\b|przepis|woda|wasser|espresso out|\\bin\\b.*\\bout\\b|\\d ?ml")
         private val NOISE = Regex("whole bean|wholebean|ground coffee|specialty|speciality|single origin|arabica|www|\\.com|\\.pl|\\.eu|@|coffee beans|kawa ziarnista|net w|roasted in|store in|best before|ganze bohn|^coffee$|^kawa$|^kaffee$|^cafe$|filter|espresso|fresh|instagram|recycl|\\d{6,}")
@@ -177,6 +195,8 @@ class Label(private val today: LocalDate, names: List<String> = emptyList(), roa
             "Dominican Republic;Cuba:kuba;Haiti;Indonesia:indonezja,indonesien;Papua New Guinea:papua;India:indie,indien;Vietnam:wietnam;China:chiny,yunnan;Thailand:tajlandia;Myanmar;Laos;East Timor:timor-leste;Philippines;Nepal;Taiwan;Hawaii:hawaje;Venezuela;Cameroon;Madagascar").split(';').flatMap { c -> val n = c.substringBefore(':'); (listOf(plain(n)) + c.substringAfter(':', "").split(',').filter { it.isNotEmpty() }).map { it to n } }.toMap()
         private val VARIETIES = "Pink Bourbon,Red Bourbon,Yellow Bourbon,Orange Bourbon,Bourbon Pointu,Bourbon,Sidra,Gesha,Geisha,Typica,Caturra,Yellow Caturra,Catuai,Red Catuai,Yellow Catuai,Castillo,Colombia F6,Tabi,Chiroso,Wush Wush,SL28,SL34,SL14,SL9,Ruiru 11,Batian,K7,Heirloom,74110,74112,74158,Kurume,Dega,Wolisho,Mokka,Mundo Novo,Pacamara,Maragogype,Pacas,Catimor,Sarchimor,Lempira,IHCAFE 90,Parainema,Marsellesa,Obata,Arara,Java,Jember,Villa Sarchi,Mibirizi,Jackson,Laurina,Papayo,Ombligon,Eugenioides,Starmaya,Centroamericano".split(',')
         private val PLAIN = VARIETIES.map { plain(it) to it }
+        /** Without the last vowel, so "malina" and "maliny" are both found. */
+        private val POLISH = ("truskawk malin porzeczk porzeczek czekolad karmel orzech wisni wisien sliwk jablk gruszk brzoskwini morel cytryn pomarancz limonk grejpfrut herbat jasmin wanili migdal kakao toff rodzynk zurawin winogron jagod borowk jezyn nektarynk mandarynk agrest marakuj liczi ananas melon arbuz fig daktyl nugat pralin krowk bergamotk hibiskus rabarbar melas kwiat kwiatow owoc owocow cytrusow orzechow miod miodow cukier wino").split(' ').toSet()
         private val FLAVOURS = ("apple apricot banana bergamot berry blackberry blackcurrant blueberry blossom brownie butter butterscotch cacao cantaloupe caramel cardamom cassis cedar cherry chocolate cinnamon citrus clementine clove cocoa coconut cola cookie cranberry cream currant date elderflower fig floral flower fudge gooseberry grape grapefruit guava hazelnut hibiscus honey honeydew jam jasmine juicy kiwi lavender lemon lemongrass lime liquorice lychee macadamia malt mandarin mango maple marmalade marzipan melon milk molasses nectarine nougat nut nutmeg orange panela papaya passionfruit passion peach peanut pear pecan pepper pineapple plum pomegranate praline prune raisin raspberry redcurrant rhubarb rose rum strawberry sugar syrup tangerine tea toffee tropical truffle vanilla violet walnut watermelon wine yuzu almond " +
             "truskawka malina porzeczka czekolada karmel orzech jagoda wisnia sliwka jablko gruszka brzoskwinia morela cytryna pomarancza limonka grejpfrut miod herbata jasmin wanilia migdal kakao toffi cukier rodzynka zurawina winogrono " +
             "erdbeere himbeere kirsche johannisbeere schokolade karamell haselnuss mandel apfel birne pfirsich aprikose zitrone limette honig schwarztee vanille pflaume traube").split(' ').toSet()
@@ -205,6 +225,6 @@ class LabelReader(private val label: Label) {
         age = old.associate { it.info to (age[it.info] ?: 0) + 1 }; showing = now + old
     }
     /** Tapped on the picture and said what it is. */
-    fun fix(i: Info, text: String) { val v = if (i == Info.Taste || i == Info.Variety) Label.tidyList(text) else Label.tidy(text); fixed[i] = v; found = found + (i to v) }
+    fun fix(i: Info, text: String) { val v = if (i == Info.Taste || i == Info.Variety) Label.tidyList(text) else (if (i == Info.Score) Label.points(text) else null) ?: Label.tidy(text); fixed[i] = v; found = found + (i to v) }
     private companion object { val TEXT = Info.entries.toSet() - setOf(Info.Date, Info.Weight) }
 }

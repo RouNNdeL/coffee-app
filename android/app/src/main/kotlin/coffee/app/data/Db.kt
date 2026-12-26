@@ -18,7 +18,7 @@ val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     @PrimaryKey(autoGenerate = true) val id: Long = 0, val name: String,
     val taste: String = "", val process: String = "", val country: String = "", val region: String = "", val farm: String = "",
     val variety: String = "", val altitude: String = "", val harvest: String = "", val roaster: String = "", val roastedFor: String = "",
-    val decaf: Boolean = false,
+    val decaf: Boolean = false, @ColumnInfo(defaultValue = "") val score: String = "",
 )
 
 @Serializable @Entity(indices = [Index("coffeeId"), Index("tag", unique = true)],
@@ -97,6 +97,6 @@ class Converters {
     @Query("delete from ProfileRow where id = :id") suspend fun dropProfile(id: Long)
 }
 
-@Database(entities = [Coffee::class, BagRow::class, BrewRow::class, DrawRow::class, ProfileRow::class, SettingRow::class], version = 1)
+@Database(entities = [Coffee::class, BagRow::class, BrewRow::class, DrawRow::class, ProfileRow::class, SettingRow::class], version = 2, autoMigrations = [AutoMigration(1, 2)])
 @TypeConverters(Converters::class)
 abstract class Db : RoomDatabase() { abstract fun rows(): Rows }

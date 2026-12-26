@@ -39,6 +39,22 @@ class LabelTest {
         assertEquals("the shop's own name isn't the coffee's", "Kenya Gakuyuini", site("Kenya Gakuyuini – North Pier Coffee", "North Pier Coffee")[Name]); assertEquals("Filter and espresso", site("Kenya", "", "", "", 20 to "Roast: Omni (filter + espresso)")[RoastedFor]); assertNull(site("Kenya", "", "", "", 20 to "Roasted 14.12.2026")[Date])
         assertEquals("several facts in one paragraph", listOf("Nyeri", "SL28, SL34", "Washed"), site("Kenya", "", "", "", 20 to "Region: Nyeri Variety: SL-28, SL-34 Process: Washed").let { listOf(it[Region], it[Variety], it[Process]) }); assertTrue(site("").isEmpty() || site("")[Name].isNullOrBlank())
     }
+    @Test fun `a page with its facts side by side, in Polish`() {
+        fun at(x: Int, y: Int, s: String): Seen { return Seen(s, x.toFloat(), y.toFloat(), x + s.length * 8f, y + 18f) }
+        val strip = listOf("Kraj pochodzenia" to "Kenia", "Region" to "Kirinyaga", "Wysokość uprawy" to "1600 m n.p.m.", "Odmiana botaniczna" to "SL28, SL34", "Obróbka" to "Washed", "Punktacja (Q Score)" to "86.75").flatMapIndexed { i, (k, v) -> listOf(at(50 + i * 180, 160, k), at(80 + i * 180, 180, v)) }
+        // a heading over two lines reaches down to the row of values
+        val wrapped = strip.map { if (it.text == "Odmiana botaniczna") it.copy(right = it.left + 79, bottom = it.bottom + 14) else if (it.text == "SL28, SL34") it.copy(top = 194f, bottom = 215f) else it }
+        assertEquals(listOf("SL28, SL34", "Washed"), l.site(Site("Kenya", lines = wrapped)).associate { it.info to it.value }.let { listOf(it[Variety], it[Process]) })
+        val rest = listOf(at(48, 720, "Kenya Kaguyu"), at(48, 820, "250G"), at(48, 900, "69.00PLN"), at(48, 1400, "Każda filiżanka to efekt pracy, w której nie ma miejsca na przypadek."), at(48, 2840, "Profil sensoryczny").copy(bottom = 2867f), at(78, 2895, "Maliny"), at(78, 2928, "Czerwone porzeczki"), at(78, 2962, "Pomarańcze"), at(48, 3030, "Przyznajemy punkty w każdej z nich (poniżej, 0-100)."), at(71, 3273, "Floral 20"), at(215, 3273, "Berry 80"), at(100, 3825, "18g"))
+        assertEquals(mapOf(Country to "Kenya", Region to "Kirinyaga", Altitude to "1,600 m", Variety to "SL28, SL34", Process to "Washed", Score to "86.75", Taste to "Maliny, czerwone porzeczki, pomarańcze", Roaster to "HAYB Coffee", Weight to "250", RoastedFor to "Filter", Name to "Kenya Kaguyu"),
+            l.site(Site("Kenya Kaguyu", "Palarnia kawy HAYB Coffee Warszawa", lines = strip + rest, host = "haybcoffee.pl", category = "Kawa > Przelewy (Kawy Pod Filtr)")).associate { it.info to it.value })
+        assertNull("two sizes on offer", l.site(Site("Kenya", lines = listOf(at(0, 0, "250g"), at(0, 40, "1kg")))).find { it.info == Weight })
+    }
+    @Test fun `a heading below a heading isn't a value`() { assertNull(read(14 to "PROCESSING", 14 to "TYPOLOGY", 24 to "Bourbon")[Process]); assertEquals("Washed", read(14 to "PROCESSING", 24 to "Fully washed")[Process]) }
+    @Test fun `scores`() {
+        mapOf("SCA 86.5" to "86.5", "Q-Score: 87,25" to "87.25", "Cupping score:86 / 100 points" to "86", "Wysoka punktacja 85 punktów w skali SCA" to "85", "SCA score 90+" to "90", "Zdobądź 89 punktów" to null, "100% arabica SCA" to null, "SCA member since 1998" to null, "88 g" to null).forEach { (s, v) -> assertEquals(s, v, l.score(s)) }
+        assertEquals("88", read(20 to "Score: 88")[Score]); assertNull(read(20 to "Batch 88")[Score])
+    }
     @Test fun `decaf`() = assertEquals("Decaf", read(40 to "Colombia Decaf Sugarcane")[Decaf])
 
     @Test fun `it counts after a few frames, and one misreading changes nothing`() {

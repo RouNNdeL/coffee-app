@@ -33,10 +33,10 @@ import java.time.LocalDate
     }
     operator fun get(k: String) = coffee[k].orEmpty()
     val ready get() = this["name"].isNotBlank() && (day != null || noDay) && grams > 0
-    fun toCoffee() = Coffee(name = this["name"], taste = this["taste"], process = this["process"], variety = this["variety"], country = this["country"], region = this["region"], farm = this["farm"], altitude = this["altitude"], harvest = this["harvest"], roaster = this["roaster"], roastedFor = this["roastedFor"], decaf = decaf)
+    fun toCoffee() = Coffee(name = this["name"], taste = this["taste"], process = this["process"], variety = this["variety"], country = this["country"], region = this["region"], farm = this["farm"], altitude = this["altitude"], harvest = this["harvest"], roaster = this["roaster"], roastedFor = this["roastedFor"], score = this["score"], decaf = decaf)
 }
-private val KEYS = mapOf(Info.Name to "name", Info.Taste to "taste", Info.Process to "process", Info.Country to "country", Info.Region to "region", Info.Farm to "farm", Info.Variety to "variety", Info.Altitude to "altitude", Info.Harvest to "harvest", Info.Roaster to "roaster", Info.RoastedFor to "roastedFor")
-private val DETAILS = listOf("process" to "Process", "variety" to "Variety", "country" to "Country", "region" to "Region", "farm" to "Farm or station", "altitude" to "Altitude", "harvest" to "Harvest", "roaster" to "Roaster", "roastedFor" to "Roasted for")
+private val KEYS = mapOf(Info.Name to "name", Info.Taste to "taste", Info.Process to "process", Info.Country to "country", Info.Region to "region", Info.Farm to "farm", Info.Variety to "variety", Info.Altitude to "altitude", Info.Harvest to "harvest", Info.Roaster to "roaster", Info.RoastedFor to "roastedFor", Info.Score to "score")
+private val DETAILS = listOf("process" to "Process", "variety" to "Variety", "country" to "Country", "region" to "Region", "farm" to "Farm or station", "altitude" to "Altitude", "harvest" to "Harvest", "roaster" to "Roaster", "roastedFor" to "Roasted for", "score" to "Q score")
 private val WEIGHTS = listOf(100, 125, 200, 250, 340, 350, 500, 1000)
 
 interface NewActions { fun link(); fun back(); fun known(name: String, then: (CoffeeView?) -> Unit); fun finish(n: NewBag); fun turnOnNfc() }

@@ -31,6 +31,15 @@ class RepoTest {
         Brew(c, "Kenya Kiambu", bag, Brewer.V60, Grinder.Ode2, Profile.defaults[0], 16, 60, 93, step = Step.Done, parts = parts, weighed = parts.sumOf { it.tenths }, dose = parts.sumOf { it.tenths } - 5,
             mixed = Mixed(2350, 63), kettleAt = kettle, track = Track(phase = Phase.Ended, t0 = 1, starts = listOf(0.0, 35.0), stops = listOf(9.0, 45.0), totals = listOf(46.0, 90.0), ended = Ended(120.0, 900, false)))
 
+    @Test fun `what an older app saved is still there`() = runBlocking {
+        val c = RuntimeEnvironment.getApplication(); val f = c.getDatabasePath("old.db").apply { parentFile!!.mkdirs() }
+        // built from the description of the first version
+        val v1 = org.json.JSONObject(java.io.File("schemas/coffee.app.data.Db/1.json").readText()).getJSONObject("database"); android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(f, null).use { d ->
+            v1.getJSONArray("entities").let { e -> (0 until e.length()).map(e::getJSONObject) }.forEach { e -> val t = e.getString("tableName"); d.execSQL(e.getString("createSql").replace("\${TABLE_NAME}", t)); e.optJSONArray("indices")?.let { x -> (0 until x.length()).forEach { d.execSQL(x.getJSONObject(it).getString("createSql").replace("\${TABLE_NAME}", t)) } } }
+            v1.getJSONArray("setupQueries").let { q -> (0 until q.length()).forEach { d.execSQL(q.getString(it)) } }; d.version = 1
+            d.execSQL("insert into Coffee(id,name,taste,process,country,region,farm,variety,altitude,harvest,roaster,roastedFor,decaf) values(4,'Kenya','','Washed','','','','','','','','',0)"); d.execSQL("insert into BagRow(id,coffeeId,startTenths,usedTenths,roasted,lastUsed) values(2,4,2500,300,20000,5)") }
+        val now = Room.databaseBuilder(c, Db::class.java, "old.db").allowMainThreadQueries().build(); try { val x = now.copy(); assertEquals(Coffee(4, "Kenya", process = "Washed"), x.coffees.single()); assertEquals(2200, x.bags.single().bag().leftTenths) } finally { now.close(); c.deleteDatabase("old.db") }
+    }
     @Test fun `beans from two bags are as old as the older ones`() = run {
         val c = kenya(); val young = bagOf(c); val old = repo.addBag(c, 2500, LocalDate.of(2026, 11, 20), null)
         assertEquals(36, repo.save(brew(c, young.id, listOf(Part(young.id, 120), Part(old, 35)))).ageDays)

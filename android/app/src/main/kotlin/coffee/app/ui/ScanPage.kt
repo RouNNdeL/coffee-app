@@ -52,10 +52,10 @@ import java.time.LocalDate
     AndroidView({ PreviewView(it).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE; scaleType = PreviewView.ScaleType.FILL_CENTER; controller = camera } }, Modifier.fillMaxSize())
 }
 
-val Info.title get() = when (this) { Info.Date -> "Roast date"; Info.Weight -> "Bag weight"; Info.Farm -> "Farm or station"; Info.RoastedFor -> "Roasted for"; else -> name }
+val Info.title get() = when (this) { Info.Date -> "Roast date"; Info.Weight -> "Bag weight"; Info.Farm -> "Farm or station"; Info.RoastedFor -> "Roasted for"; Info.Score -> "Q score"; else -> name }
 private fun shown(i: Info, v: String, today: LocalDate) = when (i) { Info.Date -> LocalDate.parse(v).let { if (it.year == today.year) it.short() else "${it.short()} ${it.year}" }; Info.Weight -> "$v g"; else -> v }
 /** What a tapped line can be; the rest is recognised by its form. */
-private val CHOICES = listOf(Info.Name, Info.Taste, Info.Roaster, Info.Region, Info.Farm, Info.Variety, Info.Process, Info.Harvest)
+private val CHOICES = listOf(Info.Name, Info.Taste, Info.Roaster, Info.Region, Info.Farm, Info.Variety, Info.Process, Info.Harvest, Info.Score)
 
 /** The first web address in a text, always over https. */
 fun link(s: String?): String? = Regex("(?i)\\b(?:https?://)?((?:[a-z0-9-]+\\.)+[a-z]{2,}(?::\\d+)?(?:[/?#][^\\s]*)?)").find(s.orEmpty())?.takeIf { it.value.startsWith("http", true) || '/' in it.value || it.value.startsWith("www.", true) || it.value.length == s!!.trim().length }?.let { "https://" + it.groupValues[1] }
@@ -141,7 +141,7 @@ private val PANEL = 306.dp
 private val READ by lazy { Label::class.java.getResource("/read-page.js")!!.readText() }
 fun site(answer: String?): Site? = runCatching {
     val o = Json.parseToJsonElement(Json.parseToJsonElement(answer!!).jsonPrimitive.content).jsonObject; fun s(k: String) = o[k]?.jsonPrimitive?.contentOrNull.orEmpty()
-    Site(s("title"), s("name"), s("brand"), s("about"), o["lines"]!!.jsonArray.map { l -> val a = l.jsonArray; fun n(i: Int): Float { return a[i].jsonPrimitive.float }; Seen(a[0].jsonPrimitive.content, n(1), n(2), n(3), n(4)) })
+    Site(s("title"), s("name"), s("brand"), s("about"), host = s("host"), category = s("category"), lines = o["lines"]!!.jsonArray.map { l -> val a = l.jsonArray; fun n(i: Int): Float { return a[i].jsonPrimitive.float }; Seen(a[0].jsonPrimitive.content, n(1), n(2), n(3), n(4)) })
 }.getOrNull()
 
 /** Everything but the recognised text goes darker, which shows on a light bag as well as on a dark one. */

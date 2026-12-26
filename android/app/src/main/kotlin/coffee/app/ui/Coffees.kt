@@ -85,7 +85,7 @@ private fun CoffeeView.about(today: LocalDate, bag: Bag? = large ?: frozen.first
 
 interface CoffeeActions { fun back(); fun edit(); fun brew(); fun split(b: Bag); fun takeOut(b: Bag); fun pick(b: Bag); fun openBrew(id: Long) }
 private fun CoffeeView.details(today: LocalDate) = listOf("Process" to coffee.process, "Country" to coffee.country, "Region" to coffee.region, "Farm or station" to coffee.farm, "Variety" to coffee.variety, "Altitude" to coffee.altitude, "Harvest" to coffee.harvest,
-    "Roaster" to coffee.roaster, "Roasted for" to coffee.roastedFor, "Decaf" to if (coffee.decaf) "Yes" else "", "Roasted" to ((large ?: frozen.firstOrNull() ?: bags.maxByOrNull { it.id })?.roasted?.let { if (it.year == today.year) it.short() else "${it.short()} ${it.year}" } ?: "")).filter { it.second.isNotBlank() }
+    "Roaster" to coffee.roaster, "Roasted for" to coffee.roastedFor, "Q score" to coffee.score, "Decaf" to if (coffee.decaf) "Yes" else "", "Roasted" to ((large ?: frozen.firstOrNull() ?: bags.maxByOrNull { it.id })?.roasted?.let { if (it.year == today.year) it.short() else "${it.short()} ${it.year}" } ?: "")).filter { it.second.isNotBlank() }
 
 /** One coffee: its bags, what can be done with them, and all its brews. [look]: a frozen bag that's only looked at. */
 @Composable fun CoffeePage(v: CoffeeView, look0: Long?, today: LocalDate, room: Dp, on: CoffeeActions) {
@@ -173,7 +173,7 @@ interface EditActions { fun done(); fun save(c: Coffee, ok: (Boolean) -> Unit); 
         if (b != null) Dated("Roasted", b.roasted, today, Modifier.fillMaxWidth()) { on.roasted(b, it) }
         Field("Taste", c.taste) { set(c.copy(taste = it)) }; Field("Process", c.process) { set(c.copy(process = it)) }; Field("Country", c.country) { set(c.copy(country = it)) }; Field("Region", c.region) { set(c.copy(region = it)) }
         Field("Farm or station", c.farm) { set(c.copy(farm = it)) }; Field("Variety", c.variety) { set(c.copy(variety = it)) }; Field("Altitude", c.altitude) { set(c.copy(altitude = it)) }; Field("Harvest", c.harvest) { set(c.copy(harvest = it)) }
-        Field("Roaster", c.roaster) { set(c.copy(roaster = it)) }; Field("Roasted for", c.roastedFor) { set(c.copy(roastedFor = it)) }
+        Field("Roaster", c.roaster) { set(c.copy(roaster = it)) }; Field("Roasted for", c.roastedFor) { set(c.copy(roastedFor = it)) }; Field("Q score", c.score) { set(c.copy(score = it)) }
         Small("Decaf", Modifier.padding(top = 16.dp), chosen = c.decaf, color = C.tile) { set(c.copy(decaf = !c.decaf)) }
         v.large?.let { l -> if (l.id != inUse) Rare(if (v.count > 1) "The bag with ${l.shownLeft} g is empty" else "This bag is empty", Modifier.padding(top = 22.dp)) { on.empty(l) } }
         v.lastEmptied?.let { e -> Rare("The bag isn't empty, ${e.shownLeft} g left") { on.undo(e) } }
