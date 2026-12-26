@@ -50,8 +50,9 @@ label{display:block;margin-top:14px;font-size:14px;color:var(--mut);border-botto
 .grp{display:flex;gap:13px;align-items:center;font-size:18px;font-weight:600;padding:18px 0 6px}.grp svg{width:28px;height:28px}
 .row{display:flex;align-items:center;gap:13px;width:100%;height:60px;overflow:hidden;transition:height .22s,opacity .16s}.row.gone{height:0;opacity:0}.row .c{--s:27px}.row span:nth-child(2){flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row i{display:block;font-size:14px}.row svg{width:30px;height:30px;color:var(--soft)}.row .r{text-align:right;width:58px}.row .r .n{font-size:20px}.due1{color:#E0B03A}.quiet{color:var(--mut)}
 /* popup, as the one for splitting */
-#dim{position:absolute;inset:0;z-index:5;background:#000a;display:grid;place-items:center;padding:18px}
-#pop{width:100%;max-width:360px;background:#232327;border-radius:24px;padding:20px 14px 14px;outline:0}
+#dim{position:absolute;inset:0;z-index:5;background:#000a}
+#tip{position:absolute;width:18px;height:9px;background:#232327;clip-path:polygon(0 0,100% 0,50% 100%)}#tip.over{clip-path:polygon(50% 0,100% 100%,0 100%)}
+#pop{position:absolute;left:18px;right:18px;background:#232327;border-radius:20px;padding:20px 14px 14px;outline:0}
 #pop h2{margin:0 6px 3px;font-size:22px}#pop p{margin:0 6px 18px;color:var(--mut);font-size:16px}
 #pop .b{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;border-radius:15px;background:var(--chosen);padding:8px 16px;font-weight:600;margin-top:8px}#pop .b .n{margin-left:auto;font-size:20px}#pop .b.keep{background:none;justify-content:center;font-weight:500;min-height:52px;margin-top:4px}
 #pop .t{display:grid;grid-template-columns:1fr 1fr;gap:9px}#pop .t button{background:#323238;border-radius:18px;padding:16px 8px 13px;display:grid;justify-items:center;gap:9px;font-weight:600;border:2px solid transparent}#pop .t [aria-pressed=true]{background:var(--ink);color:#111}
@@ -114,12 +115,15 @@ const popups={1:()=>`${btn('del back','Put beans back<span class="n">+15.5 g</sp
  2:()=>`<div class="t">${btn('choose back',bag(164,.9)+'Put back',on(back===true))}${btn('choose used',bag(148,.74)+'Used',on(back===false))}</div><div class="two">${btn('no','Cancel')}${btn('del','Delete',`class="go" ${back===null?'disabled':''}`)}</div>`};
 function draw(keep){const y=keep?$('.pg')?.scrollTop:0,fresh=was!==page,f=document.activeElement?.dataset?.a;was=page;
  $('#nav').innerHTML=[['button','Button',4],['popup','Popup',2]].map(([k,t,n])=>`<span>${t}</span>`+Array.from({length:n},(_,i)=>`<button data-v="${k} ${i+1}" aria-label="${t} ${i+1}" ${on(V[k]===i+1)}>${i+1}</button>`).join('')).join('');
- $('#ph').innerHTML=`<div class="pg ${fresh?'in':''} ${foot()?'low':''}" ${ask?'inert':''}>${pages[page]()}</div>${foot()}${ask?`<div id="dim"><div id="pop" class="${keep===2?'up':''}" role="dialog" aria-modal="true" aria-labelledby="q" tabindex="-1"><h2 id="q">Delete this brew?</h2><p>${B().rating||'Not rated'}, ${B().day.toLowerCase()}</p>${popups[V.popup]()}</div></div>`:''}`;
- if(y)$('.pg').scrollTop=y;if(keep===2)$('#pop').focus();else if(keep&&f)document.querySelector(`#ph [data-a="${CSS.escape(f)}"]`)?.focus({preventScroll:true})}
+ $('#ph').innerHTML=`<div class="pg ${fresh?'in':''} ${foot()?'low':''}" ${ask?'inert':''}>${pages[page]()}</div>${foot()}${ask?`<div id="dim"><div id="pop" class="${keep===2?'up':''}" role="dialog" aria-modal="true" aria-labelledby="q" tabindex="-1"><h2 id="q">Delete this brew?</h2><p>${B().rating||'Not rated'}, ${B().day.toLowerCase()}</p>${popups[V.popup]()}</div><span id="tip"></span></div>`:''}`;
+ if(y)$('.pg').scrollTop=y;if(ask)hang();if(keep===2)$('#pop').focus({preventScroll:true});else if(keep&&f)document.querySelector(`#ph [data-a="${CSS.escape(f)}"]`)?.focus({preventScroll:true})}
+// the popup hangs on the button it came from, like the one for splitting
+function hang(){const o=$('#ph').getBoundingClientRect(),b=$('#ph [data-a=ask]').getBoundingClientRect(),p=$('#pop'),t=$('#tip'),under=b.bottom-o.top+12+p.offsetHeight<o.height-12;
+ const top=under?b.bottom-o.top+12:Math.max(12,b.top-o.top-12-p.offsetHeight);p.style.top=top+'px';p.style.transformOrigin=`${b.left+b.width/2-o.left-18}px ${under?0:100}%`;t.className=under?'over':'';t.style.left=b.left+b.width/2-o.left-9+'px';t.style.top=(under?top-9:top+p.offsetHeight-1)+'px'}
 const keepNote=()=>{const n=$('#note');if(n)B().note=n.value.trim()};
 document.addEventListener('click',e=>{const s=e.target.closest('[data-v]'),t=e.target.closest('[data-a]');keepNote();
  if(s){const [k,n]=s.dataset.v.split(' ');V[k]=+n;if(gone!==null)reset();
-  if(k==='popup'){if(page==='list')page=V.button===4?'brew':'edit';ask=true;back=null;const y=$('.pg').scrollTop;draw(2);$('.pg').scrollTop=y||(page==='edit'?9999:0)}
+  if(k==='popup'){if(page==='list')page=V.button===4?'brew':'edit';ask=true;back=null;const y=$('.pg').scrollTop;draw(2);$('.pg').scrollTop=V.button===1?9999:y;hang()}
   else{ask=false;page=V.button===4?'brew':'edit';draw(0);if(V.button===1)$('.pg').scrollTop=9999}return}
  if(e.target.id==='dim'){ask=false;return draw(1)}
  if(!t)return;const [a,...r]=t.dataset.a.split(' '),v=r.join(' '),b=B();let keep=1;
