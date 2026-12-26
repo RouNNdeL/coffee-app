@@ -22,20 +22,16 @@ import coffee.core.*
 import kotlinx.coroutines.launch
 
 private val FACTS = listOf(Info.Country, Info.Region, Info.Farm, Info.Process, Info.Variety, Info.Altitude, Info.Harvest, Info.Score, Info.Roaster, Info.RoastedFor)
-val Info.label get() = when (this) { Info.Farm -> "Farm or station"; Info.RoastedFor -> "Roasted for"; Info.Score -> "Q score"; else -> name }
 
 /** Everything that can be known about a coffee besides its name. What has a list is picked, metres and points are numbers. */
 @Composable fun FactFields(get: (Info) -> String, set: (Info, String) -> Unit, pick: (Info) -> Unit) {
     Field("Taste", get(Info.Taste)) { set(Info.Taste, it) }
     Pairs(FACTS) { i, m -> when (i) {
-        Info.Country, Info.Region, Info.Process, Info.Variety, Info.RoastedFor -> Picked(i.label, get(i), m) { pick(i) }
+        Info.Country, Info.Region, Info.Process, Info.Variety, Info.RoastedFor -> Picked(i.title, get(i), m) { pick(i) }
         Info.Altitude -> Metres(get(i), m) { set(i, it) }
-        Info.Score -> Field(i.label, get(i), m, keep = { x -> x.replace(',', '.').filter { it.isDigit() || it == '.' }.take(5) }) { set(i, it) }
-        else -> Field(i.label, get(i), m) { set(i, it) }
+        Info.Score -> Field(i.title, get(i), m, keep = { x -> x.replace(',', '.').filter { it.isDigit() || it == '.' }.take(5) }) { set(i, it) }
+        else -> Field(i.title, get(i), m) { set(i, it) }
     } }
-}
-@Composable private fun Picked(label: String, value: String, modifier: Modifier, tap: () -> Unit) = Column(modifier.tap(onClick = tap).padding(top = 9.dp)) {
-    T(label, 14, C.mut); T(value.ifEmpty { "Add" }, 18, if (value.isEmpty()) C.off else C.ink, W6, Modifier.padding(top = 2.dp, bottom = 9.dp), height = 1.2); Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
 }
 /** One number, or two for a range. */
 @Composable private fun Metres(value: String, modifier: Modifier, set: (String) -> Unit) = Column(modifier.padding(top = 9.dp)) {
@@ -44,7 +40,7 @@ val Info.label get() = when (this) { Info.Farm -> "Farm or station"; Info.Roaste
     fun change(x: String, y: String) { val n = if (y.isEmpty()) x else "$x-$y"; if (n != v) { own = n; set(n) } }
     T("Altitude", 14, C.mut)
     Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 9.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { one(a, "Altitude", "Add") { change(it, z) }; if (a.length >= 3) { T("–", 18, if (z.isEmpty()) C.off else C.ink, W6); one(z, "Altitude up to", "to") { change(a, it) }; T("m", 16, C.mut) } }
-    Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
+    Rule()
 }
 
 /** The whole list on one page, what the library already has comes first. Regions go from A to Z, everything else is in boxes. */
@@ -54,7 +50,7 @@ val Info.label get() = when (this) { Info.Farm -> "Farm or station"; Info.Roaste
     fun tap(x: String) { if (many) set((if (x in chosen) chosen - x else chosen + x).joinToString()).also { find = "" } else { set(if (x in chosen) "" else x); back() } }
     BackBar(back, if (chosen.isEmpty()) null else "Clear") { set("") }
     val az = i == Info.Region && p.isEmpty(); val letters = remember(all) { all.groupBy { plain(it).first().uppercaseChar() } }; val scroll = rememberScrollState(); val at = remember(all) { mutableMapOf<Char, Int>() }; val scope = rememberCoroutineScope()
-    Column(Modifier.padding(horizontal = 18.dp)) { Title(i.label)
+    Column(Modifier.padding(horizontal = 18.dp)) { Title(i.title)
         if (all.size > 12 || i == Info.Region) BasicTextField(find, { find = it.take(40) }, Modifier.fillMaxWidth().padding(bottom = 14.dp).semantics { contentDescription = "Search" }, textStyle = TextStyle(C.ink, 18.sp, W5, fontFamily = Geist), cursorBrush = SolidColor(C.ink), singleLine = true, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Done)) { inner ->
             Box(Modifier.fillMaxWidth().height(52.dp).background(C.tile, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp), Alignment.CenterStart) { if (find.isEmpty()) T("Search", 18, C.off, W5); inner() } } }
     Row(Modifier.weight(1f)) {
@@ -83,7 +79,6 @@ val Info.label get() = when (this) { Info.Farm -> "Farm or station"; Info.Roaste
 }
 /** Fewer than this are seen without jumping. */
 private const val RAIL = 20
-@Composable private fun Rule() = Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
 @Composable private fun Rows(l: List<String>, chosen: List<String>, tap: (String) -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = 22.dp).background(C.tile, RoundedCornerShape(18.dp)).padding(horizontal = 15.dp, vertical = 3.dp)) { l.forEachIndexed { k, x -> if (k > 0) Rule(); PickRow(x, "", x in chosen, 54) { tap(x) } } }
 @Composable private fun Boxed(name: String, l: List<String>, i: Info, chosen: List<String>, tap: (String) -> Unit) {
     if (name.isNotEmpty()) T(name, 21, weight = W6, modifier = Modifier.padding(bottom = 10.dp).semantics { heading() })

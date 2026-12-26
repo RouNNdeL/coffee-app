@@ -15,7 +15,6 @@ import kotlinx.serialization.encoding.*
 import java.io.File
 import java.io.IOException
 import java.net.*
-import java.security.MessageDigest
 import java.time.LocalDate
 
 object DaySerializer : KSerializer<LocalDate> {
@@ -59,15 +58,15 @@ class Server(private val db: Db, private val repo: Repo, private val kept: Share
     val state = MutableStateFlow<Sync>(if (address.value.isEmpty()) Sync.Off else Sync.Away(kept.getLong("at", 0)))
     /** The model the server asks, empty for none. */
     val model = MutableStateFlow(kept.getString("model", "").orEmpty())
-    private val one = Mutex(); private var rev get() = kept.getString("rev", "").orEmpty(); set(v) = kept.edit(commit = true) { putString("rev", v); putLong("at", now()) }
+    private val one = Mutex(); private val rev get() = kept.getString("rev", "").orEmpty()
     init { scope.launch { repo.library.filter { it.loaded }.debounce(quiet).collect { sync() } } }
 
     fun connect(text: String) { val a = address(text) ?: return; kept.edit(commit = true) { clear(); putString("address", a) }; address.value = a; state.value = Sync.Looking; scope.launch { sync() } }
     fun disconnect() { kept.edit(commit = true) { clear() }; address.value = ""; model.value = ""; state.value = Sync.Off }
 
     suspend fun sync() = guarded {
-        val text = mine(); val there = about(); val hash = hash(text)
-        when (there.rev) { hash -> done(hash); "", rev -> put(text, there.rev); else -> ask(there) }
+        val there = about(); val my = mine()
+        when (there.rev) { my.rev -> done(my.rev); "", rev -> put(my, there.rev); else -> ask(there) }
     }
     fun retry() = scope.launch { sync() }
     /** The phone's data counts. The server puts its own away under its date. */
@@ -75,9 +74,9 @@ class Server(private val db: Db, private val repo: Repo, private val kept: Share
     /** The server's data counts. What was on the phone is kept in a file. */
     fun takeServer() = scope.launch { guarded { val a = state.value as? Sync.Ask ?: return@guarded
         if (busy()) return@guarded
-        val (code, body) = call("GET", "/copy"); if (code != 200) throw IOException("$code"); if (hash(body) != a.there.rev) return@guarded ask(about())
-        val c = try { Copy.read(body).also { require(it.format <= Copy.FORMAT) } } catch (_: IllegalArgumentException) { state.value = Sync.Trouble("Update the app to read this copy"); return@guarded }
-        withContext(Dispatchers.IO) { File(files, "before-restore.json").writeText(mine()) }
+        val (code, body) = call("GET", "/copy"); if (code != 200) throw IOException("$code"); if (withContext(Dispatchers.Default) { hash(body) } != a.there.rev) return@guarded ask(about())
+        val c = try { withContext(Dispatchers.Default) { Copy.read(body) }.also { require(it.format <= Copy.FORMAT) } } catch (_: IllegalArgumentException) { state.value = Sync.Trouble("Update the app to read this copy"); return@guarded }
+        val my = mine(); withContext(Dispatchers.IO) { File(files, "before-restore.json").writeText(my.text) }
         db.restore(c); done(a.there.rev)
     } }
 
@@ -86,14 +85,17 @@ class Server(private val db: Db, private val repo: Repo, private val kept: Share
         try { f() } catch (e: SerializationException) { state.value = Sync.Trouble("Not a coffee server") } catch (_: IOException) { state.value = Sync.Away(kept.getLong("at", 0)) }
         if (address.value != a) state.value = if (address.value.isEmpty()) Sync.Off else Sync.Looking
     }
-    private suspend fun mine() = json.encodeToString(Copy.serializer(), db.copy())
-    private fun done(r: String) { rev = r; state.value = Sync.Done(kept.getLong("at", 0)) }
+    private class Mine(val text: String, val rev: String)
+    /** The library gets long, and the main thread has a screen to draw. */
+    private suspend fun mine() = withContext(Dispatchers.Default) { json.encodeToString(Copy.serializer(), db.copy()).let { Mine(it, hash(it)) } }
+    /** Losing [rev] would bring up the question which data counts, so it's on the disk before going on. */
+    private suspend fun done(r: String) { val a = address.value; if (r != rev) withContext(Dispatchers.IO) { if (address.value == a) kept.edit(commit = true) { putString("rev", r) } }; kept.edit { putLong("at", now()) }; state.value = Sync.Done(kept.getLong("at", 0)) }
     private fun ask(there: About) { val l = repo.library.value; state.value = Sync.Ask(there, l.coffees.size, l.brews.size) }
     private suspend fun about(): About { val (code, body) = call("GET", "/about"); if (code != 200) throw SerializationException(); return json.decodeFromString<About>(body).also { a -> model.value = a.model; kept.edit { putString("model", a.model) } } }
     /** Lets the server's model read it. Null: there's no server to ask. */
     suspend fun read(ask: Ask): Answer? { if (address.value.isEmpty()) return null
-        return try { val (code, body) = call("POST", "/read", json.encodeToString(Ask.serializer(), ask), wait = 90_000); if (code == 200) json.decodeFromString<Answer>(body) else Answer(trouble = "Couldn't read it") } catch (_: IOException) { Answer(trouble = "Can't reach the server") } catch (_: SerializationException) { Answer(trouble = "Couldn't read it") } }
-    private suspend fun put(text: String, on: String) { val (code, body) = call("PUT", "/copy", text, on); when (code) { 200 -> done(hash(text)); 409 -> ask(json.decodeFromString<About>(body)); else -> throw IOException("$code") } }
+        return try { val (code, body) = call("POST", "/read", json.encodeToString(Ask.serializer(), ask), wait = 90_000); if (code == 200) json.decodeFromString<Answer>(body) else Answer(trouble = Answer.FAILED) } catch (_: IOException) { Answer(trouble = "Can't reach the server") } catch (_: SerializationException) { Answer(trouble = Answer.FAILED) } }
+    private suspend fun put(my: Mine, on: String) { val (code, body) = call("PUT", "/copy", my.text, on); when (code) { 200 -> done(my.rev); 409 -> ask(json.decodeFromString<About>(body)); else -> throw IOException("$code") } }
     private suspend fun call(method: String, path: String, body: String? = null, on: String = "", wait: Int = 20_000): Pair<Int, String> = withContext(Dispatchers.IO) {
         val c = (try { URI(address.value + path).toURL() } catch (e: Exception) { throw IOException(e) }).openConnection() as HttpURLConnection
         try {
@@ -103,7 +105,7 @@ class Server(private val db: Db, private val repo: Repo, private val kept: Share
         } finally { c.disconnect() }
     }
     companion object {
-        fun hash(s: String) = MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
+        fun hash(s: String) = About.rev(s.toByteArray())
         /** "nas" and "192.168.1.5" get http and the usual port; a full address stays as it is. */
         fun address(text: String): String? { val t = text.trim().trimEnd('/'); if (t.isEmpty() || t.any { it.isWhitespace() }) return null
             val full = if ("://" in t) t else "http://$t"; val u = runCatching { URI(full) }.getOrNull(); if (u?.host == null || u.scheme !in setOf("http", "https") || !u.path.isNullOrEmpty()) return null

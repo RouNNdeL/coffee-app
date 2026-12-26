@@ -26,8 +26,12 @@ object C {
     val black = Color.Black; val ink = Color(0xFFF4F3F1); val dark = Color(0xFF111111)
     val mut = Color(0xFFAAA8A6); val soft = Color(0xFFC2BFC0); val faint = Color(0xFF98969B); val off = Color(0xFF77757B); val dim = Color(0xFF908E92); val ghost = Color(0xFF29292B)
     val tile = Color(0xFF1F1F22); val card = Color(0xFF1D1D20); val raised = Color(0xFF29292C); val press = Color(0xFF373739); val line = Color(0xFF38383B); val chosen = Color(0xFF4A494F)
-    val bag = Color(0xFF8A5733); val ice = Color(0xFFA9CDF0); val iceTile = Color(0xFF14263A); val iceBag = Color(0xFF2F5276)
-    val brew = Color(0xFFCF6A34); val bad = Color(0xFF8F8D92); val rate = Color(0xFFE0B03A); val warn = Color(0xFFE3B341); val gone = Color(0xFFFF9C90); val goneTile = Color(0xFF2B1715)
+    val bag = Color(0xFF8A5733); val ice = Color(0xFFA9CDF0); val iceBag = Color(0xFF2F5276)
+    val brew = Color(0xFFCF6A34); val bad = Color(0xFF8F8D92); val rate = Color(0xFFE0B03A); val warn = Color(0xFFE3B341); val gone = Color(0xFFFF9C90); val goneTile = Color(0xFF2B1715); val good = Color(0xFF6FBF73)
+    /** Quiet words on a tile. */ val label = Color(0xFFA3A1A5); val arrow = Color(0xFFA3A19E)
+    /** A box inside a tile, a button in it, and the lines there. */ val inner = Color(0xFF2A2A2E); val key = Color(0xFF3D3D43); val hair = Color(0xFF3A3A40); val seam = Color(0xFF2F2F34)
+    val edge = Color(0xFF55535A); val rim = Color(0xFF6C6B73)
+    /** The strip at the bottom. */ val strip = Color(0xFF323238); val stripKey = Color(0xFF4A4A51); val stripText = Color(0xFFB5B2B5)
 }
 val Geist = FontFamily(Font(R.font.geist_regular), Font(R.font.geist_medium, FontWeight.Medium), Font(R.font.geist_semibold, FontWeight.SemiBold))
 val Mono = FontFamily(Font(R.font.mono_regular), Font(R.font.mono_medium, FontWeight.Medium), Font(R.font.mono_semibold, FontWeight.SemiBold))
@@ -68,13 +72,20 @@ fun unit(value: String, unit: String, small: TextUnit = .62.em, color: Color = C
     }
 }
 /** The smaller grey button. */
-@Composable fun Small(text: String, modifier: Modifier = Modifier, chosen: Boolean = false, enabled: Boolean = true, color: Color = C.press, size: Number = 16, height: Dp = 46.dp, label: String? = null, onClick: () -> Unit) =
-    Box(modifier.heightIn(height).background(if (chosen) C.ink else color, RoundedCornerShape(12.dp)).tap(label, enabled, onClick = onClick).padding(horizontal = 12.dp, vertical = 4.dp), Alignment.Center) {
-        T(text, size, if (chosen) C.dark else if (enabled) C.ink else C.off, W5, align = TextAlign.Center)
+@Composable fun Small(text: String, modifier: Modifier = Modifier, chosen: Boolean = false, enabled: Boolean = true, color: Color = C.press, size: Number = 16, height: Dp = 46.dp, label: String? = null, /** One of several, or on and off. */ selected: Boolean? = null, onClick: () -> Unit) =
+    Box(modifier.heightIn(height).background(if (chosen || selected == true) C.ink else color, RoundedCornerShape(12.dp)).tap(label, enabled, selected, onClick).padding(horizontal = 12.dp, vertical = 4.dp), Alignment.Center) {
+        T(text, size, if (chosen || selected == true) C.dark else if (enabled) C.ink else C.off, W5, align = TextAlign.Center)
     }
 
+/** A thin line between two things. */
+@Composable fun Rule(color: Color = C.line) = Box(Modifier.fillMaxWidth().height(1.dp).background(color))
+/** The small light that says how something is. */
+@Composable fun Lamp(color: Color, modifier: Modifier = Modifier) = Box(modifier.size(9.dp).background(color, androidx.compose.foundation.shape.CircleShape))
+/** For who lets the page be read out: from title to title. */
+fun Modifier.asTitle() = semantics { heading() }
+
 /** A coffee bag, filled as far as there is coffee in it. */
-@Composable fun Pouch(fill: Float, modifier: Modifier, color: Color = C.bag, back: Color = Color(0xFF232326), top: Color = Color(0xFF3A3A3E), edge: Color = Color(0xFF6C6B73)) {
+@Composable fun Pouch(fill: Float, modifier: Modifier, color: Color = C.bag, back: Color = Color(0xFF232326), top: Color = Color(0xFF3A3A3E), edge: Color = C.rim) {
     Canvas(modifier) {
         val k = minOf(size.width / 150f, size.height / 160f)
         withTransform({ translate((size.width - 150 * k) / 2, (size.height - 160 * k) / 2); scale(k, k, androidx.compose.ui.geometry.Offset.Zero) }) {

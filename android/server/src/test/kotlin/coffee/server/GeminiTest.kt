@@ -30,10 +30,10 @@ class GeminiTest {
         answers += wrong(429, "quota_exceeded"); assertEquals("Daily limit reached, works again tomorrow", g.read(ask).first.trouble); assertEquals(3, got.size)
         answers += 429 to """{"error":{"code":"too_many_requests","message":"Rate limit exceeded. Please retry in 38s or upgrade"}}"""; assertEquals("Try again in 38 s", g.read(ask).first.trouble); answers += wrong(429, "rate_limit_exceeded"); assertEquals("Try again in a minute", g.read(ask).first.trouble); assertEquals("asking again would only use it up", 5, got.size)
         answers += 429 to """{"error":{"code":"too_many_requests","message":"Rate limit exceeded for model gemini-3-flash (limit: 20 requests per day on Free Tier). Please retry in 21h16m16s or upgrade"}}"""; assertEquals("Daily limit reached, works again in 22 h", g.read(ask).first.trouble)
-        answers += wrong(401, "authentication"); assertEquals(Gemini.FAILED, g.read(ask).first.trouble); answers += 200 to """{"status":"incomplete","steps":[]}"""; assertEquals(Gemini.FAILED, g.read(ask).first.trouble)
+        answers += wrong(401, "authentication"); assertEquals(Answer.FAILED, g.read(ask).first.trouble); answers += 200 to """{"status":"incomplete","steps":[]}"""; assertEquals(Answer.FAILED, g.read(ask).first.trouble)
     }
     @Test fun `without a key nothing is sent, and the key can't be used up`() {
-        key = null; assertFalse(g.ready); assertEquals(Gemini.FAILED, g.read(ask).first.trouble); key = "k"; assertTrue(g.ready)
+        key = null; assertFalse(g.ready); assertEquals(Answer.FAILED, g.read(ask).first.trouble); key = "k"; assertTrue(g.ready)
         repeat(Gemini.HOURLY) { answers += fine(); g.read(ask) }; assertEquals("Try again later", g.read(ask).first.trouble); time += 3_600_001; answers += fine(); assertEquals("", g.read(ask).first.trouble); assertEquals(Gemini.HOURLY + 1, got.size)
     }
     @Test fun `over the network`() {

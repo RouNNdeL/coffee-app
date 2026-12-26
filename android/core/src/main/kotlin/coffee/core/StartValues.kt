@@ -8,12 +8,12 @@ data class Past(
 
 /** [grindFrom]: the other coffee this grind comes from, if this one has none of its own. */
 data class Start(
-    val brewer: Brewer, val grinder: Grinder, val profileId: Long, val grind: Int, val grindFrom: String?,
-    val strength: Int, val target: Int, val firstBrew: Boolean,
+    val brewer: Brewer, val grinder: Grinder, val profile: Profile, val grind: Int, val grindFrom: String?,
+    val strength: Int, val target: Int,
 )
 
 /** [past] newest first. [brewer] and [grinder] are set once one was picked by hand. */
-fun startFor(coffeeId: Long, past: List<Past>, brewers: List<Brewer>, grinders: List<Grinder>, profiles: List<Long>,
+fun startFor(coffeeId: Long, past: List<Past>, brewers: List<Brewer>, grinders: List<Grinder>, profiles: List<Profile>,
              brewer: Brewer? = null, grinder: Grinder? = null): Start? {
     val own = past.filter { it.coffeeId == coffeeId }
     val base = own.firstOrNull() ?: past.firstOrNull()
@@ -23,9 +23,9 @@ fun startFor(coffeeId: Long, past: List<Past>, brewers: List<Brewer>, grinders: 
         ?: past.firstOrNull { it.grinder == g }
     val p = (if (brewer == null) base else null)?.takeIf { it.brewer == b } ?: past.firstOrNull { it.brewer == b }
     return Start(
-        b, g, p?.profileId?.takeIf { it in profiles } ?: profiles.first(),
+        b, g, profiles.fitting(b, p?.profileId),
         like?.grind ?: g.scale.start, like?.coffee?.takeIf { like.coffeeId != coffeeId },
-        base?.strength ?: 100, base?.target ?: 93, own.isEmpty(),
+        base?.strength ?: 100, base?.target ?: 93,
     )
 }
 

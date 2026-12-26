@@ -59,7 +59,7 @@ private val CHOICES = listOf(Info.Name, Info.Taste, Info.Roaster, Info.Region, I
 
 /** The first web address in a text, always over https. */
 fun link(s: String?): String? = Regex("(?i)\\b(?:https?://)?((?:[a-z0-9-]+\\.)+[a-z]{2,}(?::\\d+)?(?:[/?#][^\\s]*)?)").find(s.orEmpty())?.takeIf { it.value.startsWith("http", true) || '/' in it.value || it.value.startsWith("www.", true) || it.value.length == s!!.trim().length }?.let { "https://" + it.groupValues[1] }
-fun host(link: String) = link.substringAfter("://").substringBefore('/').removePrefix("www.")
+fun host(link: String) = link.substringAfter("://").substringBefore('/').lowercase().removePrefix("www.")
 
 /** The picture above, what's known below. The picture keeps its size when the list grows. */
 @Composable private fun Looking(tall: Dp, picture: @Composable BoxScope.() -> Unit, panel: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize()) {
@@ -118,10 +118,8 @@ private val PANEL = 306.dp
     Column(Modifier.weight(1f).padding(horizontal = 18.dp)) {
         Title("Link")
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-            androidx.compose.foundation.text.BasicTextField(t, { t = it }, Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = "Web address" }, textStyle = androidx.compose.ui.text.TextStyle(C.ink, 17.sp, W5, fontFamily = Geist), cursorBrush = SolidColor(C.ink), singleLine = true,
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri, imeAction = androidx.compose.ui.text.input.ImeAction.Go), keyboardActions = androidx.compose.foundation.text.KeyboardActions { link(t)?.let(open) }) { inner ->
-                Box(Modifier.height(52.dp).background(C.black, RoundedCornerShape(14.dp)).border(1.dp, Color(0xFF3A3A40), RoundedCornerShape(14.dp)).padding(horizontal = 15.dp), Alignment.CenterStart) { if (t.isEmpty()) T("roaster.com/coffee", 17, C.off, W5); inner() } }
-            Small("Paste", color = Color(0xFF323238), height = 52.dp) { scope.launch { clip.getClipEntry()?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.let { x -> t = x; link(x)?.let(open) } } }
+            Entry(t, "roaster.com/coffee", Modifier.weight(1f).focusRequester(focus), androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri, imeAction = androidx.compose.ui.text.input.ImeAction.Go), "Web address", { link(t)?.let(open) }) { t = it }
+            Small("Paste", color = C.strip, height = 52.dp) { scope.launch { clip.getClipEntry()?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.let { x -> t = x; link(x)?.let(open) } } }
         }
     }
     Big("Open", Modifier.fillMaxWidth().padding(18.dp, 10.dp, 18.dp, 18.dp), enabled = link(t) != null) { link(t)?.let(open) }
@@ -130,14 +128,20 @@ private val PANEL = 306.dp
 /** The page itself. It's read from what the browser shows, a few times, because shops fill their pages bit by bit. */
 @android.annotation.SuppressLint("SetJavaScriptEnabled")
 @Composable fun Browser(url: String, see: (Site) -> Unit) {
-    var web by remember { mutableStateOf<WebView?>(null) }; val on by rememberUpdatedState(see)
-    LaunchedEffect(web) { val w = web ?: return@LaunchedEffect; while (true) { delay(1000); w.evaluateJavascript(READ) { r -> site(r)?.let(on) } } }
-    AndroidView({ c -> WebView(c).apply {
+    var web by remember { mutableStateOf<WebView?>(null) }; val on by rememberUpdatedState(see); var pages by remember { mutableIntStateOf(0) }; var crashes by remember { mutableIntStateOf(0) }
+    // often while a page is new, then only now and then
+    LaunchedEffect(web, pages) { val w = web ?: return@LaunchedEffect; var n = 0; while (true) { delay(if (n++ < 15) 1000 else 5000); w.evaluateJavascript(READ) { r -> site(r)?.let(on) } } }
+    if (crashes < 3) key(crashes) { AndroidView({ c -> WebView(c).apply {
         settings.javaScriptEnabled = true; settings.domStorageEnabled = true; settings.allowFileAccess = false; settings.allowContentAccess = false; settings.setSupportZoom(true); settings.builtInZoomControls = true; settings.displayZoomControls = false
         // stays in web pages, never opens other apps
-        webViewClient = object : WebViewClient() { override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = r.url.scheme != "https" && r.url.scheme != "http" }
+        webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = r.url.scheme != "https" && r.url.scheme != "http"
+            override fun onPageStarted(v: WebView, u: String?, icon: android.graphics.Bitmap?) { pages++ }
+            // a page that's too much for the browser must not take the app with it
+            override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { web = null; crashes++; return true }
+        }
         loadUrl(url); web = this
-    } }, Modifier.fillMaxSize(), onRelease = { web = null; it.destroy() })
+    } }, Modifier.fillMaxSize(), onRelease = { if (web === it) web = null; it.destroy() }) }
 }
 private val READ by lazy { Label::class.java.getResource("/read-page.js")!!.readText() }
 fun site(answer: String?): Site? = runCatching {

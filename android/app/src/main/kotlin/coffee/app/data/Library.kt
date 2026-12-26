@@ -28,7 +28,8 @@ data class CoffeeView(val coffee: Coffee, val bags: List<Bag>, val brews: List<B
     val lastEmptied get() = bags.filter { it.emptied != null }.maxByOrNull { it.lastUsed }
     val latestGreat get() = brews.firstOrNull { it.rating == Rating.Great }
     val archived get() = open.isEmpty() && frozen.isEmpty()
-    fun age(today: LocalDate) = (large ?: frozen.firstOrNull())?.ageDays(today)
+    /** The bag this coffee is about: the large one, or while it's only in the freezer the oldest there. */
+    val main get() = large ?: frozen.minByOrNull { it.id }
 }
 
 /** Everything in the app at one moment. It's one person's coffee, so it all fits in memory. */
@@ -36,6 +37,7 @@ data class Library(val coffees: List<CoffeeView> = emptyList(), val brews: List<
     private val byId = coffees.associateBy { it.coffee.id }
     fun coffee(id: Long) = byId[id]
     fun bag(id: Long) = coffees.firstNotNullOfOrNull { c -> c.bags.find { it.id == id } }
+    fun named(name: String) = coffees.find { it.coffee.name.equals(name.trim(), true) }
     private fun used(c: CoffeeView) = maxOf(c.brews.firstOrNull()?.at ?: 0, c.bags.maxOfOrNull { it.lastUsed } ?: 0)
     val open get() = coffees.filter { it.open.isNotEmpty() }.sortedByDescending(::used)
     val frozenOnly get() = coffees.filter { it.open.isEmpty() && it.frozen.isNotEmpty() }.sortedByDescending(::used)
@@ -45,5 +47,5 @@ data class Library(val coffees: List<CoffeeView> = emptyList(), val brews: List<
 
     fun past() = brews.mapNotNull { b -> byId[b.coffeeId]?.let { Past(b.coffeeId, it.coffee.name, b.at, b.brewer, b.grinder, b.profile.id, b.grind, b.strength, b.target, b.rating) } }
     fun start(coffeeId: Long, brewer: Brewer? = null, grinder: Grinder? = null) =
-        startFor(coffeeId, past(), settings.brewers, settings.grinders, profiles.map { it.id }, brewer, grinder)
+        startFor(coffeeId, past(), settings.brewers, settings.grinders, profiles, brewer, grinder)
 }

@@ -25,7 +25,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
         enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
-        val k = Kitchen(app.repo, app.holder, app.scale, app.thermometer, app.splitter, app.server, app.scope, tags = tags, ready = ::ready, nfc = { adapter?.isEnabled }, turnOnNfc = { startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) }, camera = { camera() }, rated = { app.reminder.cancel() })
+        val k = Kitchen(app.repo, app.holder, app.scale, app.thermometer, app.splitter, app.server, app.scope, tags = tags, ready = ::ready, nfc = { adapter?.isEnabled }, turnOnNfc = { startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) }, camera = { camera() }, rated = { app.reminder.cancel(it) })
         if (saved == null) read(intent)
         setContent { val n = rememberSaveable(saver = Nav.Saver) { Nav() }; nav = n; androidx.compose.runtime.LaunchedEffect(n) { waiting.forEach(n::go); waiting.clear() }; Shell(k, n) }
     }
@@ -43,23 +43,22 @@ class MainActivity : ComponentActivity() {
     /** From a tag that opened the app, the running brew's line, or the reminder. */
     private fun read(i: Intent) {
         when (i.action) {
-            NfcAdapter.ACTION_NDEF_DISCOVERED -> tags.later(TagIo.id(i.getParcelableArrayExtra(NfcAdapter.EXTRA_NDEF_MESSAGES, NdefMessage::class.java)?.firstOrNull()))
+            NfcAdapter.ACTION_NDEF_DISCOVERED -> tags.send(Scan(TagIo.id(i.getParcelableArrayExtra(NfcAdapter.EXTRA_NDEF_MESSAGES, NdefMessage::class.java)?.firstOrNull()), false))
             Intent.ACTION_SEND -> link(i.getStringExtra(Intent.EXTRA_TEXT))?.let { go(Page.New(link = it)) }
             BREW -> if (app.holder.brew.value?.live == true) go(Page.Flow)
             RATE -> { app.holder.last.value = null; go(Page.Brew(i.getLongExtra(Reminder.ID, 0), true)) }
         }
     }
-    private fun TagDesk.later(id: String?) { window.decorView.post { scans.tryEmit(Scan(id, false)) } }
 
     override fun onResume() {
         super.onResume(); app.keepAlive()
         // while the app is open it reads tags itself, so Android doesn't open it once more
-        adapter?.enableReaderMode(this, { t -> val mine = tags.wanted; tags.scans.tryEmit(Scan(if (mine) TagIo.claim(t) else TagIo.read(t), mine)) }, NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or NfcAdapter.FLAG_READER_NFC_F or NfcAdapter.FLAG_READER_NFC_V, null)
+        adapter?.enableReaderMode(this, { t -> val mine = tags.wanted; tags.send(Scan(if (mine) TagIo.claim(t) else TagIo.read(t), mine)) }, NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or NfcAdapter.FLAG_READER_NFC_F or NfcAdapter.FLAG_READER_NFC_V, null)
     }
     override fun onPause() { super.onPause(); adapter?.disableReaderMode(this) }
     /** Nothing keeps the scale awake when the app isn't in use. */
     override fun onStop() { super.onStop(); if (!isChangingConfigurations && app.holder.brew.value?.live != true) { app.scale.disconnect(); app.thermometer.disconnect() } }
-    override fun onStart() { super.onStart(); app.server.retry(); if (app.holder.brew.value != null) { app.scale.connect(); app.thermometer.connect() } else if (app.splitter.state.value != null) app.scale.connect() }
+    override fun onStart() { super.onStart(); app.server.retry(); app.scale.need.resume(); app.thermometer.need.resume() }
 
     private fun ready() {
         val need = (BleWire.PERMISSIONS + android.Manifest.permission.POST_NOTIFICATIONS).filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }

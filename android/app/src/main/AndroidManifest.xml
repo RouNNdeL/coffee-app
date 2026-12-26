@@ -13,9 +13,10 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
 
-    <application android:name=".CoffeeApp" android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:theme="@style/App" android:allowBackup="true"
+    <application android:name=".CoffeeApp" android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:theme="@style/App" android:allowBackup="true" android:dataExtractionRules="@xml/backup"
         android:usesCleartextTraffic="true">
-        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
+        <!-- turned or resized it stays as it is: half of adding a bag would be gone -->
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

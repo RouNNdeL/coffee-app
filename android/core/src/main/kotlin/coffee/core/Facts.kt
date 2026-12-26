@@ -7,7 +7,8 @@ import kotlin.math.roundToInt
 object Facts {
     /** "Kenya:kenia" is Kenya, also when it's written as kenia. */
     private fun list(s: String): Map<String, String> = s.split(';', '\n').map { it.trim() }.filter { it.isNotEmpty() }.flatMap { x -> val n = x.substringBefore(':'); (listOf(n) + x.substringAfter(':', "").split(',').filter { it.isNotBlank() }).map { code(it) to n } }.toMap()
-    private fun code(s: String) = plain(s).replace(Regex("\\b(sl|k|f|t|n|s|bm|mg)[- .](?=\\d)"), "$1").replace('-', ' ').replace(Regex("\\s+"), " ").trim()
+    private val CODE = Regex("\\b(sl|k|f|t|n|s|bm|mg)[- .](?=\\d)")
+    private fun code(s: String) = plain(s).replace(CODE, "$1").replace('-', ' ').replace(SPACES, " ").trim()
     internal fun has(p: String, w: String): Boolean { var i = p.indexOf(w); while (i >= 0) { if ((i == 0 || !p[i - 1].isLetterOrDigit()) && (i + w.length == p.length || !p[i + w.length].isLetterOrDigit())) return true; i = p.indexOf(w, i + 1) }; return false }
 
     private val COUNTRIES = list("Ethiopia:etiopia,athiopien,etiopien;Kenya:kenia;Rwanda:ruanda;Burundi;Uganda;Tanzania:tansania;Malawi;Zambia:sambia;Zimbabwe;Congo:drc,dr congo,democratic republic of the congo,kongo;Cameroon:kamerun;Madagascar:madagaskar;Yemen:jemen;" +

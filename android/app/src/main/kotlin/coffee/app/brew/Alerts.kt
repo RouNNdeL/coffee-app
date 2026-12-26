@@ -6,6 +6,7 @@ import android.content.pm.ServiceInfo
 import android.os.*
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.edit
 import coffee.app.*
 import coffee.app.R
 import coffee.app.data.BrewRow
@@ -37,29 +38,33 @@ class BrewService : Service() {
 }
 
 /** "Pour, 1:12", "Heat and grind, 96 °C": for the strip and the notification. */
-fun Brew.label(at: Long): String = when (step) {
-    Step.Start, Step.Beans, Step.Purge -> "Beans"; Step.Concentrate -> "Concentrate"; Step.Distilled -> "Distilled water"
-    Step.Heat -> "Heat and grind" + (kettle.now?.takeIf { probe }?.let { ", $it °C" } ?: ""); Step.Ground -> "Ground coffee"
-    Step.Pour -> "Pour" + (track?.takeIf { it.phase == Phase.Running }?.let { ", " + clock((at - it.t0) / 1000.0) } ?: ""); Step.Done -> "Done"
-}
+fun Brew.label(at: Long): String = step.title + when (step) {
+    Step.Heat -> kettle.now?.takeIf { probe }?.let { ", $it °C" }
+    Step.Pour -> track?.takeIf { it.phase == Phase.Running }?.let { ", " + clock((at - it.t0) / 1000.0) }
+    else -> null
+}.orEmpty()
 
 object Channels {
-    const val BREW = "brew"; const val RATE = "rate"; const val READY = "ready"
-    fun create(c: Context) = c.getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(
-        NotificationChannel(BREW, "Running brew", NotificationManager.IMPORTANCE_LOW), NotificationChannel(RATE, "How was it?", NotificationManager.IMPORTANCE_DEFAULT),
-        NotificationChannel(READY, "Water ready", NotificationManager.IMPORTANCE_HIGH)))
+    const val BREW = "brew"; const val RATE = "rate"
+    fun create(c: Context) = c.getSystemService(NotificationManager::class.java).run { deleteNotificationChannel("ready"); createNotificationChannels(listOf(
+        NotificationChannel(BREW, "Running brew", NotificationManager.IMPORTANCE_LOW), NotificationChannel(RATE, "How was it?", NotificationManager.IMPORTANCE_DEFAULT))) }
 }
 
-/** "How was it?" some minutes after a brew, with the three ratings as buttons. */
+/** "How was it?" some minutes after a brew, with the three ratings as buttons. Only the newest brew has one coming. */
 class Reminder(private val c: Context) {
+    private val kept = c.getSharedPreferences("reminder", 0); private val notes get() = c.getSystemService(NotificationManager::class.java)
     private fun intent(brew: Long, coffee: String) = PendingIntent.getBroadcast(c, 0, Intent(c, ReminderReceiver::class.java).setAction(SHOW).putExtra(ID, brew).putExtra(COFFEE, coffee), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-    fun plan(b: BrewRow, coffee: String, minutes: Int?) { if (minutes != null) c.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, b.at + minutes * 60_000L, intent(b.id, coffee)) }
-    fun cancel() { c.getSystemService(AlarmManager::class.java).cancel(intent(0, "")); c.getSystemService(NotificationManager::class.java).cancel(NOTE) }
+    fun plan(b: BrewRow, coffee: String, minutes: Int?) { if (minutes == null) return; kept.edit { putLong(ID, b.id) }; c.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, b.at + minutes * 60_000L, intent(b.id, coffee)) }
+    /** This brew is rated or gone. Another one's reminder stays. */
+    fun cancel(brew: Long) {
+        if (kept.getLong(ID, 0) == brew) c.getSystemService(AlarmManager::class.java).cancel(intent(0, ""))
+        if (notes.activeNotifications.any { it.id == NOTE && it.notification.extras.getLong(ID) == brew }) notes.cancel(NOTE)
+    }
     fun show(brew: Long, coffee: String) {
-        val b = NotificationCompat.Builder(c, Channels.RATE).setSmallIcon(R.drawable.ic_bean).setContentTitle("How was it?").setContentText(coffee).setAutoCancel(true)
+        val b = NotificationCompat.Builder(c, Channels.RATE).setSmallIcon(R.drawable.ic_bean).setContentTitle("How was it?").setContentText(coffee).setAutoCancel(true).addExtras(Bundle().apply { putLong(ID, brew) })
             .setContentIntent(PendingIntent.getActivity(c, 1, Intent(c, MainActivity::class.java).setAction(MainActivity.RATE).putExtra(ID, brew), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         Rating.entries.forEach { r -> b.addAction(0, r.name, PendingIntent.getBroadcast(c, 10 + r.ordinal, Intent(c, ReminderReceiver::class.java).setAction(RATE).putExtra(ID, brew).putExtra(RATING, r.name), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)) }
-        runCatching { c.getSystemService(NotificationManager::class.java).notify(NOTE, b.build()) }
+        runCatching { notes.notify(NOTE, b.build()) }
     }
     companion object { const val SHOW = "coffee.SHOW"; const val RATE = "coffee.RATE"; const val ID = "brew"; const val COFFEE = "coffee"; const val RATING = "rating"; const val NOTE = 2 }
 }
@@ -71,6 +76,6 @@ class ReminderReceiver : BroadcastReceiver() {
         if (i.action != Reminder.RATE) return
         val r = Rating.entries.find { it.name == i.getStringExtra(Reminder.RATING) } ?: return
         val wait = goAsync()
-        app.scope.launch { try { app.repo.rate(id, r); if (app.holder.last.value?.id == id) app.holder.last.value = null; app.reminder.cancel() } finally { wait.finish() } }
+        app.scope.launch { try { app.repo.rate(id, r); if (app.holder.last.value?.id == id) app.holder.last.value = null; app.reminder.cancel(id) } finally { wait.finish() } }
     }
 }

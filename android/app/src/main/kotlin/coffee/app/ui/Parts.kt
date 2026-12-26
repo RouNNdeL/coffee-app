@@ -33,7 +33,7 @@ fun LocalDate.short() = "$dayOfMonth ${MONTHS[monthValue - 1].take(3)}"
 fun LocalDate.near(today: LocalDate) = when (this) { today -> "Today"; today.minusDays(1) -> "Yesterday"; else -> dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() } + " $dayOfMonth" }
 fun LocalDate.dayName(today: LocalDate) = when (this) { today -> "today"; today.minusDays(1) -> "yesterday"; else -> short() }
 fun monthTitle(m: Int, today: LocalDate) = MONTHS[m % 12] + if (m / 12 == today.year) "" else " ${m / 12}"
-val BrewRow.date: LocalDate get() = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()
+val BrewRow.date: LocalDate get() = dayOf(at)
 /** Not rated, and older than yesterday: it can still be rated, but doesn't ask for it any more. */
 fun BrewRow.letGo(today: LocalDate) = rating == null && date < today.minusDays(1)
 val BrewRow.grindText get() = grinder.scale.text(grind)
@@ -42,7 +42,7 @@ val CoffeeView.last get() = brews.firstOrNull()
 /** The large bag with what's left in it. */
 @Composable fun BagPicture(left: Int, start: Int, frozen: Boolean = false, modifier: Modifier = Modifier) = FixedText { Box(modifier.size(72.dp, 77.dp)) {
     if (frozen) Pouch(1f, Modifier.fillMaxSize(), Color(0xFF335A80), Color(0xFF27425E), Color(0xFF6F9CC8), Color(0xFF8FB6DC))
-    else Pouch(if (start > 0) left.toFloat() / start else 0f, Modifier.fillMaxSize(), back = Color(0xFF39393F), top = Color(0xFF4B4B52), edge = Color(0xFF6C6B73))
+    else Pouch(if (start > 0) left.toFloat() / start else 0f, Modifier.fillMaxSize(), back = Color(0xFF39393F), top = Color(0xFF4B4B52), edge = C.rim)
     val big = left > 999
     T(unit("$left", "g", if (big) 11.sp else 13.sp, C.ink, Mono), if (big) 19 else 22, C.ink, W5, Modifier.align(Alignment.TopCenter).padding(top = if (big) 40.dp else 38.dp), Mono, height = 1.0, spacing = -.05, lines = 1)
 } }
@@ -54,7 +54,7 @@ val CoffeeView.last get() = brews.firstOrNull()
             val v = 44 * k; val s = size.width / v
             scale(s, size.height / 52, Offset.Zero) {
                 drawPath(PathParser().parsePathString("M7 12h${v - 14}l3 34a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z").toPath(), if (frozen) C.iceBag else C.bag)
-                drawRect(if (frozen) Color(0xFF6F9CC8) else Color(0xFF6C6B73), Offset(7f, 3f), Size(v - 14, 6f))
+                drawRect(if (frozen) Color(0xFF6F9CC8) else C.rim, Offset(7f, 3f), Size(v - 14, 6f))
             }
         }
         T("$left", if (large) 25 else if (card) 15 else 17, if (frozen) Color(0xFFE8F2FC) else C.ink, W5, Modifier.align(Alignment.Center).padding(top = if (large) 15.dp else if (card) 8.dp else 10.dp), Mono, lines = 1)
@@ -67,14 +67,15 @@ fun List<Bag>.inOrder() = sortedWith(compareByDescending<Bag> { it.startTenths }
 @Composable fun TopBar(title: String, right: @Composable RowScope.() -> Unit = {}) = Row(Modifier.fillMaxWidth().height(70.dp).padding(horizontal = 18.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
     T(title, 27, weight = W6, height = 1.2, spacing = -.01, modifier = Modifier.semantics { heading() }); Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = right)
 }
-@Composable fun BackBar(onBack: () -> Unit, right: String? = null, onRight: () -> Unit = {}) = Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-    Box(Modifier.height(58.dp).widthIn(90.dp).tap("Back", onClick = onBack), Alignment.CenterStart) { T("← Back", 17, weight = W5) }
+/** Without [onBack] there's only what's on the right. */
+@Composable fun BackBar(onBack: (() -> Unit)?, right: String? = null, onRight: () -> Unit = {}) = Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+    if (onBack == null) Spacer(Modifier) else Box(Modifier.height(58.dp).widthIn(90.dp).tap("Back", onClick = onBack), Alignment.CenterStart) { T("← Back", 17, weight = W5) }
     if (right != null) Box(Modifier.height(58.dp).widthIn(70.dp).tap(onClick = onRight), Alignment.CenterEnd) { T(right, 17, weight = W5) }
 }
 @Composable fun Title(s: String, size: Number = 29, modifier: Modifier = Modifier) = T(s, size, weight = W6, height = 1.14, modifier = modifier.padding(top = 2.dp, bottom = 14.dp).semantics { heading() })
 /** A button in the title bar. */
 @Composable fun Chip(text: String?, icon: Int?, label: String? = null, color: Color = C.tile, tint: Color = C.ink, outline: Boolean = false, onClick: () -> Unit) =
-    Row(Modifier.height(44.dp).then(if (outline) Modifier.border(1.5.dp, Color(0xFF55535A), RoundedCornerShape(14.dp)) else Modifier.background(color, RoundedCornerShape(14.dp))).tap(label, onClick = onClick).padding(horizontal = 13.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    Row(Modifier.height(44.dp).then(if (outline) Modifier.border(1.5.dp, C.edge, RoundedCornerShape(14.dp)) else Modifier.background(color, RoundedCornerShape(14.dp))).tap(label, onClick = onClick).padding(horizontal = 13.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         if (icon != null) Ic(icon, if (icon == R.drawable.ic_plus) 18 else 21, tint); if (text != null) T(text, 17, tint, W5)
     }
 @Composable fun Tile(modifier: Modifier = Modifier, color: Color = C.tile, height: Dp = 50.dp, enabled: Boolean = true, label: String? = null, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) =
@@ -95,18 +96,24 @@ fun List<Bag>.inOrder() = sortedWith(compareByDescending<Bag> { it.startTenths }
     var own by remember { mutableStateOf<String?>(null) }; val t = own ?: value
     BasicTextField(t, { x -> val t = (keep?.invoke(x) ?: if (single) x.replace('\n', ' ') else x).take(most); if (own != null || t != value) { own = t; onChange(t.trim()) } }, Modifier.fillMaxWidth().then(if (focus != null) Modifier.focusRequester(focus) else Modifier).padding(top = 2.dp, bottom = 9.dp).semantics { contentDescription = label }, textStyle = style, cursorBrush = SolidColor(C.ink), singleLine = false,
         keyboardOptions = if (keep != null) KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next) else KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = if (last) ImeAction.Done else if (single) ImeAction.Next else ImeAction.Default)) { inner -> Box(Modifier.heightIn(if (big) 32.dp else 23.dp)) { if (t.isEmpty()) BasicText("Add", style = style.copy(C.off)); inner() } }
-    Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
+    Rule()
 }
+/** A box to type one line into. */
+@Composable fun Entry(t: String, hint: String, modifier: Modifier, keys: KeyboardOptions, label: String = hint, go: () -> Unit, change: (String) -> Unit) =
+    BasicTextField(t, change, modifier.semantics { contentDescription = label }, textStyle = TextStyle(C.ink, 17.sp, W5, fontFamily = Geist), cursorBrush = SolidColor(C.ink), singleLine = true, keyboardOptions = keys, keyboardActions = KeyboardActions { go() }) { inner ->
+        Box(Modifier.height(52.dp).background(C.black, RoundedCornerShape(14.dp)).border(1.dp, C.hair, RoundedCornerShape(14.dp)).padding(horizontal = 15.dp), Alignment.CenterStart) { if (t.isEmpty()) T(hint, 17, C.off, W5); inner() }
+    }
 /** An own word or a new one: a box with a plus. */
 @Composable fun WordInput(hint: String, most: Int = 24, /** An address: no capitals, and only added when it's a real one. */ address: ((String) -> String?)? = null, onAdd: (String) -> Unit) {
     var t by remember { mutableStateOf("") }; val add = { if (address != null) { if (address(t) != null) onAdd(t) } else { if (t.isNotBlank()) onAdd(t.trim()); t = "" } }
     Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(8.dp)) {
-        BasicTextField(t, { t = it.take(most) }, Modifier.weight(1f).semantics { contentDescription = hint }, textStyle = TextStyle(C.ink, 17.sp, W5, fontFamily = Geist), cursorBrush = SolidColor(C.ink), singleLine = true,
-            keyboardOptions = if (address != null) KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done) else KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = KeyboardActions { add() }) { inner ->
-            Box(Modifier.height(52.dp).background(C.black, RoundedCornerShape(14.dp)).border(1.dp, Color(0xFF3A3A40), RoundedCornerShape(14.dp)).padding(horizontal = 15.dp), Alignment.CenterStart) { if (t.isEmpty()) T(hint, 17, C.off, W5); inner() }
-        }
-        Box(Modifier.size(52.dp).background(Color(0xFF323238), RoundedCornerShape(14.dp)).tap("Add", onClick = add), Alignment.Center) { Ic(R.drawable.ic_plus, 20) }
+        Entry(t, hint, Modifier.weight(1f), if (address != null) KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done) else KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), go = add) { t = it.take(most) }
+        Box(Modifier.size(52.dp).background(C.strip, RoundedCornerShape(14.dp)).tap("Add", onClick = add), Alignment.Center) { Ic(R.drawable.ic_plus, 20) }
     }
+}
+/** Like a [Field], but it's picked somewhere else. */
+@Composable fun Picked(label: String, value: String, modifier: Modifier = Modifier, tap: () -> Unit) = Column(modifier.tap(onClick = tap).padding(top = 9.dp)) {
+    T(label, 14, C.mut); T(value.ifEmpty { "Add" }, 18, if (value.isEmpty()) C.off else C.ink, W6, Modifier.padding(top = 2.dp, bottom = 9.dp), height = 1.2); Rule()
 }
 /** − or +. Held down it goes on by itself. */
 @Composable fun Bit(sign: String, label: String, tap: () -> Unit) { val act by rememberUpdatedState(tap); var down by remember { mutableStateOf(false) }
@@ -147,7 +154,7 @@ fun lines(brews: List<BrewRow>, names: Map<Long, String>, today: LocalDate, own:
         r.brews.forEachIndexed { i, b -> if (b.brewer != gear) { gear = b.brewer; add(Line.Gear(gear, b.id, false)) }; add(Line.One(b, i == r.brews.lastIndex)) }
     }
 }
-private fun Modifier.thread(up: Boolean, down: Boolean) = drawBehind { val x = 13.5.dp.toPx(); drawLine(Color(0xFF55535A), Offset(x, if (up) 0f else size.height / 2), Offset(x, if (down) size.height else size.height / 2), 2.dp.toPx()) }
+private fun Modifier.thread(up: Boolean, down: Boolean) = drawBehind { val x = 13.5.dp.toPx(); drawLine(C.edge, Offset(x, if (up) 0f else size.height / 2), Offset(x, if (down) size.height else size.height / 2), 2.dp.toPx()) }
 @Composable fun LineView(l: Line, today: LocalDate, openCoffee: (Long) -> Unit, openBrew: (Long) -> Unit) = when (l) {
     is Line.Month -> T(l.title, 17, C.mut, W5, Modifier.padding(top = 18.dp, bottom = 4.dp), Mono)
     is Line.Name -> Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(46.dp).thread(false, true).tap(onClick = { openCoffee(l.coffee) }), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {

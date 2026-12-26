@@ -117,7 +117,7 @@ class BrewTest {
         assertEquals("heating", dosed.next().temps(22, 60, 59, 61).f().sub)
         assertEquals("heating", dosed.next().temps(22, 60, 98, 99).f().sub)
         val c = dosed.next().temps(98, 99, 98, 95)
-        assertEquals("ready", c.temps(93).f().sub); assertTrue(c.temps(93).f().ready); assertEquals("ready", c.temps(92).f().sub)
+        assertEquals("ready", c.temps(93).f().sub); assertEquals("ready", c.temps(92).f().sub)
         assertEquals("*3°* under", c.temps(92, 91, 90).f().sub)
         assertEquals("heating", c.temps(90, 91).f().sub); assertEquals("ready", c.temps(90, 91, 92, 93).f().sub)
         assertEquals("ready", c.temps(90, 91, 92, 93, 92).f().sub)

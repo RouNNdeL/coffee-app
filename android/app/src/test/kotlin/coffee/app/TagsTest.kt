@@ -4,6 +4,7 @@ import android.nfc.*
 import coffee.app.data.*
 import coffee.app.nfc.*
 import coffee.core.*
+import kotlinx.coroutines.launch
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,6 +27,12 @@ class TagsTest {
         assertEquals(2L, (route("B", lib, beans) as TagAction.SecondBag).bag.id)
         assertTrue(route("A", lib, beans) is TagAction.Show); assertTrue(route("C", lib, beans) is TagAction.Show); assertTrue(route("E", lib, beans) is TagAction.Show)
         assertTrue(route("B", lib, beans.copy(step = Step.Heat)) is TagAction.Show)
+    }
+    @Test fun `a tag that comes before the app listens waits, once`() = kotlinx.coroutines.test.runTest(kotlinx.coroutines.test.UnconfinedTestDispatcher()) {
+        val d = coffee.app.ui.TagDesk(); val got = mutableListOf<String?>(); d.send(coffee.app.ui.Scan("A", false))
+        val one = launch { d.others.collect { got += it.id } }; assertEquals(listOf<String?>("A"), got)
+        d.send(coffee.app.ui.Scan("B", false)); d.send(coffee.app.ui.Scan("C", true)); assertEquals(listOf<String?>("A", "B"), got); one.cancel()
+        val two = launch { d.others.collect { got += it.id } }; assertEquals("not again", listOf<String?>("A", "B"), got); two.cancel()
     }
     @Test fun `the id survives the tag, and fits the smallest one`() {
         val id = TagIo.newId(); val m = TagIo.message(id)

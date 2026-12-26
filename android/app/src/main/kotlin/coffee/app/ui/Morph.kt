@@ -1,5 +1,6 @@
 package coffee.app.ui
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -45,7 +46,7 @@ private fun change(moves: Boolean, from: Pair<Int, Page>, to: Pair<Int, Page>): 
     AnimatedContent(depth to page, Modifier.fillMaxSize(), { change(moves, initialState, targetState) }, contentKey = { it.toString() }) { (d, p) -> CompositionLocalProvider(LocalMorph provides if (moves) Morph(this@SharedTransitionLayout, this) else null) {
         // without animations the page before is still there for a single frame, but never seen
         val seen = moves || d == depth && p == page; Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (seen) 1f else 0f }.background(Color.Black)) {
-            when (p) { is Page.Brew -> Opened("brew ${p.id}", Color.Black) { content(d, p) }; is Page.Archive -> Opened("archive", C.tile, 18.dp) { content(d, p) }; is Page.Pours -> Opened("profile ${p.id}", INNER) { content(d, p) }; is Page.Words -> Opened("words", C.tile) { content(d, p) }; else -> content(d, p) }
+            when (p) { is Page.Brew -> Opened("brew ${p.id}", Color.Black) { content(d, p) }; is Page.Archive -> Opened("archive", C.tile, 18.dp) { content(d, p) }; is Page.Pours -> Opened("profile ${p.id}", C.inner) { content(d, p) }; is Page.Words -> Opened("words", C.tile) { content(d, p) }; else -> content(d, p) }
         }
     } }
 }
@@ -87,6 +88,12 @@ private val PAGE = Color(0xFF151516)
     if (!LocalMotion.current) { if (open) content() } else AnimatedVisibility(open, enter = expandVertically(tween(FOLD), Alignment.Top) + fadeIn(tween(FOLD)), exit = shrinkVertically(tween(FOLD), Alignment.Top) + fadeOut(tween(FOLD / 2))) { content() }
 }
 const val FOLD = 220
+/** Something that has folded out is scrolled to, once it has its full height. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable fun Modifier.showsAll(open: Boolean): Modifier { val into = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }; val moves = LocalMotion.current
+    LaunchedEffect(open) { if (open) { if (moves) kotlinx.coroutines.delay(FOLD + 30L); into.bringIntoView() } }
+    return bringIntoViewRequester(into)
+}
 /** The arrow of something that folds out. */
 @Composable fun turned(open: Boolean): Float { val a by animateFloatAsState(if (open) 180f else 0f, if (LocalMotion.current) tween(FOLD) else snap()); return a }
 /** The bar with the three tabs. */

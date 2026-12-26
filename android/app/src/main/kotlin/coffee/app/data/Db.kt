@@ -100,6 +100,8 @@ class Converters {
     @Query("select * from Coffee where name = :name collate nocase limit 1") suspend fun named(name: String): Coffee?
     @Query("select * from Coffee where id = :id") suspend fun coffee(id: Long): Coffee?
     @Query("select * from BrewRow where id = :id") suspend fun brew(id: Long): BrewRow?
+    @Query("select id from BrewRow where mixed is not null order by at desc limit 1") suspend fun mixedLast(): Long?
+    @Query("select * from ProfileRow where id = :id") suspend fun profile(id: Long): ProfileRow?
     @Query("select count(*) from ProfileRow") suspend fun profileCount(): Int
 
     @Insert suspend fun add(c: Coffee): Long

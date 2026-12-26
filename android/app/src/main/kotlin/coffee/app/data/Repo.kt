@@ -10,16 +10,18 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
+fun dayOf(at: Long): LocalDate = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()
+
 /** Everything that's kept. All changes go through here. */
 class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Long = System::currentTimeMillis) {
     private val rows = db.rows()
-    private val zone get() = ZoneId.systemDefault()
-    private fun today(at: Long = now()): LocalDate = Instant.ofEpochMilli(at).atZone(zone).toLocalDate()
+    private fun today(at: Long = now()) = dayOf(at)
+    private fun List<SettingRow>.settings() = find { it.name == SETTINGS }?.let { json.decodeFromString<Settings>(it.value) } ?: Settings()
 
     val library: StateFlow<Library> = combine(rows.coffees(), rows.bags(), rows.brews(), rows.profiles(), rows.settings()) { c, g, b, p, s ->
         val bags = g.groupBy { it.coffeeId }; val brews = b.groupBy { it.coffeeId }
         Library(c.map { CoffeeView(it, bags[it.id].orEmpty().map(BagRow::bag), brews[it.id].orEmpty()) }, b,
-            p.map { Profile(it.id, it.pours) }, s.find { it.name == SETTINGS }?.let { json.decodeFromString<Settings>(it.value) } ?: Settings(), true)
+            p.map { Profile(it.id, it.pours) }, s.settings(), true)
     }.stateIn(scope, SharingStarted.Eagerly, Library())
 
     /** The profiles the app starts with. Only on the very first start: deleted ones stay deleted. */
@@ -31,8 +33,7 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     }
 
     suspend fun settings(change: (Settings) -> Settings) = db.withTransaction {
-        val s = rows.settings().first().find { it.name == SETTINGS }?.let { json.decodeFromString<Settings>(it.value) } ?: Settings()
-        rows.set(SettingRow(SETTINGS, json.encodeToString(Settings.serializer(), change(s))))
+        rows.set(SettingRow(SETTINGS, json.encodeToString(Settings.serializer(), change(rows.settings().first().settings()))))
     }
 
     // coffees and bags
@@ -41,7 +42,6 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     suspend fun addCoffee(c: Coffee, startTenths: Int, roasted: LocalDate?, tag: String?): Long? = db.withTransaction {
         if (rows.named(c.name) != null) null else rows.add(c.copy(id = 0)).also { addBag(it, startTenths, roasted, tag) }
     }
-    suspend fun named(name: String) = rows.named(name.trim())
     suspend fun addBag(coffeeId: Long, startTenths: Int, roasted: LocalDate?, tag: String?): Long = db.withTransaction {
         freeTag(tag); rows.add(BagRow(coffeeId = coffeeId, startTenths = startTenths, roasted = roasted, tag = tag, lastUsed = now()))
     }
@@ -58,6 +58,7 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     suspend fun empty(bagId: Long) = bag(bagId) { it.copy(emptied = today(), lastUsed = now()) }
     suspend fun undoEmpty(bagId: Long) = bag(bagId) { it.copy(emptied = null, lastUsed = now()) }
     suspend fun tag(tag: String) = rows.tagged(tag)?.bag()
+    suspend fun bag(id: Long) = rows.bag(id)?.bag()
 
     /** One small bag for the freezer, filled from [fromBag]. Which bag is the large one doesn't change. */
     suspend fun split(fromBag: Long, tenths: Int, tag: String?): Long? = db.withTransaction {
@@ -101,7 +102,7 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     /** Something was noted wrongly. If it was the last water mixed, "same water" follows. */
     suspend fun correct(brewId: Long, change: (BrewRow) -> BrewRow) = db.withTransaction {
         val old = rows.brew(brewId) ?: return@withTransaction; val new = change(old); rows.set(new)
-        if (new.mixed != null && new.mixed != old.mixed && rows.brews().first().firstOrNull { it.mixed != null }?.id == brewId) settings { it.copy(lastMix = new.mixed) }
+        if (new.mixed != null && new.mixed != old.mixed && rows.mixedLast() == brewId) settings { it.copy(lastMix = new.mixed) }
     }
     /** Stopped, but the beans are used. */
     suspend fun use(b: Brew) = db.withTransaction { take(b, now()); Unit }
@@ -122,8 +123,9 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
         val l = rows.profiles().first(); val old = l.find { it.id == p.id }
         if (old != null) { rows.set(old.copy(pours = p.pours)); p.id } else rows.add(ProfileRow(p.id, p.pours, (l.maxOfOrNull { it.position } ?: -1) + 1))
     }
-    /** Old brews keep their own copy. The last profile can't go. */
-    suspend fun deleteProfile(id: Long): Boolean = db.withTransaction { if (rows.profileCount() < 2) false else { rows.dropProfile(id); true } }
+    /** Old brews keep their own copy. The last profile can't go. What's returned puts it back where it was. */
+    suspend fun deleteProfile(id: Long): ProfileRow? = db.withTransaction { if (rows.profileCount() < 2) null else rows.profile(id)?.also { rows.dropProfile(id) } }
+    suspend fun restore(p: ProfileRow) = db.withTransaction { if (rows.profile(p.id) == null) rows.add(p) }
 
     companion object {
         private const val SETTINGS = "settings"

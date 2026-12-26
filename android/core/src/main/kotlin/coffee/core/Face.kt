@@ -24,9 +24,11 @@ data class Face(
     val number: String, val digits: Int, val unit: String, val sub: String = "",
     val second: String? = null, val dimNumber: Boolean = false, val dimSecond: Boolean = false, val fields: List<Field> = emptyList(),
     val rings: List<Ring> = emptyList(), val next: String? = null, val nextOn: Boolean = true, val nextButton: Button = Button.Loud,
-    val tare: Button = Button.None, val fill: Double? = null, val ready: Boolean = false, val kept: String? = null,
+    val tare: Button = Button.None, val kept: String? = null,
 )
 
+/** How far the grind ring turns per setting while brewing. */
+const val GRIND_DEGREES = 3.6
 const val OVER_CONCENTRATE = 10; const val OVER_WATER = 40; const val OVER_POUR = 3
 
 private fun beans(v: Int, tone: Tone) = Ring(v / 10.0, 25 / 15.0, .5, 5.0, bands = listOf(1e4 to tone))
@@ -51,7 +53,7 @@ fun Brew.face(at: Long, linked: Boolean, connecting: Boolean = false): Face {
 /** [linked]: the scale is connected; [connecting]: it's trying. [at]: now, for the clock of the pour. */
 private fun Brew.still(at: Long, linked: Boolean, connecting: Boolean): Face {
     val pouring = step == Step.Pour && track?.phase == Phase.Running
-    if (!linked && step in listOf(Step.Beans, Step.Purge, Step.Concentrate, Step.Distilled, Step.Ground) || !linked && step == Step.Pour && !pouring)
+    if (!linked && (step.weighs || step == Step.Pour && !pouring))
         return Face("–", 3, "g", rings = listOf(beans(0, Tone.Cup)), next = if (connecting) "Connecting" else "Connect scale", nextOn = !connecting)
     fun next(on: Boolean = canNext, label: String = "Next") = Triple(label, on, if (label == "Next") Button.Loud else Button.Quiet)
     fun Face.with(b: Triple<String, Boolean, Button>, tare: Button = Button.None) =
@@ -88,13 +90,13 @@ private fun Brew.still(at: Long, linked: Boolean, connecting: Boolean): Face {
                 .with(next(true))
         }
         Step.Heat -> {
-            val g = Ring(grind.toDouble(), 3.6, 1.0, grinder.scale.major.toDouble(), marks = best.map { it.toDouble() }, min = grinder.scale.range.first.toDouble(), max = grinder.scale.range.last.toDouble(), grind = grinder.scale)
+            val g = Ring(grind.toDouble(), GRIND_DEGREES, 1.0, grinder.scale.major.toDouble(), marks = best.map { it.toDouble() }, min = grinder.scale.range.first.toDouble(), max = grinder.scale.range.last.toDouble(), grind = grinder.scale)
             val h = kettle.state(target); val t = kettle.now
             if (!probe || t == null) Face("$target", 2, "°C", "target, no thermometer", rings = listOf(Ring(target.toDouble(), 3.0, 1.0, 5.0, marks = listOf(target.toDouble()), max = 100.0), g)).with(next(true))
             else {
                 val far = h == Heat.Heating || h == Heat.Under
                 Face("$t", 2, "°C", when (h) { Heat.Heating -> "heating"; Heat.Ready -> "ready"; Heat.Under -> "*${target - t}°* under"; else -> "cooling" },
-                    ready = h == Heat.Ready, rings = listOf(Ring(t.toDouble(), 3.0, 1.0, 5.0, if (far) target.toDouble() else 0.0, listOf(target.toDouble()),
+                    rings = listOf(Ring(t.toDouble(), 3.0, 1.0, 5.0, if (far) target.toDouble() else 0.0, listOf(target.toDouble()),
                         listOf(target.toDouble() to Tone.Water, 1e4 to Tone.Over), max = 100.0), g)).with(next(true))
             }
         }

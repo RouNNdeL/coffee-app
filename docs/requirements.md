@@ -200,6 +200,8 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
 
 ### 4.8 Rating
 - A notification comes after the brew and opens the app. The delay is set in settings and starts at 10 minutes.
+- Only the newest brew has one. Rating or deleting an older brew leaves it alone.
+- The scale stays connected for a minute after a brew or a split bag, also with the summary still open. Connected by hand, it stays until the app is left.
 - Three ratings, one tap: Bad, OK or Great.
 - Preset words, so there's little typing: Sour, Bitter, Dry, Weak, Strong, Flat, each with a short hint.
 - Adding your own words, and an optional typed note.

@@ -8,7 +8,6 @@ import java.io.File
 import java.net.InetSocketAddress
 import java.nio.channels.FileChannel
 import java.nio.file.*
-import java.security.MessageDigest
 import java.time.*
 import java.util.concurrent.Executors
 
@@ -24,13 +23,13 @@ class Store(private val dir: File, private val now: () -> Instant = Instant::now
     /** Null if [body] isn't a copy, false if the phone doesn't know the one that's here. */
     @Synchronized fun put(body: ByteArray, basedOn: String): Boolean? {
         describe(body) ?: return null; val old = copy()
-        if (old != null) { val rev = rev(old); if (rev == rev(body)) return true; if (rev != basedOn) return false; keep(old) }
+        if (old != null) { val rev = About.rev(old); if (rev == About.rev(body)) return true; if (rev != basedOn) return false; keep(old) }
         write(file, body); file.setLastModified(now().toEpochMilli()); return true
     }
     private fun keep(old: ByteArray) {
         write(File(older, NAME.format(Instant.ofEpochMilli(file.lastModified()).atOffset(ZoneOffset.UTC)) + ".json"), old)
         // the last 20, then one a day for a month, then one a month for good
-        val all = older.listFiles { f -> f.name.endsWith(".json") }!!.sortedByDescending { it.name }; val day = NAME.format(now().minus(Duration.ofDays(31)).atOffset(ZoneOffset.UTC)).take(10)
+        val all = older(); val day = NAME.format(now().minus(Duration.ofDays(31)).atOffset(ZoneOffset.UTC)).take(10)
         val stay = all.take(20) + all.filter { it.name.take(10) >= day }.distinctBy { it.name.take(10) } + all.distinctBy { it.name.take(7) }
         (all - stay.toSet()).forEach { it.delete() }
     }
@@ -42,8 +41,7 @@ class Store(private val dir: File, private val now: () -> Instant = Instant::now
     }
     companion object {
         private val NAME = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH-mm-ss-SSS")
-        fun rev(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
-        fun describe(b: ByteArray): About? = runCatching { val o = Json.parseToJsonElement(b.decodeToString(throwOnInvalidSequence = true)).jsonObject; o["format"]!!.jsonPrimitive.int; About(rev(b), 0, o["coffees"]!!.jsonArray.size, o["brews"]!!.jsonArray.size) }.getOrNull()
+        fun describe(b: ByteArray): About? = runCatching { val o = Json.parseToJsonElement(b.decodeToString(throwOnInvalidSequence = true)).jsonObject; o["format"]!!.jsonPrimitive.int; About(About.rev(b), 0, o["coffees"]!!.jsonArray.size, o["brews"]!!.jsonArray.size) }.getOrNull()
     }
 }
 
@@ -84,6 +82,8 @@ private fun page(store: Store): String { val a = store.about(); val zone = ZoneI
         store.older().take(60).joinToString("") { "<li><a href=/older/${it.name} download>${it.name.take(10)} ${it.name.substring(11, 16).replace('-', ':')} UTC</a>" }.let { if (it.isEmpty()) "" else "<h2>Earlier</h2><ul>$it</ul>" } + "</html>" }
 
 fun main() {
+    // seconds: who starts asking and never ends doesn't hold on to it for good
+    System.setProperty("sun.net.httpserver.maxReqTime", "60")
     val dir = File(System.getenv("DATA") ?: "data"); val port = System.getenv("PORT")?.toInt() ?: 8420
     if (!dir.isDirectory && !dir.mkdirs() || !dir.canWrite()) { System.err.println("Can't write to ${dir.absolutePath}"); kotlin.system.exitProcess(1) }
     val gemini = Gemini(Gemini.fromFile(File(System.getenv("KEY_FILE") ?: "gemini.key")), System.getenv("MODEL")?.ifBlank { null } ?: Gemini.MODEL)

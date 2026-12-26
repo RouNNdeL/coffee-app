@@ -59,30 +59,38 @@ class RulesTest {
 
     private fun past(c: Long, grind: Int, r: Rating? = null, b: Brewer = Brewer.V60, g: Grinder = Grinder.Ode2, p: Long = 1, target: Int = 93) =
         Past(c, "coffee $c", 0, b, g, p, grind, 60, target, r)
+    private val PROFILES = listOf(1L, 2L).map { Profile(it, listOf(Pour(3.0, 30), Pour(15.0, 90))) } + Profile(3, emptyList())
     private fun start(c: Long, l: List<Past>, b: Brewer? = null, g: Grinder? = null) =
-        startFor(c, l, Brewer.entries, Grinder.entries, listOf(1L, 2L), b, g)!!
+        startFor(c, l, Brewer.entries, Grinder.entries, PROFILES, b, g)!!
 
     @Test fun `a new brew starts like the last one of this coffee`() {
         val l = listOf(past(2, 18, b = Brewer.Deep27, p = 2), past(1, 15, target = 95), past(1, 16))
         val s = start(1, l)
-        assertEquals(15, s.grind); assertEquals(95, s.target); assertEquals(Brewer.V60, s.brewer); assertNull(s.grindFrom); assertFalse(s.firstBrew)
+        assertEquals(15, s.grind); assertEquals(95, s.target); assertEquals(Brewer.V60, s.brewer); assertNull(s.grindFrom)
     }
 
     @Test fun `the first brew of a coffee starts like the last of any, and says whose grind it is`() {
         val s = start(3, listOf(past(2, 18, b = Brewer.Deep27, p = 2), past(1, 15)))
-        assertEquals(18, s.grind); assertEquals("coffee 2", s.grindFrom); assertEquals(2, s.profileId); assertTrue(s.firstBrew)
+        assertEquals(18, s.grind); assertEquals("coffee 2", s.grindFrom); assertEquals(2, s.profile.id)
     }
 
     @Test fun `picking another brewer brings its own grind and profile`() {
         val l = listOf(past(1, 15), past(2, 20, b = Brewer.Deep27, p = 2), past(1, 21, b = Brewer.Deep27, p = 2))
         val s = start(1, l, b = Brewer.Deep27)
-        assertEquals(21, s.grind); assertEquals(2, s.profileId); assertNull(s.grindFrom)
+        assertEquals(21, s.grind); assertEquals(2, s.profile.id); assertNull(s.grindFrom)
     }
 
     @Test fun `deleted profiles and removed gear fall back`() {
-        val s = startFor(1, listOf(past(1, 15, b = Brewer.Deep27, p = 77)), listOf(Brewer.V60), listOf(Grinder.C3Esp), listOf(1L))!!
-        assertEquals(Brewer.V60, s.brewer); assertEquals(1, s.profileId); assertEquals(41, s.grind)
-        assertNull(startFor(1, emptyList(), emptyList(), Grinder.entries, listOf(1L)))
+        val s = startFor(1, listOf(past(1, 15, b = Brewer.Deep27, p = 77)), listOf(Brewer.V60), listOf(Grinder.C3Esp), PROFILES.take(1))!!
+        assertEquals(Brewer.V60, s.brewer); assertEquals(1, s.profile.id); assertEquals(41, s.grind)
+        assertNull(startFor(1, emptyList(), emptyList(), Grinder.entries, PROFILES))
+    }
+
+    @Test fun `targets are only for pouring over`() {
+        val s = start(1, listOf(past(1, 15)), b = Brewer.Aeropress)
+        assertTrue(s.profile.free); assertEquals(3, s.profile.id)
+        assertTrue(startFor(1, emptyList(), listOf(Brewer.Moka), Grinder.entries, PROFILES.take(2))!!.profile.free)
+        assertEquals(2, PROFILES.fitting(Brewer.V60, 2).id); assertEquals(1, PROFILES.fitting(Brewer.V60, 77).id)
     }
 
     @Test fun `best grind`() {

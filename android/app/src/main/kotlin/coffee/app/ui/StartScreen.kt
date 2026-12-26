@@ -21,6 +21,7 @@ import coffee.app.R
 import coffee.app.data.*
 import coffee.core.*
 import java.time.LocalDate
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.*
 
 interface StartActions { fun weigh(); fun leave(); fun all(); fun brewer(b: Brewer); fun grinder(g: Grinder); fun profile(p: Profile); fun grind(n: Int); fun edit(p: Profile) }
@@ -37,14 +38,14 @@ private const val PER_ROW = 7
     val brews = lib.coffee(b.coffeeId)?.brews.orEmpty(); val list = brews.filter { it.brewer == b.brewer && it.grinder == b.grinder }; val at = list.groupBy { it.grind }; val old = remember(list, today) { list.filter { it.letGo(today) }.map { it.id }.toSet() }
     var name by remember { mutableFloatStateOf(26f) }; val ringTop = 12 + name + 10; val top = max(60f, 12 + name + 38)
     var held by remember { mutableStateOf<Double?>(null) }; var goal by remember(b.brewer, b.grinder) { mutableIntStateOf(b.grind) }; val turn = remember(b.brewer, b.grinder) { Animatable(goal.toFloat()) }
-    LaunchedEffect(goal, held, turn) { held?.let { turn.snapTo(it.toFloat()) } ?: turn.animateTo(goal.toFloat(), spring(1f, 300f)) }
+    LaunchedEffect(turn) { snapshotFlow { held to goal }.collectLatest { (h, g) -> if (h != null) turn.snapTo(h.toFloat()) else turn.animateTo(g.toFloat(), spring(1f, 300f)) } }
     fun set(n: Int) { goal = n.coerceIn(scale.range); on.grind(goal) }
     val from = remember(lib, b.coffeeId, b.brewer, b.grinder) { lib.start(b.coffeeId, b.brewer, b.grinder) }
-    val here = turn.value.roundToInt().coerceIn(scale.range); val nearby = at[here].orEmpty(); var sel by remember(here, b.brewer, b.grinder) { mutableStateOf(nearby.firstOrNull()?.id) }
+    val here by remember(turn, scale) { derivedStateOf { turn.value.roundToInt().coerceIn(scale.range) } }; val nearby = at[here].orEmpty(); var sel by remember(here, b.brewer, b.grinder) { mutableStateOf(nearby.firstOrNull()?.id) }
     val fade = remember { Animatable(1f) }; LaunchedEffect(here) { fade.snapTo(0f); fade.animateTo(1f, tween(180, easing = LinearEasing)) }
-    val paint = rememberDial(); val ring = Ring(turn.value.toDouble(), scale.degrees(), 1.0, 1.0, min = scale.range.first.toDouble(), max = scale.range.last.toDouble(), grind = scale)
+    val paint = rememberDial();
     Box(Modifier.width(w.dp).fillMaxHeight()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = h.dp).height(IntrinsicSize.Max).drawBehind { val d = this
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = h.dp).height(IntrinsicSize.Max).drawBehind { val d = this; val ring = Ring(turn.value.toDouble(), scale.degrees(), 1.0, 1.0, min = scale.range.first.toDouble(), max = scale.range.last.toDouble(), grind = scale)
             d.inDp { c -> paint.draw(c, w, top, q, d.size.height / d.density, listOf(ring), ring.value, true); paint.pointer(c, w, top) }
             // the small circles are only an overview: at most twelve per setting
             val r0 = w * RIM; val cy = top + r0
@@ -56,14 +57,14 @@ private const val PER_ROW = 7
         }.padding(18.dp, 12.dp, 18.dp, 10.dp), Arrangement.spacedBy(10.dp)) {
             val density = LocalDensity.current
             Box(Modifier.fillMaxWidth().padding(40.dp, 4.dp, 40.dp, 0.dp).onSizeChanged { name = it.height / density.density + 4 }, Alignment.TopCenter) { T(b.coffee, 17, C.mut, W6, align = TextAlign.Center, height = 1.15) }
-            val now by rememberUpdatedState(turn.value); val put by rememberUpdatedState<(Int) -> Unit> { set(it) }
+            val spin by rememberUpdatedState(turn); val put by rememberUpdatedState<(Int) -> Unit> { set(it) }
             Box(Modifier.fillMaxWidth().height(max(20f, top - ringTop + q * 107 + 35).dp).semantics { contentDescription = "Grind ${scale.text(here)}, ${nearby.size} brews" }.pointerInput(scale, w, top, ringTop) {
                 fun angle(o: Offset) = atan2(o.x / density.density + 18 - w / 2, top + w * RIM - ringTop - o.y / density.density).toDouble()
                 fun near(x: Double) = x.coerceIn(scale.range.first - .4, scale.range.last + .4)
                 awaitEachGesture {
                     val d = awaitFirstDown(); var a0 = 0.0; var v0 = 0.0
-                    val go = awaitHorizontalTouchSlopOrCancellation(d.id) { c, _ -> c.consume(); a0 = angle(c.position); v0 = now.toDouble() }
-                    if (go == null) { val up = currentEvent.changes.firstOrNull { it.id == d.id }; if (up != null && !up.pressed && !up.isConsumed) put(near(now + angle(d.position) / per).roundToInt()) }
+                    val go = awaitHorizontalTouchSlopOrCancellation(d.id) { c, _ -> c.consume(); a0 = angle(c.position); v0 = spin.value.toDouble() }
+                    if (go == null) { val up = currentEvent.changes.firstOrNull { it.id == d.id }; if (up != null && !up.pressed && !up.isConsumed) put(near(spin.value + angle(d.position) / per).roundToInt()) }
                     else { horizontalDrag(go.id) { held = near(v0 - (angle(it.position) - a0) / per); it.consume() }; held?.let { put(it.roundToInt()) }; held = null }
                 }
             })
@@ -105,11 +106,11 @@ private const val PER_ROW = 7
         listOf(b.brewer.icon to b.brewer.title, b.grinder.icon to b.grinder.title).forEachIndexed { i, (icon, title) ->
             val m = Modifier.weight(1f).fillMaxHeight().background(C.raised, shape).tap("${if (i == 0) "Brewer" else "Grinder"} $title") { pick(i) }
             if (small) Row(m.heightIn(52.dp).padding(8.dp, 6.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { Ic(icon, 34); T(title, 14, weight = W5, height = 1.2) }
-            else Column(m.padding(13.dp, 11.dp, 11.dp, 12.dp), Arrangement.spacedBy(7.dp)) { Row { Ic(icon, 46); Spacer(Modifier.weight(1f)); Ic(R.drawable.ic_right, 18, Color(0xFFA3A19E)) }; T(title, 16, weight = W5, height = 1.2) }
+            else Column(m.padding(13.dp, 11.dp, 11.dp, 12.dp), Arrangement.spacedBy(7.dp)) { Row { Ic(icon, 46); Spacer(Modifier.weight(1f)); Ic(R.drawable.ic_right, 18, C.arrow) }; T(title, 16, weight = W5, height = 1.2) }
         }
     }
     Row(Modifier.fillMaxWidth().heightIn(if (small) 42.dp else 54.dp).background(C.raised, shape).tap("Profile ${b.profile.name}") { pick(2) }.padding(13.dp, if (small) 4.dp else 8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-        ProfilePicture(b.profile, 46, if (small) 30 else 36); T(b.profile.name, 16, weight = W5, modifier = Modifier.weight(1f)); Ic(R.drawable.ic_right, 18, Color(0xFFA3A19E))
+        ProfilePicture(b.profile, 46, if (small) 30 else 36); T(b.profile.name, 16, weight = W5, modifier = Modifier.weight(1f)); Ic(R.drawable.ic_right, 18, C.arrow)
     }
 }
 
@@ -119,15 +120,15 @@ class Picks(val brewer: (Brewer) -> Unit, val grinder: (Grinder) -> Unit, val pr
 @Composable fun PickPage(what: Int, brewer: Brewer, grinder: Grinder, profile: Profile, lib: Library, on: Picks, done: () -> Unit) = Column(Modifier.fillMaxSize()) {
     BackBar(done); val s = lib.settings
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 16.dp), Arrangement.spacedBy(10.dp)) {
-        T(listOf("Brewer", "Grinder", "Profile")[what], 24, weight = W6, modifier = Modifier.padding(bottom = 4.dp))
+        T(listOf("Brewer", "Grinder", "Profile")[what], 24, weight = W6, modifier = Modifier.padding(bottom = 4.dp).asTitle())
         @Composable fun tile(icon: Int, title: String, chosen: Boolean, m: Modifier, tap: () -> Unit) = Column(m.heightIn(132.dp).background(if (chosen) C.ink else C.tile, RoundedCornerShape(20.dp)).tap(selected = chosen) { tap(); done() }.padding(14.dp), Arrangement.SpaceBetween) { val c = if (chosen) C.dark else C.ink; Ic(icon, 68, c); T(title, 17, c, W5, Modifier.padding(top = 14.dp), height = 1.2) }
         when (what) {
             0 -> Pairs((s.brewers + brewer).distinct()) { x, m -> tile(x.icon, x.title, x == brewer, m) { on.brewer(x) } }
             1 -> Pairs((s.grinders + grinder).distinct()) { x, m -> tile(x.icon, x.title, x == grinder, m) { on.grinder(x) } }
             else -> {
-                (if (lib.profiles.any { it.id == profile.id }) lib.profiles else lib.profiles + profile).filter { brewer.pourOver || it.free }.forEach { p -> val chosen = p.id == profile.id; val c = if (chosen) C.dark else C.ink
+                (if (lib.profiles.any { it.id == profile.id }) lib.profiles else lib.profiles + profile).filter { it.fits(brewer) }.forEach { p -> val chosen = p.id == profile.id; val c = if (chosen) C.dark else C.ink
                     Row(Modifier.fillMaxWidth().heightIn(76.dp).background(if (chosen) C.ink else C.tile, RoundedCornerShape(20.dp)).tap(selected = chosen) { on.profile(p); done() }.padding(16.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
-                        ProfilePicture(p, 58, 44, c); T(p.name, 17, c, W5, Modifier.weight(1f)); if (!p.free) T(clock(p.ends().last()), 17, if (chosen) Color(0xFF55535A) else C.mut, W5, font = Mono)
+                        ProfilePicture(p, 58, 44, c); T(p.name, 17, c, W5, Modifier.weight(1f)); if (!p.free) T(clock(p.ends().last()), 17, if (chosen) C.edge else C.mut, W5, font = Mono)
                     } }
                 on.edit?.takeIf { !profile.free }?.let { e -> Small("Edit ${profile.name}", Modifier.fillMaxWidth().padding(top = 4.dp), size = 17, height = 54.dp) { e(profile) } }
             }

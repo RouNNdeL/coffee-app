@@ -31,19 +31,20 @@ class BleWire(
     private var session: Session? = null
     private val writing = Mutex()
 
-    fun allowed() = PERMISSIONS.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
-
     override fun start() {
         if (job?.isActive == true) return
         job = scope.launch {
+            // not there for a minute: it's probably not coming, so look less hard
+            var misses = 0
             try {
                 while (isActive) {
-                    if (!allowed() || adapter?.isEnabled != true) { _link.value = Link.Off; delay(1000); continue }
+                    if (!allowed(context) || adapter?.isEnabled != true) { _link.value = Link.Off; delay(1000); continue }
                     _link.value = Link.Connecting
-                    val device = address()?.let { adapter?.getRemoteDevice(it) } ?: scan()?.also { found(it.address) }
+                    val device = address()?.let { adapter?.getRemoteDevice(it) } ?: scan(misses < 3)?.also { found(it.address) }
                     if (device != null) { val s = Session(device); session = s; try { s.run { _link.value = Link.On } } finally { session = null; s.close() } }
                     _link.value = Link.Connecting
-                    delay(800)
+                    if (device == null) misses++ else misses = 0
+                    delay(if (misses < 3) 800 else 5000)
                 }
             } finally { _link.value = Link.Off }
         }
@@ -52,14 +53,14 @@ class BleWire(
 
     override suspend fun write(characteristic: String, bytes: ByteArray): Boolean = writing.withLock { session?.write(UUID.fromString(characteristic), bytes) ?: false }
 
-    private suspend fun scan(): BluetoothDevice? {
+    private suspend fun scan(hard: Boolean): BluetoothDevice? {
         val scanner = adapter?.bluetoothLeScanner ?: return null
         val hit = CompletableDeferred<BluetoothDevice>()
         val cb = object : ScanCallback() {
             override fun onScanResult(type: Int, r: ScanResult) { if ((r.scanRecord?.deviceName ?: r.device.name)?.startsWith(name, true) == true) hit.complete(r.device) }
         }
         return try {
-            scanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), cb)
+            scanner.startScan(null, ScanSettings.Builder().setScanMode(if (hard) ScanSettings.SCAN_MODE_LOW_LATENCY else ScanSettings.SCAN_MODE_BALANCED).build(), cb)
             withTimeoutOrNull(20_000) { hit.await() }
         } catch (_: SecurityException) { null } finally { runCatching { scanner.stopScan(cb) } }
     }
@@ -108,6 +109,7 @@ class BleWire(
 
     companion object {
         val PERMISSIONS = listOf(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT)
+        fun allowed(c: Context) = PERMISSIONS.all { c.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
         private val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
     }
 }

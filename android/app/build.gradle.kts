@@ -11,12 +11,12 @@ android {
     defaultConfig {
         applicationId = "coffee.dial"
         minSdk = 33; targetSdk = 36
-        versionCode = 26; versionName = "0.9.14"
+        versionCode = 27; versionName = "0.9.15"
         ndk { abiFilters += "arm64-v8a" }
     }
     // runs much smoother than the debug build; signed with this computer's key, so updates have to be built here
     buildTypes { release { signingConfig = signingConfigs.getByName("debug"); isMinifyEnabled = false } }
-    buildFeatures { compose = true; buildConfig = true }
+    buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
     // stored compressed: the camera's reader would make the file twice as large
     packaging { jniLibs { useLegacyPackaging = true }; dex { useLegacyPackaging = true } }

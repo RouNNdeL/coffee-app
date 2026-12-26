@@ -4,7 +4,10 @@ import kotlinx.serialization.Serializable
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-@Serializable enum class Step { Start, Beans, Purge, Concentrate, Distilled, Heat, Ground, Pour, Done }
+/** [title]: its name everywhere. [weighs]: something is put on the scale, so it's needed there. */
+@Serializable enum class Step(val title: String, val weighs: Boolean = false) {
+    Start("Beans"), Beans("Beans", true), Purge("Beans", true), Concentrate("Concentrate", true), Distilled("Distilled water", true), Heat("Heat and grind"), Ground("Ground coffee", true), Pour("Pour"), Done("Done")
+}
 
 /** Beans on the scale that came from one bag. */
 @Serializable data class Part(val bagId: Long, val tenths: Int)
@@ -49,7 +52,7 @@ enum class Heat { Missing, Heating, Cooling, Ready, Under }
 @Serializable data class Brew(
     val coffeeId: Long, val coffee: String, val bagId: Long,
     val brewer: Brewer, val grinder: Grinder, val profile: Profile, val grind: Int, val strength: Int, val target: Int,
-    val extraG: Int = 10, val best: Set<Int> = emptySet(), val grindFrom: String? = null, val firstBrew: Boolean = false,
+    val extraG: Int = 10, val best: Set<Int> = emptySet(),
     /** Strength of the water mixed last, whatever the coffee. Null: none yet, so there's no "same water". */
     val lastMix: Int? = null,
     val step: Step = Step.Start, val tared: Boolean = false, val hold: Hold = Hold(),
@@ -69,11 +72,7 @@ enum class Heat { Missing, Heating, Cooling, Ready, Under }
     val pourDose get() = ground ?: dose ?: 150
     val fill get() = Water.total(need.toDouble(), concentrate / 10.0, strength)
     /** What was weighed isn't on the scale right now. */
-    val off get() = when (step) {
-        Step.Beans, Step.Purge, Step.Concentrate, Step.Distilled, Step.Ground -> hold.now < -10
-        Step.Pour -> hold.now < -10 || track?.phase == Phase.Running && track.liftedAt != null
-        else -> false
-    }
+    val off get() = (step.weighs || step == Step.Pour) && hold.now < -10 || step == Step.Pour && track?.phase == Phase.Running && track.liftedAt != null
     /** The weight that counts while it's off. Null: nothing was weighed yet. */
     val kept get() = when (step) {
         Step.Beans, Step.Concentrate, Step.Ground -> if (tared) hold.held else 0
@@ -88,7 +87,6 @@ enum class Heat { Missing, Heating, Cooling, Ready, Under }
 
     fun scale(tenths: Int, flow: Int = 0) = copy(hold = hold.read(tenths), flowTenths = flow.coerceAtLeast(0))
     fun thermometer(t: Int?) = copy(probe = true, kettle = kettle.read(t, target))
-    fun noThermometer() = copy(probe = false, kettle = Kettle())
 
     /** The scale has been tared. What this step had measured before is gone. */
     fun tare(): Brew = copy(tared = true, hold = Hold(), zero = step).run {

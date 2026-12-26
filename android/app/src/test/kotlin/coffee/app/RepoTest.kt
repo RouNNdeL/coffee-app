@@ -117,7 +117,7 @@ class RepoTest {
     @Test fun `deleting a profile leaves old brews as they were`() = run {
         val c = kenya(); repo.save(brew(c, bagOf(c).id)); val p = repo.saveProfile(Profile(0, listOf(Pour(3.0, 45), Pour(15.0, 75))))
         val q = repo.saveProfile(Profile(0, listOf(Pour(3.0, 30), Pour(15.0, 90)))); assertNotEquals(p, q)
-        assertTrue(repo.deleteProfile(1)); val l = lib { it.brews.isNotEmpty() && it.profiles.none { p -> p.id == 1L } && it.profiles.size == 3 }
+        assertNotNull(repo.deleteProfile(1)); val l = lib { it.brews.isNotEmpty() && it.profiles.none { p -> p.id == 1L } && it.profiles.size == 3 }
         assertEquals("3x 6x 15x", l.brews[0].profile.name)
         repo.saveProfile(Profile.defaults[0]); assertEquals(4, lib { it.profiles.size == 4 }.profiles.size)
     }

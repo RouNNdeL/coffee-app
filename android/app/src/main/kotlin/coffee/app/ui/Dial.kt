@@ -21,9 +21,11 @@ import kotlin.math.*
 /** Sizes that depend on the screen's height. Everything is in dp. */
 fun dialScale(h: Float) = ((h - 300) / 420).coerceIn(.68f, 1f)
 const val RIM = 1.05f
+/** The first ring starts this far outside the rim, the next one this far below it, and turns this much more, because it's smaller. */
+private const val EDGE = 7; private const val BETWEEN = 112; private const val INNER = 1.18
 /** Radius of the second ring, and how far it turns per grind setting. */
-fun innerRing(w: Float, q: Float) = w * RIM + 7 - 112 * q
-const val GRIND_STEP = 3.6 * 1.18 * PI / 180
+fun innerRing(w: Float, q: Float) = w * RIM + EDGE - BETWEEN * q
+const val GRIND_STEP = GRIND_DEGREES * INNER * PI / 180
 fun GrindScale.degrees() = when (this) { GrindScale.C3Esp -> 13.0; GrindScale.KUltra -> 11.0; else -> 12.0 }
 
 private val Tone.argb get() = when (this) {
@@ -44,8 +46,8 @@ class DialPainter(private val medium: Typeface, private val bold: Typeface) {
         fun dome(r: Float) { val t = Path(); t.moveTo(cx - r, max(cy, bottom) + 9); t.lineTo(cx - r, cy); t.arcTo(RectF(cx - r, cy - r, cx + r, cy + r), 180f, 180f); t.lineTo(cx + r, max(cy, bottom) + 9); c.drawPath(t, p) }
         fill(0xFF151516.toInt()); dome(r0 + 12); line(0xFF38383B.toInt(), 1.5f); dome(r0 + 12)
         rings.forEachIndexed { ix, o ->
-            val v = if (ix == 0) first else o.value; val r = r0 + 7 - ix * 112 * q; val z = q * if (ix > 0) .84f else 1f
-            val lim = asin(min(.985f, (w / 2 + 45) / (r - 90 * z)).toDouble()); val k = o.per * PI / 180 * if (ix > 0) 1.18 else 1.0
+            val v = if (ix == 0) first else o.value; val r = r0 + EDGE - ix * BETWEEN * q; val z = q * if (ix > 0) .84f else 1f
+            val lim = asin(min(.985f, (w / 2 + 45) / (r - 90 * z)).toDouble()); val k = o.per * PI / 180 * if (ix > 0) INNER else 1.0
             fun an(x: Double) = (x - v) * k + up
             if (ix > 0) { line(0xFF38383B.toInt(), 1.5f); dome(r + 6) }
             fun band(from: Double, to: Double, color: Int) {
@@ -107,12 +109,11 @@ private const val SOFT = 11.0
 
 private val SEQ = listOf(Step.Beans, Step.Concentrate, Step.Heat, Step.Ground, Step.Pour)
 fun Step.place() = when (this) { Step.Purge -> 0; Step.Distilled -> 1; else -> SEQ.indexOf(this) }
-val Step.stepName get() = when (this) { Step.Start, Step.Beans, Step.Purge -> "Beans"; Step.Concentrate -> "Concentrate"; Step.Distilled -> "Distilled water"; Step.Heat -> "Heat and grind"; Step.Ground -> "Ground coffee"; Step.Pour -> "Pour"; Step.Done -> "Done" }
 val STEP_ICONS = listOf(R.drawable.ic_step_bean, R.drawable.ic_step_water, R.drawable.ic_step_heat, R.drawable.ic_step_ground, R.drawable.ic_step_pour)
 val STEP_COLORS = listOf(0xFFC4875A, 0xFF4F86F0, 0xFFE0B03A, 0xFFA8714B, 0xFFD9743D).map { androidx.compose.ui.graphics.Color(it) }
 
 /** The five steps on the outside of the dial: the current one named above the pointer, done ones coloured on the left, later ones grey on the right. */
-@Composable fun StepRing(step: Step, w: Float, top: Float, modifier: Modifier) = StepRing(step.place(), step.stepName, STEP_ICONS, STEP_COLORS, w, top, modifier)
+@Composable fun StepRing(step: Step, w: Float, top: Float, modifier: Modifier) = StepRing(step.place(), step.title, STEP_ICONS, STEP_COLORS, w, top, modifier)
 @Composable fun StepRing(n: Int, name: String, ids: List<Int>, colors: List<androidx.compose.ui.graphics.Color>, w: Float, top: Float, modifier: Modifier) {
     val context = LocalContext.current; val icons = ids.map { painterResource(it) }
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = ResourcesCompat.getFont(context, R.font.geist_semibold); color = C.ink.toArgb(); textAlign = Align.CENTER } }

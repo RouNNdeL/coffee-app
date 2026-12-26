@@ -2,7 +2,7 @@ package coffee.app
 
 import androidx.room.Room
 import coffee.app.ble.*
-import coffee.app.brew.BrewHolder
+import coffee.app.brew.*
 import coffee.app.data.*
 import coffee.core.*
 import kotlinx.coroutines.*
@@ -30,7 +30,8 @@ class HolderTest {
         val repo = Repo(db, bg, now); val dot = FakeDot(bg, now); val bbq = FakeThermo()
         val file = File(dir.root, "brew.json"); var ready = 0; var undone = 0; val saved = mutableListOf<BrewRow>()
         var life = CoroutineScope(bg.coroutineContext + SupervisorJob(bg.coroutineContext[Job]))
-        fun make() = BrewHolder(repo, Scale(dot, life, now), Thermometer(bbq, life), file, life, now, { saved += it }, { ready++ }, { undone++ })
+        lateinit var scale: Scale; lateinit var splitter: Splitter
+        fun make(): BrewHolder { scale = Scale(dot, life, now); splitter = Splitter(repo, scale, life); return BrewHolder(repo, scale, Thermometer(bbq, life), file, life, now, { saved += it }, { ready++ }, { undone++ }) }
         var h = make(); var coffee = 0L; var bag = 0L
         val b get() = h.brew.value!!
 
@@ -67,7 +68,7 @@ class HolderTest {
         assertEquals(listOf(45, 89, 223), r.pours.map { it.tenths / 10 }); assertEquals(125.0, r.seconds, 1.0); assertFalse(r.atLeast)
         assertEquals(92, r.kettle); assertEquals(148, r.ground); assertEquals(5, r.purge); assertEquals(1, saved.size)
         assertEquals(2345, repo.library.first { it.bag(bag)!!.usedTenths > 0 }.bag(bag)!!.leftTenths)
-        assertEquals(1, dot.stage); h.closeSummary(); assertNull(h.brew.value); assertFalse(file.exists())
+        assertEquals(1, dot.stage); h.leave(); assertNull(h.brew.value); assertFalse(file.exists())
         assertEquals(Link.On, dot.link.value); wait(61.0); assertEquals(Link.Off, dot.link.value)
     }
 
@@ -142,6 +143,30 @@ class HolderTest {
     @Test fun `asks about a bag with next to nothing left`() = kitchen {
         open(190); toPour(); pour(45.0); until(33.0); pour(44.0); until(64.0); pour(134.0); until(120.0); dot.load = 0.0; wait(4.0)
         assertEquals(bag, h.askEmpty.value!!.id); h.answerEmpty(true); wait(.5); assertNotNull(repo.library.first { it.bag(bag)!!.emptied != null })
+    }
+
+    @Test fun `the scale stays while a bag is split right after a brew`() = kitchen {
+        open(); h.leave(); wait(20.0); splitter.start(repo.library.value.bag(bag)!!); wait(70.0); assertEquals(Link.On, dot.link.value)
+        splitter.stop(); wait(50.0); assertEquals(Link.On, dot.link.value); wait(15.0); assertEquals(Link.Off, dot.link.value)
+    }
+    @Test fun `a scale connected by hand after a brew stays`() = kitchen {
+        open(); h.leave(); wait(20.0); scale.connect(); wait(70.0); assertEquals(Link.On, dot.link.value)
+    }
+    @Test fun `an open summary doesn't keep the scale`() = kitchen {
+        open(); toPour(); pour(45.0); until(33.0); next(1.0); assertEquals(Step.Done, b.step); wait(50.0); assertEquals(Link.On, dot.link.value); wait(15.0); assertEquals(Link.Off, dot.link.value); assertEquals(Step.Done, b.step)
+        h.back(); wait(2.0); assertEquals(Step.Ground, b.step); assertEquals(Link.On, dot.link.value); wait(70.0); assertEquals(Link.On, dot.link.value)
+    }
+    @Test fun `a small bag can't be saved while the scale is lost`() = kitchen {
+        open(); h.leave(); splitter.start(repo.library.value.bag(bag)!!); wait(1.0); put(3.6, 3.0); put(53.9, 3.0); assertTrue(splitter.state.value!!.canSave)
+        dot.inRange = false; wait(1.0); assertFalse(splitter.state.value!!.canSave); dot.inRange = true; wait(2.0); assertTrue(splitter.state.value!!.canSave); assertEquals(503, splitter.state.value!!.shown)
+    }
+    @Test fun `a first brew on an Aeropress has no pour targets`() = kitchen {
+        repo.prepare(); repo.settings { it.copy(brewers = listOf(Brewer.Aeropress)) }; repo.library.first { it.settings.brewers.size == 1 }
+        open(); assertEquals(Brewer.Aeropress, b.brewer); assertTrue(b.profile.free)
+    }
+    @Test fun `leaving before the brew is saved doesn't lose it`() = kitchen {
+        open(); toPour(); pour(45.0); until(33.0); h.next(); assertEquals(Step.Done, b.step); assertNull(b.savedId); h.leave(); wait(1.0)
+        assertEquals(1, repo.library.value.brews.size); assertNull(h.brew.value); assertFalse(file.exists())
     }
 
     @Test fun `nothing but the known commands goes to the scale`() = kitchen {

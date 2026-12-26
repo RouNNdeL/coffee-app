@@ -36,7 +36,7 @@ private fun Library.hits(f: Filters) = brews.filter { f.fits(it, coffee(it.coffe
     val l = remember(lib, f, today) { lines(lib.hits(f), lib.coffees.associate { it.coffee.id to it.coffee.name }, today, false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp, 0.dp, 18.dp, 18.dp + room)) {
         if (l.isEmpty() && lib.loaded) item { T("No brews", 19, C.mut, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 90.dp)) }
-        items(l, { it.key }) { LineView(it, today, coffee, brew) }
+        items(l, { it.key }, { it::class }) { LineView(it, today, coffee, brew) }
     }
 }
 
@@ -44,12 +44,12 @@ private fun Library.hits(f: Filters) = brews.filter { f.fits(it, coffee(it.coffe
 @Composable fun FilterPage(lib: Library, f: Filters, set: (Filters) -> Unit, back: () -> Unit) = Column(Modifier.fillMaxSize()) {
     BackBar(back, if (f.any) "Clear" else null) { set(Filters(f.ratings)) }; val n = lib.hits(f).size
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp), Arrangement.spacedBy(9.dp)) {
-        @Composable fun head(s: String) = T(s, 21, weight = W6, modifier = Modifier.padding(top = 8.dp))
+        @Composable fun head(s: String) = T(s, 21, weight = W6, modifier = Modifier.padding(top = 8.dp).asTitle())
         @Composable fun opt(icon: Int, s: String, on: Boolean, m: Modifier, tap: () -> Unit) = Row(m.heightIn(66.dp).background(if (on) C.ink else C.tile, RoundedCornerShape(18.dp)).tap(selected = on, onClick = tap).padding(11.dp, 9.dp), Arrangement.spacedBy(11.dp), Alignment.CenterVertically) { val c = if (on) C.dark else C.ink; Ic(icon, 36, c); T(s, 16, c, W5, height = 1.18) }
         head("Brewer"); Pairs(Brewer.entries.filter { x -> lib.brews.any { it.brewer == x } }) { x, m -> opt(x.icon, x.title, x in f.brewers, m) { set(f.copy(brewers = f.brewers.flip(x))) } }
         head("Grinder"); Pairs(Grinder.entries.filter { x -> lib.brews.any { it.grinder == x } }) { x, m -> opt(x.icon, x.title, x in f.grinders, m) { set(f.copy(grinders = f.grinders.flip(x))) } }
         val c = lib.coffees.filter { it.brews.isNotEmpty() && it.coffee.country.isNotBlank() }.map { it.coffee.country }.distinct().sorted()
-        if (c.isNotEmpty()) { head("Country"); FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) { c.forEach { Small(it, chosen = it in f.countries, color = C.tile, size = 17) { set(f.copy(countries = f.countries.flip(it))) } } } }
+        if (c.isNotEmpty()) { head("Country"); FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) { c.forEach { Small(it, selected = it in f.countries, color = C.tile, size = 17) { set(f.copy(countries = f.countries.flip(it))) } } } }
     }
     Big(if (n == 0) "No brews" else "Show $n ${if (n == 1) "brew" else "brews"}", Modifier.fillMaxWidth().padding(18.dp, 10.dp, 18.dp, 18.dp), enabled = n > 0, onClick = back)
 }
@@ -68,13 +68,13 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
     var rating by remember { mutableStateOf(edit0) }; BackHandler(edit && !rating) { edit = false }
     if (pick >= 0) { BackHandler { pick = -1 }
         PickPage(pick, b.brewer, b.grinder, b.profile, lib, Picks({ x -> if (b.brewer.pourOver && !b.profile.free) pours[0] = b.profile; val was = pours[0]
-            on.correct { it.copy(brewer = x, profile = if (!x.pourOver && !it.profile.free) lib.profiles.find { p -> p.free } ?: Profile(0, emptyList()) else if (x.pourOver && !it.brewer.pourOver && was != null) was else it.profile) }
+            on.correct { it.copy(brewer = x, profile = if (x.pourOver && !it.brewer.pourOver && was != null) was else if (it.profile.fits(x)) it.profile else lib.profiles.fitting(x)) }
         }, { x -> if (x != b.grinder) { grinds[b.grinder] = b.grind; val n = grinds[x] ?: lib.start(b.coffeeId, b.brewer, x)?.grind ?: x.scale.start; on.correct { it.copy(grinder = x, grind = n) } } }, { p -> pours[0] = null; on.correct { it.copy(profile = p) } })) { pick = -1 }
         return
     }
     Box(Modifier.fillMaxSize().onGloballyPositioned { page = it }) {
         Column(Modifier.fillMaxSize().imePadding()) {
-            if (edit && !rating) Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), Arrangement.End) { Box(Modifier.height(58.dp).widthIn(70.dp).tap { edit = false }, Alignment.CenterEnd) { T("Done", 17, weight = W5) } }
+            if (edit && !rating) BackBar(null, "Done") { edit = false }
             else BackBar(on::back, if (edit) "Done" else "Edit") { edit = !edit; rating = false }
             Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(18.dp, 0.dp, 18.dp, 18.dp)) {
                 Row(if (linked && !edit) Modifier.tap(onClick = on::coffee) else Modifier, verticalAlignment = Alignment.CenterVertically) { T(name, 25, weight = W6, height = 1.14, modifier = Modifier.weight(1f, false).padding(top = 2.dp, bottom = 12.dp)); if (linked && !edit) Ic(R.drawable.ic_right, 24, C.off, Modifier.padding(bottom = 8.dp)) }
@@ -97,23 +97,22 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
 }
 @Composable private fun Taste(b: BrewRow, words: List<String>, hints: Map<String, String>, on: BrewPageActions) {
     Spacer(Modifier.height(12.dp)); Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Pairs((words + b.words).distinct()) { w, m -> val c = w in b.words
-        Column(m.heightIn(50.dp).background(if (c) C.ink else C.tile, RoundedCornerShape(14.dp)).tap(selected = c) { on.taste(if (c) b.words - w else b.words + w, b.note) }.padding(14.dp, 9.dp), Arrangement.Center) { T(w, 17, if (c) C.dark else C.ink, W5, height = 1.15); hints[w]?.let { T(it, 14, if (c) Color55 else Color(0xFFA3A1A5), modifier = Modifier.padding(top = 2.dp)) } } } }
+        Column(m.heightIn(50.dp).background(if (c) C.ink else C.tile, RoundedCornerShape(14.dp)).tap(selected = c) { on.taste(if (c) b.words - w else b.words + w, b.note) }.padding(14.dp, 9.dp), Arrangement.Center) { T(w, 17, if (c) C.dark else C.ink, W5, height = 1.15); hints[w]?.let { T(it, 14, if (c) C.edge else C.label, modifier = Modifier.padding(top = 2.dp)) } } } }
     WordInput("Your own word") { w -> val known = words.find { it.equals(w, true) } ?: w.also(on::newWord); if (known !in b.words) on.taste(b.words + known, b.note) }
     Field("Note", b.note, Modifier.padding(top = 4.dp), single = false) { on.taste(b.words, it) }
 }
 /** What was set by hand or can be wrong: gear, grind, water and kettle. */
 @Composable private fun Made(b: BrewRow, on: BrewPageActions, pick: (Int) -> Unit) = Column(Modifier.padding(top = 26.dp).fillMaxWidth().background(C.tile, RoundedCornerShape(20.dp)).padding(14.dp, 4.dp)) {
-    @Composable fun line() = Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
     @Composable fun gear(s: String, what: Int, pic: @Composable () -> Unit) = Row(Modifier.fillMaxWidth().heightIn(62.dp).tap { pick(what) }, Arrangement.spacedBy(13.dp), Alignment.CenterVertically) { pic(); T(s, 17, weight = W5, modifier = Modifier.weight(1f)); Ic(R.drawable.ic_right, 20, C.off) }
     @Composable fun number(label: String, value: String?, u: String, add: () -> Unit, by: (Int) -> Unit) = Row(Modifier.fillMaxWidth().heightIn(62.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
         T(label, 17, weight = W5, modifier = Modifier.weight(1f))
         if (value == null) Box(Modifier.heightIn(46.dp).widthIn(60.dp).tap("Add $label", onClick = add), Alignment.CenterEnd) { T("Add", 17, C.off, W6) }
         else { T(unit(value, u, 15.sp), 25, weight = W5, modifier = Modifier.padding(end = 5.dp).semantics { contentDescription = "$label $value $u".trim() }, font = Mono, spacing = -.05, lines = 1); Bit("−", "$label down") { by(-1) }; Bit("+", "$label up") { by(1) } }
     }
-    gear(b.brewer.title, 0) { Ic(b.brewer.icon, 34) }; line(); gear(b.grinder.title, 1) { Ic(b.grinder.icon, 34) }; line()
-    number("Grind", b.grindText, "", {}) { n -> on.correct { it.copy(grind = (it.grind + n).coerceIn(it.grinder.scale.range)) } }; line()
-    gear(b.profile.name, 2) { ProfilePicture(b.profile, 34, 34) }; line()
-    number("TWW", b.mixed?.toString(), "%", { on.correct { it.copy(mixed = it.strength) } }) { n -> on.correct { it.copy(mixed = ((it.mixed ?: it.strength) + n).coerceIn(0, 200)) } }; line()
+    gear(b.brewer.title, 0) { Ic(b.brewer.icon, 34) }; Rule(); gear(b.grinder.title, 1) { Ic(b.grinder.icon, 34) }; Rule()
+    number("Grind", b.grindText, "", {}) { n -> on.correct { it.copy(grind = (it.grind + n).coerceIn(it.grinder.scale.range)) } }; Rule()
+    gear(b.profile.name, 2) { ProfilePicture(b.profile, 34, 34) }; Rule()
+    number("TWW", b.mixed?.toString(), "%", { on.correct { it.copy(mixed = it.strength) } }) { n -> on.correct { it.copy(mixed = ((it.mixed ?: it.strength) + n).coerceIn(0, 200)) } }; Rule()
     number("Kettle", b.kettle?.toString(), "°C", { on.correct { it.copy(kettle = it.target) } }) { n -> on.correct { it.copy(kettle = ((it.kettle ?: it.target) + n).coerceIn(20, 100)) } }
 }
 @OptIn(ExperimentalLayoutApi::class)
@@ -135,5 +134,3 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
     } } }
     val lines = pourLines(b.profile, b.pours, b.seconds); if (lines.isNotEmpty()) { Spacer(Modifier.height(18.dp)); PourTable(lines, 9.dp) }
 }
-private val Color55 = androidx.compose.ui.graphics.Color(0xFF55535A)
-private fun Color(v: Long) = androidx.compose.ui.graphics.Color(v)

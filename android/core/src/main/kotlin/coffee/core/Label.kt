@@ -12,7 +12,8 @@ enum class Info { Name, Date, Weight, Taste, Process, Country, Region, Farm, Var
 data class Hit(val info: Info, val value: String, val at: Seen)
 
 /** Lowercase without accents: "Nariño" and "NARINO" are the same. */
-fun plain(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").replace('ł', 'l').replace('Ł', 'L').replace('’', '\'').lowercase()
+private val ACCENTS = Regex("\\p{M}+"); internal val SPACES = Regex("\\s+")
+fun plain(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFD).replace(ACCENTS, "").replace('ł', 'l').replace('Ł', 'L').replace('’', '\'').lowercase()
 
 /** Works out what the lines on a coffee bag mean, with word lists and patterns. What it can't tell stays blank. */
 class Label(private val today: LocalDate, names: List<String> = emptyList(), roasters: List<String> = emptyList()) {
@@ -111,13 +112,14 @@ class Label(private val today: LocalDate, names: List<String> = emptyList(), roa
     private fun taste(s: String): Boolean { val w = words(s); val n = w.count(::flavour); return n >= 2 && n * 2 >= w.size }
 
     companion object {
-        fun words(s: String) = plain(s).split(Regex("[^a-z0-9']+")).filter { it.isNotEmpty() }
+        private val NO_WORD = Regex("[^a-z0-9']+")
+        fun words(s: String) = plain(s).split(NO_WORD).filter { it.isNotEmpty() }
         /** The camera likes to read 0 as the letter O. */
         private fun digits(s: String) = s.replace(Regex("(?<=\\d)o(?=[\\do]|g\\b| ?g\\b|\\.|/|-|$)"), "0").replace(Regex("(?<=[\\d./-])[il](?=\\d)"), "1")
         private fun month(s: String) = MONTHS.indexOfFirst { l -> l.any { s.startsWith(it) } }.takeIf { it >= 0 }?.plus(1)
 
         /** "KENYA KIAMBU AA" becomes "Kenya Kiambu AA". Mixed case stays as it is. */
-        fun tidy(s: String): String { val t = s.trim(' ', ',', '.', ':', '-', '–', '|', '•', '·', '*').replace(Regex("\\s+"), " ")
+        fun tidy(s: String): String { val t = s.trim(' ', ',', '.', ':', '-', '–', '|', '•', '·', '*').replace(SPACES, " ")
             if (t.any { it.isLowerCase() }) return t
             return t.split(' ').joinToString(" ") { w -> if (w.length <= 2 || w.any(Char::isDigit) || w in KEEP) w else w.split('-').joinToString("-") { it.lowercase().replaceFirstChar(Char::uppercase) } }
         }

@@ -38,9 +38,9 @@ fun BrewHolder.actions(leave: () -> Unit) = object : BrewActions {
 @Composable fun FixedText(content: @Composable () -> Unit) { val d = LocalDensity.current; CompositionLocalProvider(LocalDensity provides Density(d.density, 1f), content = content) }
 
 /** The time, moving on by itself while a pour runs. */
-@Composable private fun clockFor(b: Brew, now: () -> Long): Long {
+@Composable fun clockFor(b: Brew, now: () -> Long, every: Long = 100): Long {
     val run = b.track?.phase == Phase.Running; var t by remember { mutableLongStateOf(now()) }
-    LaunchedEffect(run) { while (run) { t = now(); delay(100) } }
+    LaunchedEffect(run) { while (run) { t = now(); delay(every) } }
     return if (run) max(t, b.track?.t0 ?: 0) else 0
 }
 
@@ -101,7 +101,7 @@ private val MUTED = Color(0xFFB4B2AF)
 }
 
 @Composable fun Corner(icon: Int, label: String, modifier: Modifier, onClick: () -> Unit) =
-    Box(modifier.padding(2.dp).size(50.dp).tap(label, onClick = onClick), Alignment.Center) { Ic(icon, 23, Color(0xFFA3A19E)) }
+    Box(modifier.padding(2.dp).size(50.dp).tap(label, onClick = onClick), Alignment.Center) { Ic(icon, 23, C.arrow) }
 
 /** How large three, four and five digits can be, so that number and unit always fit. In dp. */
 private class Sizes(w: Float, h: Float, step: Step, mono: Paint, sans: Paint) {
@@ -146,8 +146,8 @@ private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), if (l.size == 1 && l[0].unitAfter) Arrangement.End else Arrangement.SpaceBetween) {
         l.forEach { f -> Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            val value = @Composable { T(f.value, size, if (f.dim) Color(0xFF77757A) else C.ink, W5, Modifier.alignByBaseline(), Mono, height = 1.1, spacing = 0.0, lines = 1) }
-            if (f.unitAfter) value(); T(f.label, 16, if (f.dim) Color(0xFF77757A) else MUTED, modifier = Modifier.alignByBaseline(), lines = 1); if (!f.unitAfter) value()
+            val value = @Composable { T(f.value, size, if (f.dim) C.off else C.ink, W5, Modifier.alignByBaseline(), Mono, height = 1.1, spacing = 0.0, lines = 1) }
+            if (f.unitAfter) value(); T(f.label, 16, if (f.dim) C.off else MUTED, modifier = Modifier.alignByBaseline(), lines = 1); if (!f.unitAfter) value()
         } }
     }
 }
@@ -192,7 +192,7 @@ private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_
     if (lines.isNotEmpty()) PourTable(lines, if (small) 3.dp else 6.dp)
     if (askEmpty != null) Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
         MiniBag(askEmpty.shownLeft); T("Is this bag empty?", 17, weight = W6, modifier = Modifier.weight(1f))
-        Small("Yes", Modifier.widthIn(58.dp), color = Color(0xFF2A2A2E)) { on.empty(true) }; Small("No", Modifier.widthIn(58.dp), color = Color(0xFF2A2A2E)) { on.empty(false) }
+        Small("Yes", Modifier.widthIn(58.dp), color = C.inner) { on.empty(true) }; Small("No", Modifier.widthIn(58.dp), color = C.inner) { on.empty(false) }
     }
 }
 @Composable fun PourTable(lines: List<PourLine>, pad: Dp) = Column(Modifier.fillMaxWidth()) {
@@ -201,7 +201,7 @@ private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_
     }
     row({ T("Time", 14, MUTED) }, { T("Poured", 14, MUTED) }, { T("Flow", 14, MUTED) }, 2.dp)
     lines.forEach { l ->
-        Box(Modifier.fillMaxWidth().height(1.dp).background(C.ink.copy(alpha = .18f)))
+        Rule(C.ink.copy(alpha = .18f))
         row({ T(if (l.until) buildAnnotatedString { withStyle(SpanStyle(MUTED, 13.sp, fontFamily = Geist)) { append("to ") }; append(l.time) } else unit(l.time, "s"), 21, weight = W5, font = Mono) },
             { T(unit("${l.grams}", "g"), 21, weight = W5, font = Mono) }, { T(unit(l.flow, "g/s"), 21, weight = W5, font = Mono) }, pad)
     }

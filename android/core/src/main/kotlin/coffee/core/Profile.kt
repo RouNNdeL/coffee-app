@@ -11,6 +11,9 @@ import kotlin.math.roundToInt
     val free get() = pours.isEmpty()
     val name get() = if (free) "Free pour" else pours.joinToString(" ") { times(it.times) + "x" }
 
+    /** Targets are for pouring over; the other brewers only take a free pour. */
+    fun fits(b: Brewer) = b.pourOver || free
+
     /** Running totals in whole grams. */
     fun targets(doseTenths: Int): List<Int> = pours.map { (it.times * doseTenths / 10).roundToInt() }
 
@@ -31,3 +34,5 @@ import kotlin.math.roundToInt
         )
     }
 }
+/** One of these that fits [b]: [wanted] if it does. A free pour is always possible. */
+fun List<Profile>.fitting(b: Brewer, wanted: Long? = null): Profile = find { it.id == wanted && it.fits(b) } ?: find { it.fits(b) } ?: Profile(0, emptyList())

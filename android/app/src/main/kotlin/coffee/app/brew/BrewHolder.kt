@@ -5,6 +5,8 @@ import coffee.app.data.*
 import coffee.core.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 /**
@@ -14,7 +16,7 @@ import java.io.File
 class BrewHolder(
     private val repo: Repo, private val scale: Scale, private val thermo: Thermometer, private val file: File,
     private val scope: CoroutineScope, private val now: () -> Long = System::currentTimeMillis,
-    private val onSaved: (BrewRow) -> Unit = {}, private val onReady: () -> Unit = {}, private val onUndone: () -> Unit = {},
+    private val onSaved: (BrewRow) -> Unit = {}, private val onReady: () -> Unit = {}, private val onUndone: (Long) -> Unit = {},
 ) {
     private val _brew = MutableStateFlow<Brew?>(null)
     val brew: StateFlow<Brew?> = _brew
@@ -28,7 +30,7 @@ class BrewHolder(
     private var armed = false
     private var armTried = 0L
     private var written = 0L
-    private val saving = kotlinx.coroutines.sync.Mutex()
+    private val saving = Mutex()
 
     init {
         runCatching { json.decodeFromString<Brew>(file.readText()) }.getOrNull()?.let { b ->
@@ -39,7 +41,7 @@ class BrewHolder(
         scope.launch { scale.events.collect { (at, e) -> event(at, e) } }
         scope.launch { thermo.readings.collect(::temperature) }
         scope.launch { scale.link.collect { l -> if (l != Link.On) lost() } }
-        scope.launch { while (true) { delay(250); tick() } }
+        scope.launch { _brew.map { it?.step == Step.Pour }.distinctUntilChanged().collectLatest { if (it) while (true) { delay(250); tick() } } }
     }
 
     // from the devices
@@ -49,7 +51,7 @@ class BrewHolder(
         if (scale.link.value != Link.On) return // a last reading can arrive just after the connection broke
         when (e) {
             is DotEvent.Weight -> if (!scale.busy) {
-                if (b.step != Step.Pour) { if (b.step in MEASURING) set(b.scale(e.tenths, e.flowTenths), quiet = true) }
+                if (b.step != Step.Pour) { if (b.step.weighs) set(b.scale(e.tenths, e.flowTenths), quiet = true) }
                 else { val again = tracker?.weight(at, e.tenths) == true; pour(b.scale(e.tenths, e.flowTenths)); if (again || tracker?.track?.phase == Phase.Armed && !armed) arm() }
             }
             is DotEvent.Mode -> if (b.step == Step.Pour && e.mode == 2 && !scale.busy) {
@@ -101,19 +103,15 @@ class BrewHolder(
         if (b?.live == true) return b.coffeeId == coffeeId
         val l = repo.library.value; val c = l.coffee(coffeeId) ?: return false; val bag = c.large ?: return false; val s = l.start(coffeeId) ?: return false
         last.value = null; askEmpty.value = null
-        set(Brew(coffeeId, c.coffee.name, bag.id, s.brewer, s.grinder, l.profiles.first { it.id == s.profileId }, s.grind, s.strength, s.target,
-            l.settings.extraG, best(l, coffeeId, s.brewer, s.grinder), s.grindFrom, s.firstBrew, l.settings.lastMix).thermometer(thermo.temp.value).let { if (thermo.temp.value == null) it.noThermometer() else it })
-        scale.connect(); thermo.connect()
+        val n = Brew(coffeeId, c.coffee.name, bag.id, s.brewer, s.grinder, s.profile, s.grind, s.strength, s.target, l.settings.extraG, best(l, coffeeId, s.brewer, s.grinder), l.settings.lastMix)
+        set(thermo.temp.value?.let(n::thermometer) ?: n); hold()
         return true
     }
     private fun best(l: Library, coffee: Long, b: Brewer, g: Grinder) = bestGrinds(l.past().filter { it.coffeeId == coffee && it.brewer == b && it.grinder == g })
 
     fun gear(brewer: Brewer? = null, grinder: Grinder? = null) = change { b ->
         val l = repo.library.value; val s = l.start(b.coffeeId, brewer ?: b.brewer, grinder ?: b.grinder) ?: return@change b
-        val p = if (brewer != null) l.profiles.find { it.id == s.profileId } ?: b.profile else b.profile
-        b.copy(brewer = s.brewer, grinder = s.grinder, grind = s.grind, grindFrom = s.grindFrom, best = best(l, b.coffeeId, s.brewer, s.grinder),
-            // pour-over profiles don't fit the other brewers
-            profile = if (s.brewer.pourOver || p.free) p else l.profiles.find { it.free } ?: Profile(0, emptyList()))
+        b.copy(brewer = s.brewer, grinder = s.grinder, grind = s.grind, best = best(l, b.coffeeId, s.brewer, s.grinder), profile = if (brewer != null) s.profile else b.profile)
     }
     fun profile(p: Profile) = change { it.copy(profile = p) }
     fun grind(n: Int) = change { it.copy(grind = n.coerceIn(it.grinder.scale.range)) }
@@ -130,18 +128,17 @@ class BrewHolder(
     }
     private fun undo(id: Long) {
         scope.launch {
-            saving.lock()
-            try {
+            saving.withLock {
                 val b = _brew.value?.takeIf { it.savedId == id } ?: return@launch
-                repo.delete(id, true); last.value = null; askEmpty.value = null; set(b.back()); onUndone()
-            } finally { saving.unlock() }
-            scale.connect(); thermo.connect()
+                repo.delete(id, true); last.value = null; askEmpty.value = null; set(b.back()); onUndone(id)
+            }
+            hold()
         }
     }
     fun next() {
         val b = _brew.value ?: return
         if (b.step == Step.Pour) { if (b.track?.phase == Phase.Running) { tracker?.finish(now()); pour(b) } else if (scale.link.value != Link.On) scale.connect(); return }
-        if (b.step in MEASURING && scale.link.value != Link.On) return scale.connect()
+        if (b.step.weighs && scale.link.value != Link.On) return scale.connect()
         val n = b.next(); if (n === b) return
         if (n.step == Step.Pour) { tracker = PourTracker(n.profile, n.pourDose); armed = false; armTried = 0; set(n.copy(track = tracker!!.track)); arm() } else set(n)
     }
@@ -149,30 +146,31 @@ class BrewHolder(
     fun secondBag(bag: Long) = change { it.secondBag(bag) }
 
     fun stop(beansUsed: Boolean) { val b = _brew.value ?: return; clear(); scope.launch { if (beansUsed) repo.use(b); scale.rest(); release() } }
-    /** The start screen was left and nothing had been weighed yet. */
-    fun leave() { if (_brew.value?.live != true) { clear(); release() } }
+    /** The start screen was left before anything was weighed, or the summary. A brew that runs goes on. */
+    fun leave() { val b = _brew.value ?: return; if (b.live) return
+        // finished a moment ago: it's saved first
+        if (b.step == Step.Done && b.savedId == null) scope.launch { saving.withLock { if (_brew.value?.step == Step.Done) clear() } } else { clear(); release() }
+    }
     private fun clear() { _brew.value = null; tracker = null; armed = false; file.delete() }
-    private fun release() { scope.launch { delay(60_000); if (_brew.value == null) { scale.disconnect(); thermo.disconnect() } } }
+    private fun hold() { scale.need.hold(this); thermo.need.hold(this) }
+    /** Not if the next brew has begun by now. */
+    private fun release() { if (_brew.value.let { it == null || it.step == Step.Done }) { scale.need.letGo(this); thermo.need.letGo(this) } }
 
     private fun end(b: Brew) {
         set(b)
         scope.launch {
-            saving.lock()
-            try {
+            saving.withLock {
                 if (_brew.value?.savedId != null || _brew.value?.step != Step.Done) return@launch
                 val row = repo.save(b); _brew.value?.let { set(it.copy(savedId = row.id)) }; last.value = row; tracker = null; armed = false
-                val bag = repo.library.first { l -> l.brews.any { it.id == row.id } }.coffee(b.coffeeId)?.bags?.find { it.id == b.bagId }
-                askEmpty.value = bag?.takeIf { it.emptied == null && it.leftTenths < ASK_EMPTY }
+                askEmpty.value = repo.bag(b.bagId)?.takeIf { it.emptied == null && it.leftTenths < ASK_EMPTY }
                 onSaved(row)
-            } finally { saving.unlock() }
+            }
             scale.rest(); release()
         }
     }
-    /** The summary was closed. */
-    fun closeSummary() { if (_brew.value?.savedId != null) { clear(); release() } }
     fun answerEmpty(yes: Boolean) { val bag = askEmpty.value ?: return; askEmpty.value = null; if (yes) scope.launch { repo.empty(bag.id) } }
 
-    private fun change(f: (Brew) -> Brew) { _brew.value?.let { set(f(it)) } }
+    private fun change(f: (Brew) -> Brew) { val b = _brew.value ?: return; val n = f(b); if (n != b) set(n) }
     /** [quiet]: only a new reading, so writing to disk once a second is enough. */
     private fun set(b: Brew, quiet: Boolean = false) {
         _brew.value = b
@@ -184,7 +182,6 @@ class BrewHolder(
     /** After a restart a finished brew that wasn't saved yet is saved now. */
     fun resume() {
         val b = _brew.value ?: return
-        if (b.step == Step.Done) { if (b.savedId == null) end(b) else clear() } else { scale.connect(); thermo.connect() }
+        if (b.step == Step.Done) { if (b.savedId == null) end(b) else clear() } else hold()
     }
-    companion object { val MEASURING = setOf(Step.Beans, Step.Purge, Step.Concentrate, Step.Distilled, Step.Ground) }
 }

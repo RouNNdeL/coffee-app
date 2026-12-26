@@ -18,7 +18,7 @@ fun kept(url: String): String { val u = url.substringBefore('#'); val q = u.subs
     }
 }
 /** [found] is empty when nothing was; [trouble] says why there's no answer. */
-@Serializable data class Answer(val found: Map<Info, String> = emptyMap(), val trouble: String = "")
+@Serializable data class Answer(val found: Map<Info, String> = emptyMap(), val trouble: String = "") { companion object { const val FAILED = "Couldn't read it" } }
 
 /** What the model says about one fact. [quote]: the words of the text it goes by, in the text's own language. */
 data class Told(val value: String, val quote: String)

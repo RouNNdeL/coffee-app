@@ -9,7 +9,7 @@ import kotlin.math.abs
 
 enum class Link { Off, Connecting, On }
 
-/** Bytes to and from one device. The real one is [BleWire]; tests and the debug build use made-up ones. */
+/** Bytes to and from one device. The real one is [BleWire]; tests use made-up ones. */
 interface Wire {
     val link: StateFlow<Link>
     /** Characteristic and bytes. */
@@ -19,9 +19,22 @@ interface Wire {
     suspend fun write(characteristic: String, bytes: ByteArray): Boolean
 }
 
+/** Keeps a device connected for as long as something needs it, and a minute longer: the next brew or bag often comes soon. */
+class Need(private val wire: Wire, private val scope: CoroutineScope) {
+    private val by = mutableSetOf<Any>(); private var end: Job? = null
+    @Synchronized fun hold(who: Any) { by += who; start() }
+    @Synchronized fun letGo(who: Any) { if (by.remove(who) && by.isEmpty()) end = scope.launch { delay(60_000); wire.stop() } }
+    /** By hand: it stays until it's stopped by hand, or needed and let go. */
+    @Synchronized fun start() { end?.cancel(); wire.start() }
+    @Synchronized fun stop() { end?.cancel(); wire.stop() }
+    /** The app is on the screen again. */
+    @Synchronized fun resume() { if (by.isNotEmpty()) wire.start() }
+}
+
 /** The Timemore Dot. Every byte that goes to it passes [send], which only lets known, harmless commands through. */
 class Scale(private val wire: Wire, private val scope: CoroutineScope, private val now: () -> Long = System::currentTimeMillis) {
     val link get() = wire.link
+    val need = Need(wire, scope)
     val battery = MutableStateFlow<Int?>(null)
     val weight = MutableStateFlow(DotEvent.Weight(0, 0, 0))
     private val _events = MutableSharedFlow<Pair<Long, DotEvent>>(extraBufferCapacity = 256)
@@ -38,17 +51,17 @@ class Scale(private val wire: Wire, private val scope: CoroutineScope, private v
     }
     private fun take(f: DotFrame) {
         if (f.op != Dot.PUSH) acks.tryEmit(f)
-        when (val e = f.event()) {
+        val e = f.event() ?: return
+        when (e) {
             is DotEvent.Weight -> weight.value = e
             is DotEvent.Battery -> battery.value = e.percent
             is DotEvent.Mode -> stage = if (e.mode == 2) e.stage else 0
-            null -> return
         }
-        _events.tryEmit(now() to f.event()!!)
+        _events.tryEmit(now() to e)
     }
 
-    fun connect() = wire.start()
-    fun disconnect() = wire.stop()
+    fun connect() = need.start()
+    fun disconnect() = need.stop()
 
     /** One command at a time, each waits for its answer. A read is tried twice, a write only once. */
     suspend fun send(frame: ByteArray): Boolean {
@@ -89,6 +102,7 @@ class Scale(private val wire: Wire, private val scope: CoroutineScope, private v
 /** The Deiss thermometer: one probe in the kettle. */
 class Thermometer(private val wire: Wire, scope: CoroutineScope) {
     val link get() = wire.link
+    val need = Need(wire, scope)
     val battery = MutableStateFlow<Int?>(null)
     /** Null: not connected, or no probe plugged in. */
     val temp = MutableStateFlow<Int?>(null)
@@ -110,7 +124,7 @@ class Thermometer(private val wire: Wire, scope: CoroutineScope) {
             }
         }
     }
-    fun connect() = wire.start()
-    fun disconnect() = wire.stop()
+    fun connect() = need.start()
+    fun disconnect() = need.stop()
     private companion object { val core = coffee.core.Thermo }
 }

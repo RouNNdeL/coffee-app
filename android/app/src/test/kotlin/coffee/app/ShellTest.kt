@@ -186,6 +186,28 @@ class ShellTest {
         lib.coffee(2)!!.run { assertEquals("SMALLAAA", frozen.minBy { it.id }.tag); assertEquals(9960 - 503 - 486, large!!.leftTenths) }
     }
 
+    @Test fun `a brew started while splitting has the scale for itself`() {
+        open(Page.One(2)); tap("Split"); until("the scale") { scale.link.value == Link.On }; c.runOnUiThread { nav.go(Page.One(1)) }; tap("Brew"); tap("Weigh beans"); assertEquals(Step.Beans, holder.brew.value!!.step)
+        dot.load = 180.0; until("the cup") { holder.brew.value!!.hold.shown == 1800 }; Thread.sleep(1500); assertEquals(0, dot.written.count { it.cmd == Dot.TARE }); assertEquals(1800, holder.brew.value!!.hold.shown)
+    }
+    @Test fun `just under five grams left after splitting is asked about`() {
+        open(Page.One(3)); tap("Split"); until("the scale") { scale.link.value == Link.On }; dot.load = 3.6; until("the bag is tared") { k.splitter.state.value!!.phase == Fill.Fill }; dot.load = 9.9; until("full") { k.splitter.state.value!!.run { canSave && shown == 63 } }
+        tap("Save without tag"); until("saved") { lib.coffee(3)!!.frozen.size == 1 }; tap("Finish"); see("Into the freezer"); see("Is the big bag empty?")
+    }
+    @Test fun `back from a bag that isn't empty yet waits for a tag again`() {
+        open(); tap("New"); name().performTextInput("Peru Cajamarca"); tap("No date on the bag"); tap("Bag weight"); tap("250 g"); tap("Save"); until("a tag is wanted") { k.tags.wanted }; scan("KENYAAAA"); see("This bag isn't empty yet")
+        backKey(); see("Scan tag"); until("a tag is wanted again") { k.tags.wanted }; assertEquals("KENYAAAA", lib.bag(1)!!.tag)
+    }
+    @Test fun `without a camera the answer still fills the form`() { val gate = java.util.concurrent.CountDownLatch(1); open(); reads({ gate.await(); kenya }) {
+        c.runOnIdle { nav.go(Page.New(link = shopPage.url)) }; until("opened") { opened == shopPage.url }; c.runOnIdle { shop(shopPage) }; see("Reading"); backKey(); see("Save"); gate.countDown(); see("Kirinyaga"); see("Kenya Gakuyuini")
+    } }
+    @Test fun `sorting brewers, removing one, and sorting again`() {
+        open(Page.Settings); tap("Brewers"); press("Add Aeropress"); until("three") { lib.settings.brewers.size == 3 }; press("Add French press"); until("four") { lib.settings.brewers.size == 4 }
+        fun drag(n: String, rows: Int) { c.onNodeWithContentDescription("Move $n").performScrollTo().performTouchInput { down(center); repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(0f, rows * 6f * density)) }; up() }; c.waitForIdle() }
+        drag("Hario V60 02", 1); until("one down") { lib.settings.brewers.take(2) == listOf(Brewer.Deep27, Brewer.V60) }; drag("Hario V60 02", 1); until("two down") { lib.settings.brewers.take(3) == listOf(Brewer.Deep27, Brewer.Aeropress, Brewer.V60) }
+        press("Remove Aeropress"); until("removed") { Brewer.Aeropress !in lib.settings.brewers }; drag("Hario V60 02", -1); until("up again") { lib.settings.brewers.first() == Brewer.V60 }; assertEquals(3, lib.settings.brewers.size); assertTrue(Brewer.Aeropress !in lib.settings.brewers)
+    }
+
     @Test fun `rating later, and settings that stay`() {
         open(Page.Brew(5)); see("Bad"); tap("Great"); until("rated") { lib.brews.find { it.id == 5L }!!.rating == Rating.Great }; tap("Sour"); until("a word") { "Sour" in lib.brews.find { it.id == 5L }!!.words }; c.onNodeWithContentDescription("Your own word").performScrollTo().performTextInput("Cherry"); press("Add")
         until("its own word") { "Cherry" in lib.settings.words && "Cherry" in lib.brews.find { it.id == 5L }!!.words }; c.onNodeWithContentDescription("Note").performScrollTo().performTextInput("Finer next time"); until("the note") { lib.brews.find { it.id == 5L }!!.note == "Finer next time" }
