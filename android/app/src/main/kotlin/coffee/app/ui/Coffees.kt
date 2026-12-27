@@ -41,8 +41,8 @@ private val COLD = Color(0xFFDCEBFB)
 private val ARCHIVED = Color(0xFF18181A)
 
 /** The first page: the coffee brewed last as a large card, all others as tiles in two columns below it. */
-@Composable fun CoffeesPage(lib: Library, today: LocalDate, room: Dp, new: () -> Unit, archive: () -> Unit, brew: (Long) -> Unit, open: (Long) -> Unit) = Column(Modifier.fillMaxSize()) {
-    TopBar("Coffees") { Box(Modifier.origin(C.tile)) { Chip("New", R.drawable.ic_plus, onClick = new) } }
+@Composable fun CoffeesPage(lib: Library, today: LocalDate, room: Dp, go: (Page) -> Unit, new: () -> Unit, archive: () -> Unit, brew: (Long) -> Unit, open: (Long) -> Unit) = Column(Modifier.fillMaxSize()) {
+    HomeBar(Page.Coffees, go, new)
     val latest = lib.latest; val id = latest?.coffee?.id
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp, 0.dp, 18.dp, 18.dp + room), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         if (lib.loaded && lib.coffees.isEmpty()) item { T("No coffees", 19, C.mut, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 90.dp)) }

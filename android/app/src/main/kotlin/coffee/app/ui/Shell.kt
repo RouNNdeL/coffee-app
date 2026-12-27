@@ -25,7 +25,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import java.time.*
 
 @Serializable sealed interface Page {
-    @Serializable data object Coffees : Page; @Serializable data object Archive : Page; @Serializable data object Brews : Page; @Serializable data object Filter : Page; @Serializable data object Settings : Page; /** Plain weighing, and tea. */ @Serializable data object Scale : Page
+    @Serializable data object Coffees : Page; /** Everything that was bought. */ @Serializable data object Purchases : Page; @Serializable data object Archive : Page; @Serializable data object Brews : Page; @Serializable data object Filter : Page; @Serializable data object Settings : Page; /** Plain weighing, and tea. */ @Serializable data object Scale : Page
     /** [look]: a frozen bag to look at. */
     @Serializable data class One(val id: Long, val look: Long? = null) : Page
     @Serializable data class Edit(val id: Long) : Page; @Serializable data class Details(val id: Long) : Page; @Serializable data class Bought(val coffee: Long, val id: Long) : Page; @Serializable data class Bag(val id: Long) : Page; /** Two entries that are the same coffee. */ @Serializable data class Merge(val id: Long) : Page
@@ -33,13 +33,13 @@ import java.time.*
     @Serializable data class Pours(val id: Long) : Page; @Serializable data object Words : Page; @Serializable data object Currency : Page
     @Serializable data object Flow : Page; @Serializable data class New(val tag: String? = null, val link: String? = null) : Page; @Serializable data object Split : Page
 }
-private val TABS = setOf(Page.Coffees, Page.Brews, Page.Scale, Page.Settings)
+private val TABS = setOf(Page.Coffees, Page.Purchases, Page.Brews, Page.Scale, Page.Settings)
 /** The strip at the bottom is only on pages that are looked at. */
 private val Page.strip get() = this in TABS || this is Page.Archive || this is Page.One || this is Page.Details
 /** Where Back leads: every step is remembered. */
 class Nav(first: List<Page> = listOf(Page.Coffees)) {
     var stack by mutableStateOf(first); private set
-    val page get() = stack.last()
+    val page get() = stack.last(); val before get() = stack.getOrNull(stack.size - 2)
     fun go(p: Page) { if (p in TABS) tab(p) else if (p != page) stack = stack.filterNot { p == Page.Flow && it == p } + p }
     fun back() { if (stack.size > 1) stack = stack.dropLast(1) }
     fun tab(p: Page) { stack = if (p == Page.Coffees) listOf(p) else listOf(Page.Coffees, p) }
@@ -90,7 +90,9 @@ private fun place(depth: Int, p: Page) = "$depth $p"
     /** Away from its page first, then it's gone: [brews] too, or everything of the coffee. */
     fun delete(brews: List<BrewRow>, leave: () -> Unit, gone: suspend () -> Unit) { val moves = lib.settings.motion; brews.filter { it.rating == null }.forEach { k.rated(it.id) }; if (brews.any { it.id == last?.id }) k.holder.last.value = null; leave()
         launch { if (moves) delay(TIME + 20L); gone() } }
-    fun deleteCoffee(v: CoffeeView) = delete(v.brews, { nav.tab(Page.Coffees) }) { k.repo.deleteCoffee(v.coffee.id) }
+    fun deleteCoffee(v: CoffeeView, leave: () -> Unit = { nav.tab(Page.Coffees) }) = delete(v.brews, leave) { k.repo.deleteCoffee(v.coffee.id) }
+    /** The purchase that was just added from their page. */
+    var added by remember { mutableStateOf<Long?>(null) }
     /** On to a brew of this coffee: a new one, or back to the one that runs. */
     fun brewNow(id: Long) { k.ready(); if (k.holder.open(id)) { k.splitter.stop(); k.tea.giveWay(); nav.go(Page.Flow) } else if (running) stop = true }
     LaunchedEffect(k) { k.tags.others.collect { s ->
@@ -109,7 +111,8 @@ private fun place(depth: Int, p: Page) = "$depth $p"
     CompositionLocalProvider(LocalMotion provides lib.settings.motion, LocalGone provides gone, LocalWords provides remember(lib.words) { lib.words.associateBy { it.id } }) { Box(Modifier.fillMaxSize().background(C.black).safeDrawingPadding(), Alignment.TopCenter) { Box(Modifier.fillMaxSize().widthIn(max = 640.dp).clipToBounds()) {
             val moves = LocalMotion.current
             val show: @Composable (Int, Page) -> Unit = { depth, page -> kept.SaveableStateProvider(place(depth, page)) { Box(Modifier.fillMaxSize().padding(bottom = if (page in TABS) TAB_BAR else 0.dp)) { when (page) {
-                Page.Coffees -> CoffeesPage(lib, day, room, { nav.go(Page.New()) }, { nav.go(Page.Archive) }, ::brewNow) { nav.go(Page.One(it)) }
+                Page.Coffees -> CoffeesPage(lib, day, room, nav::tab, { nav.go(Page.New()) }, { nav.go(Page.Archive) }, ::brewNow) { nav.go(Page.One(it)) }
+                Page.Purchases -> PurchasesPage(lib, day, room, added, { added = null }, nav::tab, { nav.go(Page.New()) }) { nav.go(Page.Bought(it.coffeeId, it.id)) }
                 Page.Archive -> ArchivePage(lib, nav::back, room) { nav.go(Page.One(it)) }
                 Page.Brews -> BrewsPage(lib, filters, day, room, { filters = it }, { nav.go(Page.Filter) }, { nav.go(Page.One(it)) }) { nav.go(Page.Brew(it)) }
                 Page.Filter -> FilterPage(lib, filters, { filters = it }, nav::back)
@@ -125,18 +128,18 @@ private fun place(depth: Int, p: Page) = "$depth $p"
                     override fun takeOut(b: Bag) = launch { k.repo.takeOut(b.id) }; override fun pick(b: Bag) = launch { k.repo.pick(b.id) }; override fun openBrew(id: Long) = nav.go(Page.Brew(id))
                 }) }
                 is Page.Details -> lib.coffee(page.id)?.let { v -> DetailsPage(v, day, lib.settings.currency, room, nav::back, { nav.go(Page.Edit(page.id)) }) { nav.go(Page.Bought(page.id, it)) } }
-                is Page.Bought -> lib.coffee(page.coffee)?.purchases?.find { it.id == page.id }?.let { p -> PurchasePage(p, lib, day, nav::back, lib.coffee(page.coffee)!!.bags.any { it.purchase == p.id && it.untouched && it.id != inUse }, { f -> launch { k.repo.purchase(p.id, f) } }, { launch { k.repo.weigh(p.id, it) } }, { launch { k.repo.count(p.id, it, inUse) } }, if (running) null else ({ l -> if (l == null) lib.coffee(page.coffee)?.let(::deleteCoffee) else delete(l, { nav.back(); /* its bag goes too */ if (nav.page is Page.Bag) nav.back() }) { k.repo.deletePurchase(p.id, l.map { it.id }) } })) }
+                is Page.Bought -> lib.coffee(page.coffee)?.purchases?.find { it.id == page.id }?.let { p -> PurchasePage(p, lib, day, if (nav.before == Page.Purchases) ({ nav.go(Page.One(page.coffee)) }) else null, nav::back, lib.coffee(page.coffee)!!.bags.any { it.purchase == p.id && it.untouched && it.id != inUse }, { f -> launch { k.repo.purchase(p.id, f) } }, { launch { k.repo.weigh(p.id, it) } }, { launch { k.repo.count(p.id, it, inUse) } }, if (running) null else ({ l -> if (l == null) lib.coffee(page.coffee)?.let { if (nav.before == Page.Purchases) deleteCoffee(it, nav::back) else deleteCoffee(it) } else delete(l, { nav.back(); /* its bag goes too */ if (nav.page is Page.Bag) nav.back() }) { k.repo.deletePurchase(p.id, l.map { it.id }) } })) }
                 is Page.Bag -> OneBag(k, nav, lib, day, page, inUse)
                 is Page.Merge -> lib.coffee(page.id)?.let { v -> MergePage(v, lib, day, nav::back) { stays, goes -> launch { k.repo.merge(stays, goes); k.holder.last.value?.let { if (it.coffeeId == goes) k.holder.last.value = it.copy(coffeeId = stays) }; k.repo.library.first { it.coffee(goes) == null }; nav.tab(Page.Coffees); nav.go(Page.One(stays)) } } }
                 is Page.Edit -> lib.coffee(page.id)?.let { v -> EditCoffee(k, nav, lib, day, v, inUse) { deleteCoffee(v) } }
-                is Page.Brew -> lib.brews.find { it.id == page.id }?.let { b -> val own = nav.stack.getOrNull(nav.stack.size - 2) is Page.One
+                is Page.Brew -> lib.brews.find { it.id == page.id }?.let { b -> val own = nav.before is Page.One
                     val beans by produceState(0, page.id) { value = k.repo.drawn(page.id) }
                     BrewPage(b, lib, day, page.edit, !own, beans, object : BrewPageActions {
                         override fun back() = nav.back(); override fun coffee() = nav.go(Page.One(b.coffeeId)); override fun rate(r: Rating) { rate(b.id, r) }; override fun taste(words: List<Long>, note: String) = launch { k.repo.taste(b.id, words, note) }; override fun word(w: String) = launch { k.repo.word(b.id, w) }
                         override fun correct(change: (BrewRow) -> BrewRow) = launch { k.repo.correct(b.id, change) }; override fun delete(beansBack: Boolean) = delete(b.id, beansBack)
                     }) }
                 Page.Flow -> FlowPage(k, nav, lib, link, day)
-                is Page.New -> AddPage(k, nav, lib, day, page.tag, page.link)
+                is Page.New -> AddPage(k, nav, lib, day, page.tag, page.link) { added = it }
                 Page.Split -> Splitting(k, nav, lib, link, day)
             } } } }
             // Brewing, splitting and adding hold on to the scale, tags or the camera. They grow over the page before, which is gone once they're there, and leave at once.
@@ -155,7 +158,7 @@ private fun place(depth: Int, p: Page) = "$depth $p"
                 Bar.Rate -> if (l != null) HowWasIt(l, lib.coffee(l.coffeeId)?.coffee?.name.orEmpty(), { rate(l.id, it) }, { k.holder.last.value = null; nav.go(Page.Brew(l.id, true)) }) { k.holder.last.value = null }
             } } }
             val tab = lately(page.takeIf { tabs })
-            Rising(tabs, Modifier.align(Alignment.BottomCenter)) { Row(Modifier.fillMaxWidth().height(TAB_BAR).background(C.black)) { listOf(Triple(Page.Coffees, "Coffees", R.drawable.ic_step_bean), Triple(Page.Brews, "Brews", R.drawable.ic_nav_brews), Triple(Page.Scale, "Scale", R.drawable.ic_nav_scale), Triple(Page.Settings, "Settings", R.drawable.ic_nav_settings)).forEach { (p, t, i) -> val c = if (p == tab) C.ink else TAB_OFF; Column(Modifier.weight(1f).fillMaxHeight().tap(selected = p == tab) { nav.tab(p) }, Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { Ic(i, 24, c); T(t, 14, c, W5) } } } }
+            Rising(tabs, Modifier.align(Alignment.BottomCenter)) { Row(Modifier.fillMaxWidth().height(TAB_BAR).background(C.black)) { listOf(Triple(Page.Coffees, "Coffees", R.drawable.ic_step_bean), Triple(Page.Brews, "Brews", R.drawable.ic_nav_brews), Triple(Page.Scale, "Scale", R.drawable.ic_nav_scale), Triple(Page.Settings, "Settings", R.drawable.ic_nav_settings)).forEach { (p, t, i) -> val on = p == if (tab == Page.Purchases) Page.Coffees else tab; val c = if (on) C.ink else TAB_OFF; Column(Modifier.weight(1f).fillMaxHeight().tap(selected = on) { nav.tab(p) }, Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { Ic(i, 24, c); T(t, 14, c, W5) } } } }
     } } }
 }
 
@@ -293,13 +296,15 @@ private class Reads(private val k: Kitchen, private val day: LocalDate, lib: Lib
         override val delete = if (inUse == null) delete else null
     })
 }
-@Composable private fun AddPage(k: Kitchen, nav: Nav, lib: Library, day: LocalDate, tag: String?, link: String?) {
+@Composable private fun AddPage(k: Kitchen, nav: Nav, lib: Library, day: LocalDate, tag: String?, link: String?, added: (Long) -> Unit) {
     val camera = k.camera(); var bag by rememberSaveable(stateSaver = NewBag.Saver) { mutableStateOf(NewBag(tags = listOfNotNull(tag), step = if (link != null) Add.Web else Add.Scan, link = link)) }; var saving by remember { mutableStateOf(false) }
     // without a camera it's typed in
     val n = if (camera == null && bag.step == Add.Scan) bag.copy(step = Add.Form) else bag
     fun finish(x: NewBag) { if (saving) return; saving = true; k.scope.launch {
-        val same = x.same; val id = if (same != null) { k.repo.buy(same, x.toPurchase(), x.price, x.tags, x.facts); same } else k.repo.addCoffee(x.toCoffee(), x.toPurchase(), x.price, x.tags)
-        if (id == null) { saving = false; bag = x.copy(step = Add.Same) } else { k.repo.library.first { it.coffee(id)?.large != null }; nav.swap(Page.One(id)) }
+        val same = x.same; val bags = if (same != null) k.repo.buy(same, x.toPurchase(), x.price, x.tags, x.facts) else null; val id = same ?: k.repo.addCoffee(x.toCoffee(), x.toPurchase(), x.price, x.tags)
+        if (id == null) { saving = false; bag = x.copy(step = Add.Same) } else { val new = k.repo.library.map { l -> if (bags != null) l.bag(bags.first()) else l.coffee(id)?.large }.first { it != null }
+            // back to the purchases, if it was started there
+            if (nav.before == Page.Purchases) { new?.let { added(it.purchase) }; nav.back() } else nav.swap(Page.One(id)) }
     } }
     val io = rememberCoroutineScope(); val reads = remember { Reads(k, day, lib, io) }; val reader = reads.reader; val reading = reads.reading
     /** On to the form, with all that's known by now. First, if it looks like one that was there before, whether it's that one. */

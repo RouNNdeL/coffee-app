@@ -28,13 +28,16 @@ const val TIME = 340
 private const val TAB = 180
 private val MOVE = BoundsTransform { _, _ -> tween(TIME, easing = FastOutSlowInEasing) }
 
-private val ORDER = listOf(Page.Coffees, Page.Brews, Page.Scale, Page.Settings)
+private val ORDER = listOf(Page.Coffees, Page.Purchases, Page.Brews, Page.Scale, Page.Settings)
 /** [deep] grows out of something on [from]: a coffee out of its card, a brew out of its row. */
+/** The coffees and the purchases are under the same titles, which stay where they are. */
+private val HOME = setOf(Page.Coffees, Page.Purchases)
 private fun grows(deep: Page, from: Page) = when (deep) { is Page.One -> from is Page.Coffees || from is Page.Archive; is Page.Brew -> from is Page.Brews || from is Page.One; is Page.Archive -> from is Page.Coffees; is Page.Pours, is Page.Words, is Page.Currency -> from is Page.Settings; else -> false }
 /** What grows does so over a page that fades. Tabs go sideways in their order. All others come in from the right over the page before, and leave to the right on the way back. */
 private fun change(moves: Boolean, from: Pair<Int, Page>, to: Pair<Int, Page>): ContentTransform {
     val (d0, a) = from; val (d1, b) = to; val t = tween<IntOffset>(TIME, easing = FastOutSlowInEasing); val top = d1.toFloat()
     return if (!moves || a is Page.One && b is Page.One && a.id == b.id) ContentTransform(EnterTransition.None, ExitTransition.None, top, null)
+    else if (a in HOME && b in HOME) ContentTransform(fadeIn(tween(140)), fadeOut(tween(90, 60)), top, null)
     else if (a in ORDER && b in ORDER) { val s = if (ORDER.indexOf(b) > ORDER.indexOf(a)) 1 else -1; val q = tween<IntOffset>(TAB, easing = LinearOutSlowInEasing); ContentTransform(slideInHorizontally(q) { it * s }, slideOutHorizontally(q) { -it * s }, top, null) }
     else if (d1 > d0 && grows(b, a) || d1 < d0 && grows(a, b)) ContentTransform(fadeIn(tween(190, 60)), fadeOut(tween(if (a is Page.One || b is Page.One) 110 else 240)), top, null)
     else if (d1 >= d0) ContentTransform(slideInHorizontally(t) { it }, slideOutHorizontally(t) { -it / 4 } + fadeOut(tween(TIME), .35f), top, null)

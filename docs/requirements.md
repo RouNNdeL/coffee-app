@@ -293,6 +293,12 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
   - The page below stays as it was (also dimmed, with the popup of Split) until the new one covers it, and never shines through.
   - Tried and dropped: a small sideways move while fading (nobody sees it), ratings and icons flying on their own, every word flying on its own (they run through each other).
   - The numbers and dials of a brew are not part of this and never wait for an animation.
+- **Purchases** (27 Dec, the user; mockup: `mockups/overview/`): everything that was ever bought, beside the coffees. The two titles at the top switch between them, and both pages have the same + at the top right. There's no such page for bags, they can be seen with the coffees.
+  - At the top what was spent, how much coffee that was in how many bags, and the average per kilogram. The average only counts purchases with a price. A price that isn't converted yet is shown in its own currency and isn't added up.
+  - By month, the newest first, with what was spent in it. In a month by order: the same shop on the same day. Without a purchase date the roast date counts; with neither it's at the end, under "No date".
+  - Each purchase: the coffee, the bags, what was paid for all of them, and that per kilogram. The circle is filled while some of it is left.
+  - A tap opens the purchase, with its coffee's name at the top. The name leads to the coffee.
+  - A coffee added from here leads back here, one added from the coffees to the coffee's page.
 - **Archive:** coffees that have run out, reached from the end of the coffees screen. Name, process, when it was finished, and its latest ratings, by year, newest first. 
   - When a brew leaves less than about 5 g in a bag, the summary asks "Is this bag empty?". A bag can also be marked empty at any time, at the end of the coffee's edit page.
   - A coffee with no open or frozen bags left moves to the archive by itself. Buying it again brings it back with its brews and ratings.

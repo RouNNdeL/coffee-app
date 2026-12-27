@@ -77,7 +77,7 @@ fun List<Bag>.inOrder() = sortedWith(compareByDescending<Bag> { it.startTenths }
 }
 /** What a page is about, as large everywhere. */
 @Composable fun Title(s: String, modifier: Modifier = Modifier, below: Dp = 14.dp) = T(s, TITLE, weight = W6, height = 1.14, modifier = modifier.padding(top = 2.dp, bottom = below).asTitle())
-private const val TITLE = 27
+const val TITLE = 27
 /** A button in the title bar. */
 @Composable fun Chip(text: String?, icon: Int?, label: String? = null, color: Color = C.tile, tint: Color = C.ink, outline: Boolean = false, onClick: () -> Unit) =
     Row(Modifier.height(44.dp).then(if (outline) Modifier.border(1.5.dp, C.edge, RoundedCornerShape(14.dp)) else Modifier.background(color, RoundedCornerShape(14.dp))).tap(label, onClick = onClick).padding(horizontal = 13.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
@@ -175,20 +175,25 @@ val LocalGone = compositionLocalOf<Long?> { null }
     val h by animateFloatAsState(if (away) 0f else 1f, if (LocalMotion.current) tween(FOLD) else snap())
     return if (h == 1f) this else clipToBounds().graphicsLayer { alpha = h }.layout { m, c -> val p = m.measure(c); layout(p.width, (p.height * h).toInt()) { p.place(0, 0) } }
 }
+/** "1 410", with a thin space. */
+fun money(x: Double) = "%,d".format(java.util.Locale.US, x.roundToInt()).replace(',', '\u2009')
 /** [own]: on a coffee's page, where the brewer takes the place of the coffee's name. */
 fun lines(brews: List<BrewRow>, names: Map<Long, String>, today: LocalDate, own: Boolean, sign: String = "", cost: (List<BrewRow>) -> Double? = { null }): List<Line> = buildList {
     var month = -1; val months = brews.groupBy { it.date.year * 12 + it.date.monthValue - 1 }
     timeline(brews, { it.date.toEpochDay() }, { it.date.year * 12 + it.date.monthValue - 1 }, { it.coffeeId }).forEach { r ->
-        if (r.month != month) { month = r.month; add(Line.Month(monthTitle(month, today), months[month]?.let(cost)?.let { "%,d".format(java.util.Locale.US, it.roundToInt()) }.orEmpty(), sign)) }
+        if (r.month != month) { month = r.month; add(Line.Month(monthTitle(month, today), months[month]?.let(cost)?.let(::money).orEmpty(), sign)) }
         var gear = r.brews[0].brewer; val f = r.brews[0].id
         add(if (own) Line.Gear(gear, f, true) else Line.Name(r.coffee, names[r.coffee].orEmpty(), gear, f))
         r.brews.forEachIndexed { i, b -> if (b.brewer != gear) { gear = b.brewer; add(Line.Gear(gear, b.id, false)) }; add(Line.One(b, i == r.brews.lastIndex)) }
     }
 }
-private fun Modifier.thread(up: Boolean, down: Boolean) = drawBehind { val x = 13.5.dp.toPx(); drawLine(C.edge, Offset(x, if (up) 0f else size.height / 2), Offset(x, if (down) size.height else size.height / 2), 2.dp.toPx()) }
+/** The line of a timeline. [at]: how far down this row's circle is, if it isn't in the middle. */
+fun Modifier.thread(up: Boolean, down: Boolean, at: Dp? = null) = drawBehind { val x = 13.5.dp.toPx(); val y = at?.toPx() ?: (size.height / 2); drawLine(C.edge, Offset(x, if (up) 0f else y), Offset(x, if (down) size.height else y), 2.dp.toPx()) }
+/** [what]: what [cost] is, for who has it read out. */
+@Composable fun MonthLine(title: String, cost: String, sign: String, what: String) = Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 4.dp), Arrangement.SpaceBetween) { T(title, 17, C.mut, W5, Modifier.alignByBaseline(), Mono)
+    if (cost.isNotEmpty()) T(unit(cost, sign, 15.sp), 19, weight = W5, modifier = Modifier.alignByBaseline().semantics { contentDescription = "$what $cost $sign" }, font = Mono, lines = 1) }
 @Composable fun LineView(l: Line, today: LocalDate, openCoffee: (Long) -> Unit, openBrew: (Long) -> Unit) = when (l) {
-    is Line.Month -> Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 4.dp), Arrangement.SpaceBetween) { T(l.title, 17, C.mut, W5, Modifier.alignByBaseline(), Mono)
-        if (l.cost.isNotEmpty()) T(unit(l.cost, l.sign, 15.sp), 19, weight = W5, modifier = Modifier.alignByBaseline().semantics { contentDescription = "Coffee for ${l.cost} ${l.sign}" }, font = Mono, lines = 1) }
+    is Line.Month -> MonthLine(l.title, l.cost, l.sign, "Coffee for")
     is Line.Name -> Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(46.dp).thread(false, true).tap(onClick = { openCoffee(l.coffee) }), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
         Box(Modifier.width(27.dp).background(C.black), Alignment.Center) { Ic(l.brewer.icon, 29, modifier = Modifier.requiredSize(29.dp)) }; T(l.name, 18, weight = W6, height = 1.18, modifier = Modifier.weight(1f)); Ic(R.drawable.ic_right, 20, C.off)
     }

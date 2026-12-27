@@ -63,7 +63,7 @@ fun Purchase.facts(today: LocalDate) = listOf("Purchase date" to bought?.short(t
 }
 
 /** One purchase, to correct. Everything counts at once. */
-@Composable fun PurchasePage(p: Purchase, lib: Library, today: LocalDate, back: () -> Unit, /** Whether one of its bags is still closed. */ spare: Boolean, set: ((Purchase) -> Purchase) -> Unit, weigh: (Int) -> Unit, count: (Int) -> Unit, /** With these brews, or null for the whole coffee. No function: not now, a brew is running. */ delete: ((List<BrewRow>?) -> Unit)?) {
+@Composable fun PurchasePage(p: Purchase, lib: Library, today: LocalDate, /** To its coffee, where that isn't the page before. */ to: (() -> Unit)?, back: () -> Unit, /** Whether one of its bags is still closed. */ spare: Boolean, set: ((Purchase) -> Purchase) -> Unit, weigh: (Int) -> Unit, count: (Int) -> Unit, /** With these brews, or null for the whole coffee. No function: not now, a brew is running. */ delete: ((List<BrewRow>?) -> Unit)?) {
     var ask by remember { mutableStateOf(false) }; val focus = LocalFocusManager.current; val v = lib.coffee(p.coffeeId); val only = v?.purchases?.size == 1
     val open = LocalUriHandler.current; var shop by rememberSaveable { mutableStateOf(false) }; var money by rememberSaveable { mutableStateOf(false) }; var paidIn by rememberSaveable { mutableStateOf("") }; var weight by rememberSaveable { mutableStateOf(false) }; var bought by rememberSaveable { mutableStateOf(false) }; var roasted by rememberSaveable { mutableStateOf(false) }
     if (shop) return PickShop(p.shop, lib.shops, lib.shop(p.website, lib.coffee(p.coffeeId)?.coffee?.roaster.orEmpty()), { x -> set { it.copy(shop = x) } }) { shop = false }
@@ -75,7 +75,8 @@ fun Purchase.facts(today: LocalDate) = listOf("Purchase date" to bought?.short(t
     Box(Modifier.fillMaxSize()) { Column(Modifier.fillMaxSize().imePadding()) {
         BackBar(back)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 18.dp)) {
-            Title("Purchase", below = 2.dp); HowMany(p.bags, spare && p.bags > 1, count)
+            if (to == null) Title("Purchase", below = 2.dp) else { Row(Modifier.tap(onClick = to), verticalAlignment = Alignment.CenterVertically) { Title(v?.coffee?.name.orEmpty(), Modifier.weight(1f, false), 10.dp); Ic(R.drawable.ic_right, 24, C.off, Modifier.padding(bottom = 8.dp)) }; T("Purchase", 22, weight = W6, modifier = Modifier.asTitle()) }
+            HowMany(p.bags, spare && p.bags > 1, count)
             Two({ m -> Picked("Purchase date", p.bought?.short(today).orEmpty(), m) { bought = true } }, { m -> Picked("Roast date", p.roasted?.short(today).orEmpty(), m) { roasted = true } })
             Two({ m -> Picked("Bag weight", weighed(p.tenths), m, "g") { weight = true } },
                 { m -> PriceField(p.price?.text.orEmpty(), currency, p.bags, m, { money = true }) { x, c -> paidIn = c; set { it.priced(x, today) } } })

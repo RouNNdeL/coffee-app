@@ -21,7 +21,7 @@ class StartTest {
     private fun shadowOf(l: android.os.Looper) = Shadows.shadowOf(l)
 
     @Test fun `it starts, turns and comes back to the same page`() {
-        ActivityScenario.launch(MainActivity::class.java).use { a -> see("No coffees"); c.onNodeWithText("New").performClick(); see("Roast date"); a.recreate(); see("Roast date") }
+        ActivityScenario.launch(MainActivity::class.java).use { a -> see("No coffees"); c.onNodeWithContentDescription("New").performClick(); see("Roast date"); a.recreate(); see("Roast date") }
     }
     @Test fun `a tag opens it`() {
         val i = Intent(RuntimeEnvironment.getApplication(), MainActivity::class.java).setAction(NfcAdapter.ACTION_NDEF_DISCOVERED).putExtra(NfcAdapter.EXTRA_NDEF_MESSAGES, arrayOf(TagIo.message("ABCDEFGH")))

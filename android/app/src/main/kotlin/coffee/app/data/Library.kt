@@ -42,7 +42,7 @@ data class Library(val coffees: List<CoffeeView> = emptyList(), val brews: List<
     fun bag(id: Long) = coffees.firstNotNullOfOrNull { c -> c.bags.find { it.id == id } }
     /** The ones that could be the same coffee as [l], the one used last first. */
     fun like(l: Look) = coffees.filter { it.look.like(l) }.sortedByDescending(::used)
-    private val purchases get() = coffees.flatMap { it.purchases }
+    val purchases by lazy { coffees.flatMap { it.purchases } }
     /** Where coffee was bought, the usual shops first. */
     val shops get() = purchases.map { it.shop }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
     /** The roaster as it's written on the coffees from before. */
