@@ -81,6 +81,8 @@ class BleWire(
             override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) { steps.trySend(status) }
             override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) { steps.trySend(status) }
             override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) { _data.tryEmit(c.uuid.toString() to value) }
+            /** Android 12 only calls this one. Newer ones only the other. */
+            @Suppress("DEPRECATION") @Deprecated("Until Android 12") override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) { c.value?.let { _data.tryEmit(c.uuid.toString() to it.copyOf()) } }
         }
         private suspend fun step(ms: Long = 5000) = withTimeoutOrNull(ms) { steps.receiveCatching().getOrNull() }
 
@@ -95,7 +97,8 @@ class BleWire(
                 val c = s.getCharacteristic(UUID.fromString(n)) ?: return
                 g.setCharacteristicNotification(c, true)
                 val d = c.getDescriptor(CCCD) ?: return
-                val ok = g.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == BluetoothStatusCodes.SUCCESS
+                val on = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                @Suppress("DEPRECATION") val ok = if (NEW) g.writeDescriptor(d, on) == BluetoothStatusCodes.SUCCESS else { d.value = on; g.writeDescriptor(d) }
                 if (!ok || step() != BluetoothGatt.GATT_SUCCESS) return
             }
             if (fast) g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
@@ -104,13 +107,16 @@ class BleWire(
         }
         suspend fun write(uuid: UUID, bytes: ByteArray): Boolean {
             val g = gatt ?: return false; val c = g.getService(UUID.fromString(service))?.getCharacteristic(uuid) ?: return false
-            val ok = g.writeCharacteristic(c, bytes, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) == BluetoothStatusCodes.SUCCESS
+            val type = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+            @Suppress("DEPRECATION") val ok = if (NEW) g.writeCharacteristic(c, bytes, type) == BluetoothStatusCodes.SUCCESS else { c.writeType = type; c.value = bytes; g.writeCharacteristic(c) }
             return ok && step(1000) == BluetoothGatt.GATT_SUCCESS
         }
         fun close() { runCatching { gatt?.disconnect() }; runCatching { gatt?.close() }; gatt = null }
     }
 
     companion object {
+        /** From Android 13 on what's written goes along with the call. */
+        @get:androidx.annotation.ChecksSdkIntAtLeast(api = 33) private val NEW get() = android.os.Build.VERSION.SDK_INT >= 33
         val PERMISSIONS = listOf(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT)
         fun allowed(c: Context) = PERMISSIONS.all { c.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
         private val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")

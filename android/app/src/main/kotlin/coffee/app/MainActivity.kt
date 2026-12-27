@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
     /** From a tag that opened the app, the running brew's line, or the reminder. */
     private fun read(i: Intent) {
         when (i.action) {
-            NfcAdapter.ACTION_NDEF_DISCOVERED -> tags.send(Scan(TagIo.id(i.getParcelableArrayExtra(NfcAdapter.EXTRA_NDEF_MESSAGES, NdefMessage::class.java)?.firstOrNull()), false))
+            NfcAdapter.ACTION_NDEF_DISCOVERED -> tags.send(Scan(TagIo.id(androidx.core.content.IntentCompat.getParcelableArrayExtra(i, NfcAdapter.EXTRA_NDEF_MESSAGES, NdefMessage::class.java)?.firstOrNull() as NdefMessage?), false))
             Intent.ACTION_SEND -> link(i.getStringExtra(Intent.EXTRA_TEXT))?.let { go(Page.New(link = it)) }
             BREW -> if (app.holder.brew.value?.live == true) go(Page.Flow)
             TEA -> go(Page.Scale)
@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() { super.onStart(); app.server.shown.value = true; app.server.retry(); app.scale.need.resume(); app.thermometer.need.resume() }
 
     private fun ready() {
-        val need = (BleWire.PERMISSIONS + android.Manifest.permission.POST_NOTIFICATIONS).filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        val need = (BleWire.PERMISSIONS + /* before that nobody is asked */ if (android.os.Build.VERSION.SDK_INT >= 33) listOf(android.Manifest.permission.POST_NOTIFICATIONS) else emptyList()).filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (need.isNotEmpty()) permissions.launch(need.toTypedArray()) else turnOnBluetooth()
     }
     private fun turnOnBluetooth() {

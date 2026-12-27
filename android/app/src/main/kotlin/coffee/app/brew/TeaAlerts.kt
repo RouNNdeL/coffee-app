@@ -58,13 +58,13 @@ class Bell(private val c: Context) {
     fun ring(on: Boolean) {
         val shake = c.getSystemService(Vibrator::class.java)
         sound?.runCatching { stop(); release() }; sound = null; shake?.cancel(); if (!on) return
-        shake?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 130, 90, 130, 750), 0), VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+        shake?.alarm(VibrationEffect.createWaveform(longArrayOf(0, 130, 90, 130, 750), 0))
         play(beeps(), true)
     }
     /** Once: [short] beeps, or a long one for 0. */
     fun once(short: Int) {
         ring(false); val shake = if (short == 0) longArrayOf(0, 600) else LongArray(2 * short) { if (it == 0) 0 else if (it % 2 == 1) 130 else 90 }
-        c.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(shake, -1), VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+        c.getSystemService(Vibrator::class.java)?.alarm(VibrationEffect.createWaveform(shake, -1))
         play(if (short == 0) beep() else beeps(short, .1), false)
     }
     private fun play(pcm: ShortArray, again: Boolean) {
@@ -82,3 +82,5 @@ class Bell(private val c: Context) {
         fun beeps(n: Int = 2, quiet: Double = .75) = ShortArray((RATE * (n * .22 - .09 + quiet)).roundToInt()) { i -> val s = i.toDouble() / RATE; tone(s, s - .22 * min(n - 1, (s / .22).toInt()), .13) }
     }
 }
+/** Like an alarm: also when touch feedback is off. */
+private fun Vibrator.alarm(e: VibrationEffect) = if (Build.VERSION.SDK_INT >= 33) vibrate(e, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM)) else @Suppress("DEPRECATION") vibrate(e, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())

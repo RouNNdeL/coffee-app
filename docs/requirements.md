@@ -396,6 +396,7 @@ Agreed with the user on 27 Dec, mock-up in `docs/mockups/two`. Two for now, made
 - Join is where Edit is on an own brew. It asks for the rating, taste words and a note; nothing happens before one of Bad, OK, Great and Done. Then it's among the own brews like any other. Its page says who made it, Edit only changes the own rating, and "Remove from my brews" is where Delete is.
 - What others think of a brew is on its page, a line each, never on the list.
 - Starting values come from brews made by the person. A joined one shows on the dial but doesn't count. For a coffee they never brewed, everyone's count.
+- Runs from Android 12 on (27 Dec, the user). The countdown at the top of the screen needs Android 16; before that it's an ordinary notification.
 - The month's cost counts everyone's brews (the user: "all but make it a setting somewhere").
 
 ## 7. Server and backup
