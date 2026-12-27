@@ -61,7 +61,7 @@ Track how good or bad a coffee was when brewed a certain way, with as little eff
   - Needed: name, roast date and bag weight.
   - Optional: taste, process, variety, country, region, farm or station, altitude, harvest, roaster, roasted for (filter or espresso), Q score, and decaf, which only shows when it applies. Origin is split so coffees can later be filtered by country. Left out for now: lot number, the roaster's own recipe. No special handling for blends.
 - The app works out days since roast, grams left, and how its brews were rated.
-- Scanning a frozen bag never takes it out of the freezer by itself, because the scan is often just to see what it is before putting it back. It opens the coffee's page with that bag large and marked "Frozen", with no question first. "Take it out" stands where Brew usually is; leaving the page changes nothing. Tapping a frozen bag on the coffee's page shows it the same way (open, shown in the preview).
+- Scanning a frozen bag never takes it out of the freezer by itself, because the scan is often just to see what it is before putting it back. It opens the coffee's page with that bag large and marked "Frozen", with no question first. "Take it out" (the name stays, 27 Dec, the user) stands where Brew usually is; leaving the page changes nothing. Tapping a frozen bag on the coffee's page shows it the same way (open, shown in the preview).
 - Age stops counting while a bag is frozen and carries on once it's taken out. Each brew records the age and whether the beans had been frozen.
 - Buying the same coffee again adds a purchase to it, so its brews and ratings stay together.
 - **Beans and purchases** (27 Dec, the user; mockup: `mockups/purchases/`, "C"). What a coffee is, is kept apart from what's different every time it's bought:
@@ -314,7 +314,7 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
   - The dial keeps one scale per step: 0.2 g a line for leaves, 5 g otherwise, 10 seconds for the time. Zooming, two dials and the time on the rim were tried and dropped.
   - While the clock runs, a notification counts down, with Finish. It asks for Android's place at the top of the screen (Samsung's Now Bar). On the other pages the strip above the tabs shows the time.
   - Coffee goes first: starting a brew or a split ends tea that hasn't got its water yet; a running clock goes on. During a brew the page shows the weight, and Tare asks "Stop this brew?".
-  - (open) Whether a coffee brew also goes to the Now Bar, and with what.
+  - A coffee brew doesn't go to the Now Bar for now (27 Dec, the user: "not yet let me work it for real a couple of times").
 - **Decaf and cost** (27 Dec, the user; mockup: `mockups/cost/`, "B"):
   - Decaf is a checkbox, in line with the other fields.
   - The price is what was paid for one bag. Small bags split off it share it. It starts in the currency from the settings; a tap on the currency beside it picks another one for this purchase (27 Dec, the user).
