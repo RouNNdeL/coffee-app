@@ -8,7 +8,7 @@ class BrewTest {
     private val fresh = Brew(1, "Kenya", 10, Brewer.V60, Grinder.Ode2, Profile.defaults[0], 16, 60, 93, lastMix = 60)
     private fun Brew.on(t: Int) = (1..6).fold(this) { b, _ -> b.scale(t) }
     private fun Brew.f(linked: Boolean = true) = face(0, linked)
-    private fun Brew.temps(vararg t: Int) = t.fold(this) { b, x -> b.thermometer(x) }
+    /** A minute between two readings. */ private fun Brew.temps(vararg t: Int) = t.fold(this) { b, x -> b.thermometer(x, (b.kettle.recent.lastOrNull()?.at ?: 0) + 60_000) }
     /** Beans weighed, purged and kept: 15.5 g in, 15.0 g dose. */
     private val dosed = fresh.next().on(1824).tare().on(155).next().on(150).next()
 
@@ -122,9 +122,24 @@ class BrewTest {
         assertEquals("heating", c.temps(90, 91).f().sub); assertEquals("ready", c.temps(90, 91, 92, 93).f().sub)
         assertEquals("ready", c.temps(90, 91, 92, 93, 92).f().sub)
         dosed.next().f().run { assertEquals("93", number); assertEquals("target, no thermometer", sub) }
-        assertEquals("target, no thermometer", c.temps(93).thermometer(null).f().sub)
+        assertEquals("target, no thermometer", c.temps(93).thermometer(null, 0).f().sub)
     }
 
+    /** A second between two readings. */
+    private fun Brew.each(vararg t: Int) = t.fold(this) { b, x -> b.thermometer(x, (b.kettle.recent.lastOrNull()?.at ?: 0) + 1000) }
+    @Test fun `a probe taken out of the kettle doesn't change the water's temperature`() {
+        fun saved(b: Brew) = b.next().next().pouring(Track()).pouring(Track(phase = Phase.Running, t0 = 5)).kettleAt
+        val h = dosed.next().each(99, 100, *IntArray(48) { 100 - it / 8 }); assertEquals(95, h.kettle.now)
+        val out = h.each(94, 92, 91, 89, 88, 86, 85, 83, 82, 80, 79, 78, 76, 75, 74, 73, 72, 71); assertEquals(95, out.kettle.now); assertEquals(95, saved(out)); assertEquals("cooling", out.f().sub)
+        assertEquals("until it's as warm as the room", 95, saved(out.each(*IntArray(200) { 70 - it / 4 })))
+        assertEquals("the thermometer is switched off", 95, saved(out.thermometer(null, 99_000)))
+        assertEquals("lost with the probe in the water: not measured", null, saved(h.thermometer(null, 99_000)))
+        assertEquals("a slow probe", 95, saved(h.each(*IntArray(60) { 95 - it / 3 })))
+        assertEquals("a quick probe", 95, saved(h.each(92, 86, 79, 71)))
+        assertEquals("back in the water", 91, out.each(74, 80, 86, 90, 91, 91).kettle.now)
+        assertEquals("cold water added", 80, h.each(92, 88, 84, 82, 81, *IntArray(12) { 80 }).kettle.now)
+        assertEquals("a kettle that cools fast is still the kettle", 85, h.each(*IntArray(100) { 95 - it / 10 }, 85).kettle.now)
+    }
     @Test fun `the kettle's temperature is saved when pouring starts, but only if it was measured`() {
         fun start(b: Brew) = b.pouring(Track()).pouring(Track(phase = Phase.Running, t0 = 5))
         val cooled = dosed.next().temps(98, 99, 95, 91).next().next()

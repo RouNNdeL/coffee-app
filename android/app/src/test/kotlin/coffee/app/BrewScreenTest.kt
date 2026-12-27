@@ -27,7 +27,7 @@ class BrewScreenTest {
         override fun grind(n: Int) { did += "grind $n"; brew = brew.copy(grind = n) }; override fun leave() { did += "leave" }; override fun close() { did += "close" }; override fun empty(yes: Boolean) { did += "empty $yes" }
     }
     private fun Brew.on(t: Int, flow: Int = 0) = (1..6).fold(this) { b, _ -> b.scale(t, flow) }
-    private fun Brew.temps(vararg t: Int) = t.fold(this) { b, x -> b.thermometer(x) }
+    /** A minute between two readings. */ private fun Brew.temps(vararg t: Int) = t.fold(this) { b, x -> b.thermometer(x, (b.kettle.recent.lastOrNull()?.at ?: 0) + 60_000) }
     private fun states(): Map<String, Pair<Brew, Long>> {
         val s = brew; val beans = s.next(); val dosed = beans.on(1824).tare().on(155).next().on(150).next(); val water = dosed.tare().on(194)
         val heat = water.next().on(2450).next(); val ground = heat.temps(99, 98, 94, 92).next(); val pour = ground.tare().on(148).next()

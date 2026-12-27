@@ -22,10 +22,27 @@ import kotlin.math.roundToInt
     val now get() = last.lastOrNull() ?: 0
 }
 
-/** The kettle: up to the boil, then down to the target. Whole degrees, about one reading a second. */
-@Serializable data class Kettle(val now: Int? = null, val top: Int = 0, val low: Int = 200, val cooling: Boolean = false, val reheating: Boolean = false) {
-    fun read(t: Int?, target: Int): Kettle {
-        if (t == null) return copy(now = null)
+/** One reading of the thermometer. */
+@Serializable data class Degrees(val at: Long, val t: Int)
+
+/**
+ * The kettle: up to the boil, then down to the target. Whole degrees, about one reading a second.
+ * [air]: the lowest reading since the probe was taken out of the water. Meanwhile [now] stays what the water had.
+ */
+@Serializable data class Kettle(val now: Int? = null, val top: Int = 0, val low: Int = 200, val cooling: Boolean = false, val reheating: Boolean = false, val recent: List<Degrees> = emptyList(), val air: Int? = null) {
+    fun read(t: Int?, target: Int, at: Long): Kettle {
+        if (t == null) return copy(now = now.takeIf { air != null }, recent = emptyList())
+        val l = recent.filter { at - it.at in 0..WINDOW } + Degrees(at, t)
+        if (air != null) {
+            val steady = t >= 60 && at - l.first().at >= WINDOW * 4 / 5 && l.maxOf { it.t } - l.minOf { it.t } <= 1
+            return if (t - air >= FALL || steady) copy(air = null).water(t, target).copy(recent = listOf(Degrees(at, t))) else copy(recent = l, air = minOf(air, t))
+        }
+        // water in a kettle loses about a degree in 10 seconds, a probe in the air many
+        var i = l.indexOfLast { it.t - t >= FALL }; while (i > 0 && l[i - 1].t - l[i].t >= 2) i--
+        val was = l.getOrNull(i)?.t
+        return if (cooling && was != null) copy(now = was, low = minOf(low, was), reheating = false, recent = l, air = t) else water(t, target).copy(recent = l)
+    }
+    private fun water(t: Int, target: Int): Kettle {
         val top = max(top, t)
         if (!cooling) return Kettle(t, top, 200, top >= max(target, 80) && t < top, false)
         val low = minOf(low, t)
@@ -39,6 +56,7 @@ import kotlin.math.roundToInt
         target - now >= 2 -> Heat.Under
         else -> Heat.Ready
     }
+    private companion object { const val WINDOW = 10_000L; const val FALL = 3 }
 }
 enum class Heat { Missing, Heating, Cooling, Ready, Under }
 
@@ -86,7 +104,7 @@ enum class Heat { Missing, Heating, Cooling, Ready, Under }
         if (id == bagId && weighing) max(0, beansNow - parts.sumOf { it.tenths }) else 0
 
     fun scale(tenths: Int, flow: Int = 0) = copy(hold = hold.read(tenths), flowTenths = flow.coerceAtLeast(0))
-    fun thermometer(t: Int?) = copy(probe = true, kettle = kettle.read(t, target))
+    fun thermometer(t: Int?, at: Long) = copy(probe = true, kettle = kettle.read(t, target, at))
 
     /** The scale has been tared. What this step had measured before is gone. */
     fun tare(): Brew = copy(tared = true, hold = Hold(), zero = step).run {

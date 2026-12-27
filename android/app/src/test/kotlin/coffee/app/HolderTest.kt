@@ -60,7 +60,9 @@ class HolderTest {
 
     @Test fun `a whole brew, from the bag to the summary`() = kitchen {
         bbq.there = true; open(); toHeat()
-        listOf(60, 98, 99, 97, 94).forEach { bbq.temp(it); wait(1.0) }; assertEquals(0, ready); bbq.temp(93); wait(1.0); bbq.temp(92); wait(1.0); assertEquals(1, ready)
+        listOf(60, 98, 99, 97, 94).forEach { bbq.temp(it); wait(20.0) }; assertEquals(0, ready); bbq.temp(93); wait(20.0); bbq.temp(92); wait(1.0); assertEquals(1, ready)
+        // the probe is taken out for pouring
+        listOf(90, 87, 85, 82, 80, 77, 75, 73, 71).forEach { bbq.temp(it); wait(1.0) }; assertEquals(92, b.kettle.now); assertEquals(1, ready)
         next(); put(180.0); tare(); put(194.8); next(); put(520.0, 4.0)
         assertEquals(148, b.pourDose); assertEquals(Phase.Armed, b.track!!.phase); assertEquals("0", b.face(now(), true).number)
         pour(45.0); until(33.0); pour(44.0); until(64.0); pour(134.0); until(125.0); dot.load = 0.0; wait(4.0)

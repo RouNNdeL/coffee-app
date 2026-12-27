@@ -68,7 +68,7 @@ class BrewHolder(
         val b = _brew.value ?: return
         if (b.step == Step.Done || b.step == Step.Start) return
         val was = b.kettle.state(b.target)
-        val n = if (t == null) (if (b.probe) b.thermometer(null) else return) else b.thermometer(t)
+        val n = if (t == null) (if (b.probe) b.thermometer(null, now()) else return) else b.thermometer(t, now())
         set(n, quiet = true)
         if (n.step in listOf(Step.Heat, Step.Ground) && n.kettle.state(n.target) == Heat.Ready && was != Heat.Ready && was != Heat.Under) onReady()
     }
@@ -104,7 +104,7 @@ class BrewHolder(
         val l = repo.library.value; val c = l.coffee(coffeeId) ?: return false; val bag = c.large ?: return false; val s = l.start(coffeeId) ?: return false
         last.value = null; askEmpty.value = null
         val n = Brew(coffeeId, c.coffee.name, bag.id, s.brewer, s.grinder, s.profile, s.grind, s.strength, s.target, l.settings.extraG, best(l, coffeeId, s.brewer, s.grinder), l.settings.lastMix)
-        set(thermo.temp.value?.let(n::thermometer) ?: n); hold()
+        set(thermo.temp.value?.let { n.thermometer(it, now()) } ?: n); hold()
         return true
     }
     private fun best(l: Library, coffee: Long, b: Brewer, g: Grinder) = bestGrinds(l.past().filter { it.coffeeId == coffee && it.brewer == b && it.grinder == g })
