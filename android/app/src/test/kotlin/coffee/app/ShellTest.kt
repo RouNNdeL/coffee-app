@@ -172,6 +172,19 @@ class ShellTest {
         tap("Scan bag"); repeat(6) { c.runOnIdle { look(lines(BACK), null) } }; see("16 Dec"); tap("Next"); until("the date") { lib.coffee(3)!!.large!!.roasted == java.time.LocalDate.of(2026, 12, 16) }; see("Roast date"); assertEquals("Colombia Huila", coffee().name); assertEquals("Washed", coffee().process)
         press("Undo filling in"); until("no date") { lib.coffee(3)!!.large!!.roasted == null }
     } }
+    @Test fun `a roast date from the shop's page`() { val page = web("https://kofio.example/danche", "Ethiopia Danche", "The Naughty Dog", "Roast date", "16.12.2026", "Process", "Natural"); val said = mapOf("Name" to "Ethiopia Danche", "Process" to "Natural"); open(); reads({ said + ("Date" to "2026-12-16") }) {
+        fun read() { until("opened") { opened == page.url }; c.runOnIdle { shop(page) }; see("16 Dec") }
+        c.runOnIdle { nav.go(Page.New(link = page.url)) }; read(); tap("Next"); see("Bag weight"); see("16 Dec"); c.onNodeWithText("No date on the bag").assertDoesNotExist()
+        // a coffee bought long before that can't be from this roast
+        nav.tab(Page.Coffees); fun fill(id: Long) { opened = ""; nav.go(Page.Edit(id)); tap("Website"); c.onNodeWithContentDescription("Web address").performTextInput(page.url); tap("Open"); read(); tap("Next"); see("Filled in"); until("the page") { lib.coffee(id)!!.purchase!!.website == page.url } }
+        fill(3); assertEquals(null, lib.coffee(3)!!.purchase!!.roasted); nav.tab(Page.Coffees); val p = lib.coffee(3)!!.purchase!!.id; runBlocking { repo.purchase(p) { it.on(java.time.LocalDate.of(2026, 12, 20)).copy(website = "") } }; until("bought") { lib.coffee(3)!!.purchase!!.run { bought != null && website.isEmpty() } }; fill(3); until("the date") { lib.coffee(3)!!.purchase!!.roasted == java.time.LocalDate.of(2026, 12, 16) }
+    } }
+    @Test fun `the bag is right, whatever the page says`() { val page = web("https://kofio.example/guji", "Guji Shakiso", "North Pier", "Roast date", "16.12.2026", "Weight", "200 g"); open(); reads({ mapOf("Name" to "Guji Shakiso", "Date" to "2026-12-16", "Weight" to "200") }) {
+        eye = { s -> look = s; FakeBag(LABEL) }; fun read() { until("opened") { opened == page.url }; c.runOnIdle { shop(page) }; see("16 Dec"); see("200 g") }; fun scan() { repeat(6) { c.runOnIdle { look(lines(LABEL), null) } }; see("14 Dec"); see("250 g") }
+        c.runOnIdle { nav.go(Page.New(link = page.url)) }; read(); tap("Next"); see("16 Dec"); scan(); tap("Next"); see("Save"); see("14 Dec"); c.waitForIdle(); c.onNodeWithText("16 Dec").assertDoesNotExist(); nav.tab(Page.Coffees)
+        // the bag first and then the page is the same
+        opened = ""; c.runOnIdle { nav.go(Page.New()) }; see("Type it in"); scan(); tap("Next"); see("Save"); tap("Link"); c.onNodeWithContentDescription("Web address").performTextInput(page.url); tap("Open"); until("opened") { opened == page.url }; c.runOnIdle { shop(page) }; c.waitForIdle(); see("14 Dec"); tap("Next"); see("Save"); see("14 Dec"); see("250"); c.onNodeWithText("16 Dec").assertDoesNotExist()
+    } }
     @Test fun `the answer comes while the form is open, and what's typed stays`() { val gate = java.util.concurrent.CountDownLatch(1); open(); reads({ gate.await(); kenya }) {
         c.runOnIdle { nav.go(Page.New(link = shopPage.url)) }; until("opened") { opened == shopPage.url }; c.runOnIdle { shop(shopPage) }; see("Reading"); tap("Type it in"); see("Save"); see("Reading"); c.picture("app/46-form-reading"); c.onAllNodes(hasSetTextAction()).onFirst().performTextInput("My Kenya")
         gate.countDown(); see("Kirinyaga"); see("My Kenya"); assertTrue(c.onAllNodesWithText("Kenya Gakuyuini").fetchSemanticsNodes().isEmpty()); assertTrue(c.onAllNodesWithText("Reading").fetchSemanticsNodes().isEmpty())

@@ -250,7 +250,8 @@ private class Reads(private val k: Kitchen, private val day: LocalDate, lib: Lib
         val found = reads.reader.over(web); val page = reads.site?.url?.let(::kept).orEmpty(); val old = c; val n = old.filled(found)
         val new = Info.entries.filter { old.fact(it).isEmpty() && n.fact(it).isNotEmpty() }.toMutableSet(); if (n != old) save(n); val was = filled; var shop = false; var site = false
         paid?.let { p -> fun open(i: Info, empty: Boolean) = empty && i !in was?.facts.orEmpty()
-            val d = found[Info.Date]?.let(LocalDate::parse); val h = found[Info.Harvest]; val cost = found.priceFor(wholeGrams(p.tenths), web)
+            // the shop's page says when what it sells now was roasted, that needn't be what was bought back then
+            val d = found[Info.Date]?.let(LocalDate::parse)?.takeIf { reads.reader.found[Info.Date] != null || reads.site == null || p.bought != null && it <= p.bought }; val h = found[Info.Harvest]; val cost = found.priceFor(wholeGrams(p.tenths), web)
             val changes = buildList<(Purchase) -> Purchase> {
                 if (d != null && open(Info.Date, p.roasted == null)) { new += Info.Date; add { it.copy(roasted = d) } }; if (h != null && open(Info.Harvest, p.harvest.isEmpty())) { new += Info.Harvest; add { it.harvested(h) } }
                 if (cost != null && open(Info.Price, p.price == null)) { new += Info.Price; add { it.priced(cost, day) } }; if (page.isNotEmpty() && p.website.isEmpty()) { site = true; add { it.copy(website = page) } }
@@ -297,7 +298,7 @@ private class Reads(private val k: Kitchen, private val day: LocalDate, lib: Lib
     if (n.step == Add.Link) { BackHandler { look() }; return LinkPage(::look) { open(it) } }
     val url = n.link
     if (n.step == Add.Web && url != null) { KeepOn(); BackHandler { look() }
-        // roast date and weight are only on the bag, so the camera is next, unless it has been used already
+        // roast date and weight are mostly only on the bag, so the camera is next, unless it has been used already
         return ShopPage(url, reader.over(n.web), day, reading, k.page, ::look, ::ask) { if (reader.found.isEmpty()) look() else form() } }
     if (n.step == Add.Scan && camera != null) { KeepOn(); return ScanPage(reader, n.web, day, camera, nav::back, ::open) { form(); ask() } }
     var twice by remember { mutableStateOf(false) }

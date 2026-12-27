@@ -27,14 +27,16 @@ fun host(link: String) = link.substringAfter("://").substringBefore('/').lowerca
 data class Told(val value: String, val quote: String)
 /** A model can make things up. Only what fits its field and goes by words that are really there gets through. */
 fun checked(told: Map<Info, Told>, ask: Ask): Map<Info, String> {
-    val today = LocalDate.parse(ask.today); val page = Seen2(ask.text); val bag = Seen2(ask.bag.joinToString("\n")); val country = told[Info.Country]?.let { Facts.country(it.value) }.orEmpty()
+    val today = LocalDate.parse(ask.today); val from = Seen2(ask.text); val country = told[Info.Country]?.let { Facts.country(it.value) }.orEmpty()
     return told.mapNotNull { (i, t) ->
-        val v = Facts.fix(i, t.value, country)?.takeIf { it.length <= if (i == Info.Taste || i == Info.Variety) 160 else 80 } ?: return@mapNotNull null; val from = if (i == Info.Date) bag else page
-        val fits = from.holds(t.quote) && when (i) { Info.Date -> LocalDate.parse(v).let { it <= today && it > today.minusYears(2) }; Info.Score -> v.split('.').all { it in from.numbers }; Info.Price -> Money.cents(v) in from.amounts
+        val v = Facts.fix(i, t.value, country)?.takeIf { it.length <= if (i == Info.Taste || i == Info.Variety) 160 else 80 } ?: return@mapNotNull null
+        val fits = from.holds(t.quote) && when (i) { Info.Date -> LocalDate.parse(v).let { it <= today && it > today.minusYears(2) && said(it, t.quote, today) }; Info.Score -> v.split('.').all { it in from.numbers }; Info.Price -> Money.cents(v) in from.amounts
             Info.Altitude -> Facts.metres(v).all { m -> "$m" in from.numbers || from.numbers.any { n -> n.length in 4..5 && Facts.near(m, n.toInt()) } }; else -> true }
         if (fits) i to v else null
     }.toMap()
 }
+/** The words name this day, or how long ago it was: "every Tuesday" doesn't. */
+private fun said(day: LocalDate, quote: String, today: LocalDate) = Regex("\\d+").findAll(quote).mapNotNull { it.value.toIntOrNull() }.any { it == day.dayOfMonth || today.minusDays(it.toLong()) == day }
 private class Seen2(private val text: String) {
     private val words = Label.words(text).toSet(); val numbers = Regex("\\d+").findAll(text.replace(Regex("(?<=\\d)[ .,'\u00a0](?=\\d{3}\\b)"), "") + " " + text).map { it.value }.toSet()
     /** What could be a price, in hundredths. */
