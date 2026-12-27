@@ -51,8 +51,7 @@ import kotlinx.coroutines.launch
     BackBar(back, if (chosen.isEmpty()) null else "Clear") { set("") }
     val az = i == Info.Region && p.isEmpty(); val letters = remember(all) { all.groupBy { plain(it).first().uppercaseChar() } }; val scroll = rememberScrollState(); val at = remember(all) { mutableMapOf<Char, Int>() }; val scope = rememberCoroutineScope()
     Column(Modifier.padding(horizontal = 18.dp)) { Title(i.title)
-        if (all.size > 12 || i == Info.Region) BasicTextField(find, { find = it.take(40) }, Modifier.fillMaxWidth().padding(bottom = 14.dp).semantics { contentDescription = "Search" }, textStyle = TextStyle(C.ink, 18.sp, W5, fontFamily = Geist), cursorBrush = SolidColor(C.ink), singleLine = true, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Done)) { inner ->
-            Box(Modifier.fillMaxWidth().height(52.dp).background(C.tile, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp), Alignment.CenterStart) { if (find.isEmpty()) T("Search", 18, C.off, W5); inner() } } }
+        if (all.size > 12 || i == Info.Region) Search(find) { find = it } }
     Row(Modifier.weight(1f)) {
         Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 18.dp, end = if (az && all.size > RAIL) 4.dp else 18.dp, bottom = 24.dp)) {
             if (az) {
@@ -70,13 +69,18 @@ import kotlinx.coroutines.launch
                     // written differently: "geisha" finds Gesha
                     if (none) Facts.fix(i, find, country)?.let { x -> none = false; Boxed("", x.split(", "), i, chosen, ::tap) }
                 }
-                if (none) T("Not on the list", 17, C.mut, modifier = Modifier.padding(vertical = 18.dp))
+                if (none) Nothing()
             }
         }
         if (az && all.size > RAIL) Rail(letters.keys.toList()) { l -> scope.launch { scroll.scrollTo(at[l] ?: 0) } }
     }
     if (many) Big("Done", Modifier.fillMaxWidth().padding(18.dp, 10.dp, 18.dp, 18.dp), onClick = back)
 }
+/** Instead of the list, when nothing on it fits. */
+@Composable fun Nothing() = T("Not on the list", 17, C.mut, modifier = Modifier.padding(vertical = 18.dp))
+/** Above a long list: only what fits is left of it while something is typed. */
+@Composable fun Search(typed: String, set: (String) -> Unit) = BasicTextField(typed, { set(it.take(40)) }, Modifier.fillMaxWidth().padding(bottom = 14.dp).semantics { contentDescription = "Search" }, textStyle = TextStyle(C.ink, 18.sp, W5, fontFamily = Geist), cursorBrush = SolidColor(C.ink), singleLine = true, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Done)) { inner ->
+    Box(Modifier.fillMaxWidth().height(52.dp).background(C.tile, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp), Alignment.CenterStart) { if (typed.isEmpty()) T("Search", 18, C.off, W5); inner() } }
 /** Where it was bought. [had]: every shop that's on a purchase. [page]: whose website was read, that needn't be where it's from. */
 @Composable fun PickShop(value: String, had: List<String>, page: String, set: (String) -> Unit, back: () -> Unit) = Column(Modifier.fillMaxSize().imePadding()) {
     BackHandler(onBack = back); val all = (listOf(value).filter { it.isNotEmpty() } + had).distinct() - page; fun pick(x: String) { set(x); back() }

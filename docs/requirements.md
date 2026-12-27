@@ -320,7 +320,7 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
 - **Settings** (content agreed 25 Dec):
   - Gear: brewers and grinders (add, remove, reorder; grinders also show how they count), scale and thermometer (connected or not, battery percent, connect). The last battery level is remembered and shown with its day while they're off (26 Dec, the user).
   - Brewing: pour profiles (pours, targets, times, "Lasts" or "Ends at" for each pour), extra water (10 g), rating reminder (10 minutes, can be off), taste words (the presets plus your own, on a page of their own).
-  - App: dark or light (later), the currency (a page with a list, 27 Dec), the server's address and when it last synced.
+  - App: dark or light (later), the currency (a page with a list and a search, 27 Dec, the user; it finds the name, the code or the sign), the server's address and when it last synced.
   - Not in settings: strength, temperature, grind and dose. They start at the last value and are changed while brewing.
   - Profiles aren't named by hand: their name is their targets ("3x 6x 15x"). (proposed)
   - The main page: one box each for Gear, Brewing and App, with a line per setting: icon, name and current value (how many, 10 g, 10 min, Dark). A tap folds the setting out in place, one at a time, and scrolls it into view. Only a single pour profile has its own page. Scale and thermometer have a line each, with a dot and the battery percent. (Tiles, shelves, tabs, along the brew steps, a dial, separate cards, and pictures instead of counts were tried and not chosen.)

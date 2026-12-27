@@ -9,6 +9,8 @@ class MoneyTest {
 
     @Test fun `prices however they're written`() = mapOf("72,00 zł" to "72 PLN", "72.5 PLN" to "72.50 PLN", "€18.50" to "18.50 EUR", "18,50 EUR" to "18.50 EUR", "1 250,00 Kč" to "1250 CZK", "1,250.50 USD" to "1250.50 USD", "1.250 HUF" to "1250 HUF", "£9.95" to "9.95 GBP", "0.05 EUR" to "0.05 EUR", "7, PLN" to "7 PLN", "140 SEK" to "140 SEK",
         "72" to null, "zł" to null, "0 PLN" to null, "" to null, "99999999999 PLN" to null, "12 XYZ" to null).forEach { (s, v) -> assertEquals(s, v, Money.read(s)) }
+    @Test fun `finding a currency while typing`() { fun found(s: String) = Money.names.keys.filter { Money.finds(it, s) }
+        listOf("zloty", "Złoty", "pln", "zł", " pl ").forEach { assertEquals(it, listOf("PLN"), found(it)) }; assertEquals(listOf("CZK"), found("kč")); assertEquals(listOf("GBP"), found("£")); assertEquals(listOf("EUR"), found("€")); assertEquals(listOf("USD"), found("$")); assertEquals(listOf("CZK", "DKK", "SEK", "NOK", "ISK").toSet(), (found("kron") + found("korun")).toSet()); assertEquals(Money.names.keys.toList(), found(" ")); assertEquals(emptyList<String>(), found("xyz")) }
     @Test fun `converted at the rate of its day, and only then`() {
         val p = Price.of("18.50 EUR", day)!!; assertNull(p.inside("PLN")); assertEquals("74 €/kg", p.perKg(2500, "PLN")); val c = p.copy(to = "PLN", rate = 4.4243)
         assertEquals(81.85, c.inside("PLN")!!, .01); assertEquals("327 zł/kg", c.perKg(2500, "PLN")); assertNull("another currency was picked", c.inside("CZK")); assertEquals(18.5, c.inside("EUR")!!, 0.0); assertEquals("288 zł/kg", Price.of("72 PLN", day)!!.perKg(2500, "PLN"))

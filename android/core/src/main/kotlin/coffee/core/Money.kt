@@ -12,6 +12,9 @@ object Money {
     private val SIGNS = mapOf("PLN" to "zł", "EUR" to "€", "GBP" to "£", "CZK" to "Kč", "USD" to "$")
     fun sign(currency: String) = SIGNS[currency] ?: currency
 
+    /** While typing: a part of its name, how its code starts, or its sign. */
+    fun finds(currency: String, typed: String): Boolean { val p = plain(typed.trim()); return p.isEmpty() || p in plain(names.getValue(currency)) || currency.lowercase().startsWith(p) || p == plain(sign(currency)) }
+
     private val AMOUNT = Regex("\\d[\\d .,'’\u00a0\u202f]*"); private const val MOST = 100_000_000L
     /** The hundredths in "18,50", "1 250.00" or "1.250". */
     fun cents(s: String): Int? { val t = AMOUNT.find(s)?.value?.filter { it.isDigit() || it == '.' || it == ',' }?.trimEnd('.', ',') ?: return null
