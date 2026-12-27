@@ -57,7 +57,7 @@ val CoffeeView.last get() = brews.firstOrNull()
             val v = 44 * k; val s = size.width / v
             scale(s, size.height / 52, Offset.Zero) {
                 drawPath(PathParser().parsePathString("M7 12h${v - 14}l3 34a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z").toPath(), if (frozen) C.iceBag else C.bag)
-                drawRect(if (frozen) Color(0xFF6F9CC8) else C.rim, Offset(7f, 3f), Size(v - 14, 6f))
+                drawRect(if (frozen) C.iceLid else C.rim, Offset(7f, 3f), Size(v - 14, 6f))
             }
         }
         T("$left", if (large) 25 else if (card) 15 else 17, if (frozen) Color(0xFFE8F2FC) else C.ink, W5, Modifier.align(Alignment.Center).padding(top = if (large) 15.dp else if (card) 8.dp else 10.dp), Mono, lines = 1)

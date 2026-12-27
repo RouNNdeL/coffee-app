@@ -39,6 +39,7 @@ class RulesTest {
         val b = Bag(1, 1, 500, roasted = day(16), frozen = day(20))
         assertEquals(4, b.ageDays(day(26)))
         assertEquals(6, b.copy(thawed = day(24)).ageDays(day(26)))
+        val f = b.frozen!!; assertEquals("still in there, up to today", 3, b.coldDays(f.plusDays(3))); assertEquals("out, so it stays the same", 2, b.copy(thawed = f.plusDays(2)).coldDays(f.plusDays(9))); assertEquals(0, b.coldDays(f)); assertNull(b.copy(frozen = null).coldDays(f))
         assertEquals(10, b.copy(frozen = null).ageDays(day(26)))
         assertNull(b.copy(roasted = null).ageDays(day(26)))
     }

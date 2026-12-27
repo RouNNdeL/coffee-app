@@ -131,7 +131,7 @@ interface NewActions { fun link(); fun back(); /** For the next bag, null for no
 }
 
 interface SplitActions { fun tare(); fun stop(); fun keep(); fun connect(); fun done(empty: Boolean) }
-private const val FAILED = "The tag couldn't be written, hold it still"
+const val FAILED = "The tag couldn't be written, hold it still"
 private val SPLIT_ICONS = listOf(R.drawable.ic_split_bag, R.drawable.ic_step_bean, R.drawable.ic_split_tag); private val SPLIT_COLORS = listOf(Color(0xFFC9C6C3), Color(0xFFC4875A), Color(0xFF8FC1F0))
 /** Filling small bags for the freezer. The scale shows what's in the bag; scanning its tag saves it. */
 @Composable fun SplitPage(s: SplitState, link: Link, failed: Boolean, other: Bag?, otherName: String, reuse: (Boolean) -> Unit, on: SplitActions) = FixedText {

@@ -16,11 +16,13 @@ data class Bag(
     val leftTenths get() = startTenths - usedTenths
     val shownLeft get() = wholeGrams(leftTenths.coerceAtLeast(0))
 
+    /** Days in the freezer, until now or until it was taken out. Null: never there. */
+    fun coldDays(today: LocalDate): Int? = frozen?.let { ChronoUnit.DAYS.between(it, thawed ?: today).toInt().coerceAtLeast(0) }
     /** Days since roasting, without the days in the freezer. */
     fun ageDays(today: LocalDate): Int? {
         val r = roasted ?: return null
         val until = if (isFrozen) frozen!! else today
-        val cold = if (thawed != null) ChronoUnit.DAYS.between(frozen, thawed) else 0
+        val cold = if (thawed != null) coldDays(today) ?: 0 else 0
         return (ChronoUnit.DAYS.between(r, until) - cold).toInt().coerceAtLeast(0)
     }
 }

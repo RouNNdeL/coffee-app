@@ -93,6 +93,8 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
         freeTag(tag); rows.set(b.copy(usedTenths = b.usedTenths + tenths))
         rows.add(BagRow(purchaseId = b.purchaseId, startTenths = tenths, frozen = today(), tag = tag))
     }
+    /** Gives a bag this tag, or takes its tag off. */
+    suspend fun retag(bagId: Long, tag: String?) = db.withTransaction { freeTag(tag); rows.bag(bagId)?.let { rows.set(it.copy(tag = tag)) }; Unit }
     /** Tags are used again: the bag that had this one lets go of it. */
     private suspend fun freeTag(tag: String?) { if (tag != null) rows.tagged(tag)?.let { rows.set(it.copy(tag = null)) } }
     private suspend fun bag(id: Long, change: (BagRow) -> BagRow) = db.withTransaction { rows.bag(id)?.let { rows.set(change(it)) }; Unit }

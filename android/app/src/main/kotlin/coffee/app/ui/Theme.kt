@@ -26,7 +26,7 @@ object C {
     val black = Color.Black; val ink = Color(0xFFF4F3F1); val dark = Color(0xFF111111)
     val mut = Color(0xFFAAA8A6); val soft = Color(0xFFC2BFC0); val faint = Color(0xFF98969B); val off = Color(0xFF77757B); val dim = Color(0xFF908E92); val ghost = Color(0xFF29292B)
     val tile = Color(0xFF1F1F22); val card = Color(0xFF1D1D20); val raised = Color(0xFF29292C); val press = Color(0xFF373739); val line = Color(0xFF38383B); val chosen = Color(0xFF4A494F)
-    val bag = Color(0xFF8A5733); val ice = Color(0xFFA9CDF0); val iceBag = Color(0xFF2F5276)
+    val bag = Color(0xFF8A5733); val ice = Color(0xFFA9CDF0); val iceBag = Color(0xFF2F5276); val iceLid = Color(0xFF6F9CC8)
     val brew = Color(0xFFCF6A34); val bad = Color(0xFF8F8D92); val rate = Color(0xFFE0B03A); val warn = Color(0xFFE3B341); val gone = Color(0xFFFF9C90); val goneTile = Color(0xFF2B1715); val good = Color(0xFF6FBF73)
     /** Quiet words on a tile. */ val label = Color(0xFFA3A1A5); val arrow = Color(0xFFA3A19E)
     /** A box inside a tile, a button in it, and the lines there. */ val inner = Color(0xFF2A2A2E); val key = Color(0xFF3D3D43); val hair = Color(0xFF3A3A40); val seam = Color(0xFF2F2F34)

@@ -28,7 +28,7 @@ import java.time.*
     @Serializable data object Coffees : Page; @Serializable data object Archive : Page; @Serializable data object Brews : Page; @Serializable data object Filter : Page; @Serializable data object Settings : Page; /** Plain weighing, and tea. */ @Serializable data object Scale : Page
     /** [look]: a frozen bag to look at. */
     @Serializable data class One(val id: Long, val look: Long? = null) : Page
-    @Serializable data class Edit(val id: Long) : Page; @Serializable data class Details(val id: Long) : Page; @Serializable data class Bought(val coffee: Long, val id: Long) : Page; /** Two entries that are the same coffee. */ @Serializable data class Merge(val id: Long) : Page
+    @Serializable data class Edit(val id: Long) : Page; @Serializable data class Details(val id: Long) : Page; @Serializable data class Bought(val coffee: Long, val id: Long) : Page; @Serializable data class Bag(val id: Long) : Page; /** Two entries that are the same coffee. */ @Serializable data class Merge(val id: Long) : Page
     @Serializable data class Brew(val id: Long, val edit: Boolean = false) : Page
     @Serializable data class Pours(val id: Long) : Page; @Serializable data object Words : Page; @Serializable data object Currency : Page
     @Serializable data object Flow : Page; @Serializable data class New(val tag: String? = null, val link: String? = null) : Page; @Serializable data object Split : Page
@@ -125,7 +125,8 @@ private fun place(depth: Int, p: Page) = "$depth $p"
                     override fun takeOut(b: Bag) = launch { k.repo.takeOut(b.id) }; override fun pick(b: Bag) = launch { k.repo.pick(b.id) }; override fun openBrew(id: Long) = nav.go(Page.Brew(id))
                 }) }
                 is Page.Details -> lib.coffee(page.id)?.let { v -> DetailsPage(v, day, lib.settings.currency, room, nav::back, { nav.go(Page.Edit(page.id)) }) { nav.go(Page.Bought(page.id, it)) } }
-                is Page.Bought -> lib.coffee(page.coffee)?.purchases?.find { it.id == page.id }?.let { p -> PurchasePage(p, lib, day, nav::back, lib.coffee(page.coffee)!!.bags.any { it.purchase == p.id && it.untouched && it.id != inUse }, { f -> launch { k.repo.purchase(p.id, f) } }, { launch { k.repo.weigh(p.id, it) } }, { launch { k.repo.count(p.id, it, inUse) } }, if (running) null else ({ l -> if (l == null) lib.coffee(page.coffee)?.let(::deleteCoffee) else delete(l, nav::back) { k.repo.deletePurchase(p.id, l.map { it.id }) } })) }
+                is Page.Bought -> lib.coffee(page.coffee)?.purchases?.find { it.id == page.id }?.let { p -> PurchasePage(p, lib, day, nav::back, lib.coffee(page.coffee)!!.bags.any { it.purchase == p.id && it.untouched && it.id != inUse }, { f -> launch { k.repo.purchase(p.id, f) } }, { launch { k.repo.weigh(p.id, it) } }, { launch { k.repo.count(p.id, it, inUse) } }, if (running) null else ({ l -> if (l == null) lib.coffee(page.coffee)?.let(::deleteCoffee) else delete(l, { nav.back(); /* its bag goes too */ if (nav.page is Page.Bag) nav.back() }) { k.repo.deletePurchase(p.id, l.map { it.id }) } })) }
+                is Page.Bag -> OneBag(k, nav, lib, day, page, inUse)
                 is Page.Merge -> lib.coffee(page.id)?.let { v -> MergePage(v, lib, day, nav::back) { stays, goes -> launch { k.repo.merge(stays, goes); k.holder.last.value?.let { if (it.coffeeId == goes) k.holder.last.value = it.copy(coffeeId = stays) }; k.repo.library.first { it.coffee(goes) == null }; nav.tab(Page.Coffees); nav.go(Page.One(stays)) } } }
                 is Page.Edit -> lib.coffee(page.id)?.let { v -> EditCoffee(k, nav, lib, day, v, inUse) { deleteCoffee(v) } }
                 is Page.Brew -> lib.brews.find { it.id == page.id }?.let { b -> val own = nav.stack.getOrNull(nav.stack.size - 2) is Page.One
@@ -214,11 +215,23 @@ private fun place(depth: Int, p: Page) = "$depth $p"
 /** [failed]: the last one couldn't be written. [other]: it's still on this bag, which has coffee in it. [answer]: whether that bag is empty and the tag can be used again. */
 private class TagWait(val failed: Boolean, val other: Bag?, val answer: (Boolean) -> Unit)
 /** Waits for a tag while this is shown and [on]. */
-@Composable private fun WantTag(k: Kitchen, on: Boolean, got: (String) -> Unit): TagWait {
+@Composable private fun WantTag(k: Kitchen, on: Boolean, /** The bag it's for, if it's there already. */ own: Long? = null, got: (String) -> Unit): TagWait {
     var other by remember { mutableStateOf<Pair<Bag, String>?>(null) }; val waits = on && other == null; var failed by remember(waits) { mutableStateOf(false) }; val g by rememberUpdatedState(got)
     DisposableEffect(waits) { k.tags.wanted = waits; onDispose { k.tags.wanted = false } }
-    LaunchedEffect(waits) { if (waits) k.tags.scans.filter { it.mine }.collect { s -> val id = s.id; failed = id == null; if (id == null) return@collect; val o = k.repo.tag(id)?.takeIf { it.emptied == null && it.leftTenths > 0 }; if (o != null) other = o to id else g(id) } }
+    LaunchedEffect(waits) { if (waits) k.tags.scans.filter { it.mine }.collect { s -> val id = s.id; failed = id == null; if (id == null) return@collect; val o = k.repo.tag(id)?.takeIf { it.id != own && it.emptied == null && it.leftTenths > 0 }; if (o != null) other = o to id else g(id) } }
     return TagWait(failed, other?.first) { yes -> other?.let { (b, id) -> other = null; if (yes) k.scope.launch { k.repo.empty(b.id); g(id) } } }
+}
+/** One bag, and waiting for its tag. */
+@Composable private fun OneBag(k: Kitchen, nav: Nav, lib: Library, day: LocalDate, page: Page.Bag, inUse: Long?) { val b = lib.bag(page.id)
+    // its purchase can have lost it meanwhile
+    if (b == null) { if (lib.loaded) LaunchedEffect(Unit) { if (nav.page == page) nav.back() }; return }
+    var scan by rememberSaveable { mutableStateOf(false) }; val wait = WantTag(k, scan, b.id) { id -> scan = false; k.scope.launch { k.repo.retag(b.id, id) } }; val other = wait.other; val nfc = k.nfc(); val moves = LocalMotion.current
+    if (scan) { val back = { if (other != null) wait.answer(false) else scan = false }; BackHandler(onBack = back)
+        if (other != null) NotEmpty(other, lib.coffee(other.coffeeId)?.coffee?.name.orEmpty(), wait.answer) else Column(Modifier.fillMaxSize()) { BackBar(back); TagPage(emptyList(), 1, if (wait.failed) FAILED else null, nfc, k.turnOnNfc, null) }
+    } else BagPage(b, lib.coffee(b.coffeeId)?.purchases?.find { it.id == b.purchase }, day, BagActions(nav::back,
+        // away from its page first, then it's gone from the others
+        if (b.id == inUse) null else ({ nav.back(); k.scope.launch { if (moves) delay(TIME + 20L); k.repo.empty(b.id) } }), { k.scope.launch { k.repo.undoEmpty(b.id) } }, { k.scope.launch { k.repo.takeOut(b.id) } },
+        if (nfc == null) null else ({ scan = true }), { k.scope.launch { k.repo.retag(b.id, null) } }) { nav.go(Page.Bought(b.coffeeId, b.purchase)) })
 }
 /** Reads about one coffee: the bag's lines on the phone, and by the server's model websites, and bags too when there's one to ask. */
 private class Reads(private val k: Kitchen, private val day: LocalDate, lib: Library, private val io: CoroutineScope) {
@@ -268,12 +281,11 @@ private class Reads(private val k: Kitchen, private val day: LocalDate, lib: Lib
     // asks for the camera only now, and again with every tap if it wasn't allowed
     val camera = if (step == Add.Scan) key(scans) { k.camera() } else null
     if (camera != null) { KeepOn(); BackHandler(onBack = ::back); return ScanPage(reads.reader, web, day, camera, ::back, { u -> link = u.orEmpty(); step = if (u == null) Add.Link else Add.Web }, "Next") { step = null; fill(); ask(null) } }
-    EditPage(v, c, taken, lib, day, inUse, reads.reading, filled, object : EditActions {
+    EditPage(v, c, taken, lib, day, reads.reading, filled, object : EditActions {
         override fun done() = nav.back()
         // what's changed by hand isn't undone any more
         override fun set(n: Coffee) { val old = c; filled = filled?.let { f -> Filled(f.facts.filter { it !in Info.BEANS && it != Info.Taste || n.fact(it) == old.fact(it) }.toSet(), f.website) }; save(n) }
-        override fun roasted(d: LocalDate?) { filled = filled?.without(Info.Date); buy { it.copy(roasted = d) } }
-        override fun empty(b: Bag) { k.scope.launch { k.repo.empty(b.id) }; nav.back() }; override fun undo(b: Bag) { k.scope.launch { k.repo.undoEmpty(b.id) }; nav.back() }
+        override fun bag(b: Bag) = nav.go(Page.Bag(b.id)); override fun undo(b: Bag) { k.scope.launch { k.repo.undoEmpty(b.id) } }
         override fun scan() { scans++; step = Add.Scan }; override fun web() { val u = link(paid?.website); link = u.orEmpty(); step = if (u == null) Add.Link else Add.Web }
         override fun unfill() { val f = filled ?: return; forget(); filled = null; save(f.facts.fold(c) { x, i -> x.with(i, "") })
             buy { p -> p.copy(roasted = p.roasted.takeIf { Info.Date !in f.facts }, price = p.price.takeIf { Info.Price !in f.facts }, harvest = if (Info.Harvest in f.facts) "" else p.harvest, website = if (f.website) "" else p.website) } }
@@ -307,7 +319,7 @@ private class Reads(private val k: Kitchen, private val day: LocalDate, lib: Lib
     if (n.step == Add.Scan && camera != null) { KeepOn(); return ScanPage(reader, n.web, day, camera, nav::back, ::open) { form(); ask() } }
     var twice by remember { mutableStateOf(false) }
     fun tagged(id: String?) { twice = id != null && id in bag.tags; if (!twice && !saving) { val x = bag.copy(tags = bag.tags + id); if (x.tags.size < x.bags) bag = x else finish(x) } }
-    val wait = WantTag(k, n.step == Add.Tag && !saving, ::tagged)
+    val wait = WantTag(k, n.step == Add.Tag && !saving, got = ::tagged)
     NewPage(n, { bag = it }, lib, day, k.nfc(), wait.failed, twice, if (tag != null) 1 else 0, wait.other, reading, wait.answer, object : NewActions {
         override fun link() = open(null); override fun back() { if (camera != null) look() else nav.back() }; override fun tag(id: String?) = tagged(id); override fun finish(n: NewBag) = finish(n); override fun turnOnNfc() = k.turnOnNfc()
     })

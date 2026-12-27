@@ -28,15 +28,21 @@ private fun weighed(tenths: Int) = if (tenths % 10 == 0) "${tenths / 10}" else g
 val Purchase.size get() = (if (bags > 1) "$bags × " else "") + "${weighed(tenths)} g"
 fun Purchase.dated(today: LocalDate) = bought?.let { "Bought ${it.short(today)}" } ?: roasted?.let { "Roasted ${it.short(today)}" }
 
+/** What's known about it, to read. */
+fun Purchase.facts(today: LocalDate) = listOf("Purchase date" to bought?.short(today), "Roast date" to roasted?.short(today), "Bag weight" to "${weighed(tenths)} g",
+    (if (bags > 1) "Price per bag" else "Price") to price?.text?.let { Facts.shown(Info.Price, it) }, "Shop" to shop, "Harvest" to harvest).mapNotNull { (l, x) -> if (x.isNullOrBlank()) null else l to x }
+/** Labels with what's behind them, two next to each other. */
+@Composable fun Shown(facts: List<Pair<String, String>>, modifier: Modifier = Modifier) = Column(modifier, Arrangement.spacedBy(15.dp)) { Pairs(facts) { (l, x), m -> Column(m) { T(l, 14, C.label); T(x, 17, modifier = Modifier.padding(top = 2.dp)) } } }
+
 /** What a coffee is, and every time it was bought, the newest first. */
 @Composable fun DetailsPage(v: CoffeeView, today: LocalDate, home: String, room: Dp, back: () -> Unit, edit: () -> Unit, open: (Long) -> Unit) = Column(Modifier.fillMaxSize()) {
     val now = v.purchase
-    val facts = (listOf("Roast date" to now?.roasted?.short(today).orEmpty()) + Info.FACTS.map { it.title to if (it == Info.Harvest) now?.harvest.orEmpty() else Facts.shown(it, v.coffee.fact(it)) } +
+    val facts = (Info.BEANS.map { it.title to Facts.shown(it, v.coffee.fact(it)) } +
         listOf("Decaf" to if (v.coffee.decaf) "Yes" else "", "In all" to if (v.count > 1) "${v.totalG} g in ${v.count} bags" else "")).filter { it.second.isNotBlank() }
     BackBar(back, "Edit", edit)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 18.dp + room)) {
         Title(v.coffee.name, below = 4.dp); val taste = v.coffee.fact(Info.Taste); if (taste.isNotEmpty()) T(taste, 17, C.soft, height = 1.3)
-        Column(Modifier.padding(2.dp, 18.dp, 2.dp, 0.dp), Arrangement.spacedBy(15.dp)) { Pairs(facts) { (l, x), m -> Column(m) { T(l, 14, C.label); T(x, 17, modifier = Modifier.padding(top = 2.dp)) } } }
+        Shown(facts, Modifier.padding(2.dp, 18.dp, 2.dp, 0.dp))
         if (v.purchases.isNotEmpty()) T(if (v.purchases.size > 1) "Purchases" else "Purchase", 22, weight = W6, modifier = Modifier.padding(top = 30.dp, bottom = 4.dp).asTitle())
         v.purchases.forEachIndexed { i, p -> Bought(p, p == now, i == 0, i == v.purchases.lastIndex, today, home) { open(p.id) } }
     }
@@ -58,7 +64,7 @@ fun Purchase.dated(today: LocalDate) = bought?.let { "Bought ${it.short(today)}"
 
 /** One purchase, to correct. Everything counts at once. */
 @Composable fun PurchasePage(p: Purchase, lib: Library, today: LocalDate, back: () -> Unit, /** Whether one of its bags is still closed. */ spare: Boolean, set: ((Purchase) -> Purchase) -> Unit, weigh: (Int) -> Unit, count: (Int) -> Unit, /** With these brews, or null for the whole coffee. No function: not now, a brew is running. */ delete: ((List<BrewRow>?) -> Unit)?) {
-    val hook = remember { Hook() }; var ask by remember { mutableStateOf(false) }; val focus = LocalFocusManager.current; val v = lib.coffee(p.coffeeId); val only = v?.purchases?.size == 1
+    var ask by remember { mutableStateOf(false) }; val focus = LocalFocusManager.current; val v = lib.coffee(p.coffeeId); val only = v?.purchases?.size == 1
     val open = LocalUriHandler.current; var shop by rememberSaveable { mutableStateOf(false) }; var money by rememberSaveable { mutableStateOf(false) }; var paidIn by rememberSaveable { mutableStateOf("") }; var weight by rememberSaveable { mutableStateOf(false) }; var bought by rememberSaveable { mutableStateOf(false) }; var roasted by rememberSaveable { mutableStateOf(false) }
     if (shop) return PickShop(p.shop, lib.shops, lib.shop(p.website, lib.coffee(p.coffeeId)?.coffee?.roaster.orEmpty()), { x -> set { it.copy(shop = x) } }) { shop = false }
     val currency = paidIn.ifEmpty { lib.settings.currency }
@@ -66,7 +72,7 @@ fun Purchase.dated(today: LocalDate) = bought?.let { "Bought ${it.short(today)}"
     if (weight) { val shut = { weight = false }; BackHandler(onBack = shut); return Column(Modifier.fillMaxSize().imePadding()) { BackBar(shut); Weights { weigh(it * 10); shut() } } }
     if (bought) DateDialog("Purchase date", p.bought, today, { set { it.copy(bought = null) } }, { bought = false }) { d -> set { it.on(d) } }
     if (roasted) DateDialog("Roast date", p.roasted, today, { set { it.copy(roasted = null) } }, { roasted = false }) { d -> set { it.copy(roasted = d) } }
-    Box(hook.on(Modifier.fillMaxSize())) { Column(Modifier.fillMaxSize().imePadding()) {
+    Box(Modifier.fillMaxSize()) { Column(Modifier.fillMaxSize().imePadding()) {
         BackBar(back)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 18.dp)) {
             Title("Purchase", below = 2.dp); HowMany(p.bags, spare && p.bags > 1, count)
@@ -77,13 +83,13 @@ fun Purchase.dated(today: LocalDate) = bought?.let { "Bought ${it.short(today)}"
             val url = link(p.website)
             Row(verticalAlignment = Alignment.Bottom) { Website(p.website, Modifier.weight(1f)) { x -> set { it.copy(website = x) } }
                 if (url != null) Box(Modifier.size(50.dp).tap("Open ${host(url)}") { runCatching { open.openUri(url) } }, Alignment.CenterEnd) { Ic(R.drawable.ic_web, 24, C.soft) } }
-            if (delete != null) Delete(if (only) "Delete coffee" else "Delete purchase", hook.at()) { focus.clearFocus(); ask = true }
+            if (delete != null) Delete(if (only) "Delete coffee" else "Delete purchase") { focus.clearFocus(); ask = true }
         }
     }
         if (ask && delete != null && v != null) { val shut = { ask = false }
-            if (only) DeleteCoffee(v, hook.rect, shut) { delete(null) } else { val bags = (v.open + v.frozen).filter { it.purchase == p.id && it.leftTenths > 0 }; val brews = lib.brewsOf(p)
+            if (only) DeleteCoffee(v, shut) { delete(null) } else { val bags = (v.open + v.frozen).filter { it.purchase == p.id && it.leftTenths > 0 }; val brews = lib.brewsOf(p)
                 val about = listOfNotNull(p.size, p.shop.takeIf { it.isNotEmpty() }?.let { "from $it" }).joinToString(" ") + p.bought?.let { ", ${it.short(today)}" }.orEmpty()
-                Sure(hook.rect, "Delete this purchase?", about + if (bags.isEmpty()) "" else ". ${some(bags.size, "bag")} with ${wholeGrams(bags.sumOf { it.leftTenths })}\u00a0g ${if (bags.size == 1) "goes" else "go"} with it", shut) {
+                Sure("Delete this purchase?", about + if (bags.isEmpty()) "" else ". ${some(bags.size, "bag")} with ${wholeGrams(bags.sumOf { it.leftTenths })}\u00a0g ${if (bags.size == 1) "goes" else "go"} with it", shut) {
                     if (brews.isEmpty()) Answer("Delete") { shut(); delete(brews) }
                     else { val n = if (brews.size == 1) "brew" else "${brews.size} brews"; Answer("Keep its $n") { shut(); delete(emptyList()) }; Answer("Delete its $n too") { shut(); delete(brews) } }
                 }
@@ -93,8 +99,8 @@ fun Purchase.dated(today: LocalDate) = bought?.let { "Bought ${it.short(today)}"
 }
 private fun some(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s"
 /** Asks whether the whole coffee can go. */
-@Composable fun DeleteCoffee(v: CoffeeView, at: Rect, close: () -> Unit, delete: () -> Unit) { val with = listOf(v.purchases.size to "purchase", v.brews.size to "brew").filter { it.first > 0 }
-    Sure(at, "Delete this coffee?", with.joinToString(" and ") { some(it.first, it.second) } + if (with.sumOf { it.first } == 1) " goes with it" else " go with it", close) { Answer("Delete") { close(); delete() } }
+@Composable fun DeleteCoffee(v: CoffeeView, close: () -> Unit, delete: () -> Unit) { val with = listOf(v.purchases.size to "purchase", v.brews.size to "brew").filter { it.first > 0 }
+    Sure("Delete this coffee?", with.joinToString(" and ") { some(it.first, it.second) } + if (with.sumOf { it.first } == 1) " goes with it" else " go with it", close) { Answer("Delete") { close(); delete() } }
 }
 @Composable fun Two(a: @Composable (Modifier) -> Unit, b: @Composable (Modifier) -> Unit) = Pairs(listOf(a, b)) { f, m -> f(m) }
 /** Only whose page it is, as long as nothing is typed: the whole address is long. */
@@ -113,7 +119,7 @@ private fun some(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s
 
 /** The bags of one purchase, one after the other. [done]: whether each one so far got a tag. */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun ColumnScope.TagPage(done: List<Boolean>, all: Int, trouble: String?, nfc: Boolean?, turnOn: () -> Unit, none: () -> Unit) {
+@Composable fun ColumnScope.TagPage(done: List<Boolean>, all: Int, trouble: String?, nfc: Boolean?, turnOn: () -> Unit, /** Goes on without one. */ none: (() -> Unit)?) {
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp), Arrangement.spacedBy(26.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         Image(painterResource(R.drawable.ic_scan), null, Modifier.size(250.dp, if (all > 1) 200.dp else 230.dp)); T("Scan tag", 30, weight = W6)
         if (all > 1) FlowRow(Modifier.semantics(true) { contentDescription = "Bag ${done.size + 1} of $all" }, Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Arrangement.spacedBy(8.dp)) { repeat(all) { i -> Box(Modifier.size(44.dp, 46.dp), Alignment.Center) {
@@ -121,7 +127,7 @@ private fun some(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s
         } } }
         if (trouble != null) T(trouble, 17, C.warn, align = TextAlign.Center); if (nfc == false) Small("Turn on NFC", chosen = true, onClick = turnOn)
     }
-    Big("No tag", Modifier.fillMaxWidth().padding(18.dp), false, onClick = none)
+    if (none != null) Big("No tag", Modifier.fillMaxWidth().padding(18.dp), false, onClick = none)
 }
 
 /** Whether it's one of these. [sure]: it has the same name, otherwise it's only much alike. */
