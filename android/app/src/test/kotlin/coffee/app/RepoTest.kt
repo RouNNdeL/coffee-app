@@ -87,6 +87,10 @@ class RepoTest {
         repo.save(brew(a, repo.tag("T1")!!.id)); repo.save(brew(b, repo.tag("T2")!!.id)); repo.merge(b, a); val v = lib { it.coffees.size == 1 && it.coffees[0].run { brews.size == 2 && count == 2 && purchases.size == 2 } }.coffees.single()
         assertEquals(Coffee(b, "Pink Bourbon P02", listOf("plum"), "Natural", farm = "El Mirador", roaster = "The naughty dog"), v.coffee); assertEquals(2, v.brews.size); assertEquals(2, v.purchases.size); assertEquals(b, repo.tag("T1")!!.coffeeId); repo.merge(b, b); repo.merge(b, 99); assertEquals(1, lib().coffees.size)
     }
+    @Test fun `notes of two that become one are both kept`() = run {
+        val a = repo.addCoffee(Coffee(name = "A", note = "Finer than usual"), 2500, day, null)!!; val b = repo.addCoffee(Coffee(name = "B", note = "Better after three weeks"), 2500, day, null)!!; val c = repo.addCoffee(Coffee(name = "C"), 2500, day, null)!!
+        repo.merge(b, a); assertEquals("Better after three weeks\nFiner than usual", lib { it.coffees.size == 2 }.coffee(b)!!.coffee.note); repo.merge(c, b); assertEquals("Better after three weeks\nFiner than usual", lib { it.coffees.size == 1 }.coffee(c)!!.coffee.note)
+    }
     @Test fun `beans from two bags are as old as the older ones`() = run {
         val c = kenya(); val young = bagOf(c); val old = repo.addBag(c, 2500, LocalDate.of(2026, 11, 20), null)
         assertEquals(36, repo.save(brew(c, young.id, listOf(Part(young.id, 120), Part(old, 35)))).ageDays)

@@ -212,6 +212,7 @@ class Filled(val facts: Set<Info> = emptySet(), val website: Boolean = false) { 
         }
         Field("Name", c.name, big = true) { set(c.copy(name = it)) }; if (taken) T("Another coffee has this name", 15, C.warn, modifier = Modifier.padding(top = 5.dp))
         FactFields({ c.fact(it) }, { i, x -> set(c.with(i, x)) }, c.decaf, { set(c.copy(decaf = !c.decaf)) }) { pick = it }
+        Field("Notes", c.note, single = false) { set(c.copy(note = it)) }
         val bags = v.open + v.frozen.sortedBy { it.id }; if (bags.isNotEmpty()) Bags(bags, on::bag)
         val merge = on.merge?.takeIf { lib.coffees.size > 1 }; val had = v.lastEmptied?.takeIf { v.large == null || it.emptied == today }
         val last = listOfNotNull<@Composable (Modifier) -> Unit>(

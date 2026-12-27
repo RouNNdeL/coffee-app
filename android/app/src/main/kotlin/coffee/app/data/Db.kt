@@ -18,7 +18,7 @@ val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     @PrimaryKey(autoGenerate = true) val id: Long = 0, val name: String,
     val taste: List<String> = emptyList(), val process: String = "", val country: String = "", val region: String = "", val farm: String = "",
     val variety: List<String> = emptyList(), val altitude: Int? = null, val altitudeTo: Int? = null, val roaster: String = "", val roastedFor: String = "",
-    val decaf: Boolean = false, val score: Double? = null,
+    val decaf: Boolean = false, val score: Double? = null, /** The user's own words, never read from anywhere. */ val note: String = "",
 ) {
     fun fact(i: Info): String = when (i) { Info.Name -> name; Info.Taste -> taste.joinToString().replaceFirstChar(Char::uppercase); Info.Process -> process; Info.Country -> country; Info.Region -> region; Info.Farm -> farm; Info.Variety -> variety.joinToString()
         Info.Altitude -> listOfNotNull(altitude, altitudeTo).joinToString("-"); Info.Roaster -> roaster; Info.RoastedFor -> roastedFor; Info.Score -> score?.let(Facts::number).orEmpty(); Info.Decaf -> if (decaf) "Decaf" else ""; Info.Date, Info.Weight, Info.Price, Info.Harvest -> "" }
@@ -151,6 +151,6 @@ class Converters {
 }
 
 /** Until 1.0 another version starts empty, nothing is converted. */
-@Database(entities = [Coffee::class, Purchase::class, BagRow::class, BrewRow::class, DrawRow::class, ProfileRow::class, SettingRow::class, TasteWord::class], version = 7, exportSchema = false)
+@Database(entities = [Coffee::class, Purchase::class, BagRow::class, BrewRow::class, DrawRow::class, ProfileRow::class, SettingRow::class, TasteWord::class], version = 8, exportSchema = false)
 @TypeConverters(Converters::class)
 abstract class Db : RoomDatabase() { abstract fun rows(): Rows }

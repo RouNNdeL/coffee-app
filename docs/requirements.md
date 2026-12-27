@@ -66,6 +66,7 @@ Track how good or bad a coffee was when brewed a certain way, with as little eff
 - Buying the same coffee again adds a purchase to it, so its brews and ratings stay together.
 - **Beans and purchases** (27 Dec, the user; mockup: `mockups/purchases/`, "C"). What a coffee is, is kept apart from what's different every time it's bought:
   - The coffee: name, taste, process, origin, variety, altitude, roaster, roasted for, Q score, decaf.
+  - Notes on a coffee are the user's own text (27 Dec, the user). They're written in Edit and shown in Details, if there are any. Nothing fills them in, and two coffees that become one keep both notes.
   - A purchase: bought on, roast date, bag weight, number of bags, price of one bag, shop, harvest, website. If two bags cost different amounts, the average is typed (the user).
   - A bag: what's left in it, frozen or not, its tag. Splitting makes more bags of the same purchase.
   - Another roast date or another size is another purchase, also in the same order. The purchase date is the day it was added unless it's changed, and the exchange rate follows it. It's left empty where nobody knows it.

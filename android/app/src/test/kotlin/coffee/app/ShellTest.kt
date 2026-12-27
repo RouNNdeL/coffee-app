@@ -570,6 +570,12 @@ class ShellTest {
         // deleting the only one leads back here too
         touch("Peru Cajamarca"); tap("Delete coffee"); tap("Delete"); until("gone") { lib.coffees.none { it.coffee.name == "Peru Cajamarca" } }; assertEquals(Page.Purchases, nav.page)
     }
+    @Test fun `notes on a coffee`() {
+        open(); nav.go(Page.Details(2)); see("Ethiopia Guji"); c.onNodeWithText("Notes").assertDoesNotExist(); tap("Edit"); see("Scan bag")
+        val f = c.onNodeWithContentDescription("Notes"); f.performScrollTo(); f.performTextInput("Needs a coarser grind than it looks.\nBest after three weeks, before that it's sharp."); until("kept") { lib.coffee(2)!!.coffee.note.contains("three weeks") }; c.picture("app/90-notes-edit")
+        tap("Done"); see("Needs a coarser grind"); c.onNodeWithText("Needs a coarser grind", substring = true).performScrollTo(); c.picture("app/91-notes")
+        assertEquals("Needs a coarser grind than it looks.\nBest after three weeks, before that it's sharp.", lib.coffee(2)!!.coffee.note)
+    }
     @Test fun `a first start with nothing in it`() { open(sample = false); see("No coffees"); c.picture("app/50-empty"); tap("Purchases"); see("No purchases"); c.picture("app/50b-no-purchases"); tap("Coffees"); tap("Brews"); see("No brews"); tap("Settings"); see("Gear"); tap("Coffees"); press("New"); see("Roast date") }
 
     private fun camera(name: String) {

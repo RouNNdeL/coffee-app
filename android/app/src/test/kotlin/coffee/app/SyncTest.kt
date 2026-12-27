@@ -62,5 +62,6 @@ class SyncTest {
         // no bank, no harm
         bank.stop(0); a.repo.settings { it.copy(currency = "GBP") }; withTimeout(5000) { a.repo.library.first { it.settings.currency == "GBP" } }; a.server.sync(); assertTrue(a.server.state.value is Sync.Done); assertNull(a.repo.library.value.coffee(c)!!.purchase!!.price!!.inside("GBP"))
     }
+    @Test fun `a copy from before there were notes still counts`() { val c = Copy.read("""{"format":5,"coffees":[{"id":1,"name":"A"}],"purchases":[],"bags":[],"brews":[],"draws":[],"profiles":[],"words":[],"settings":[]}"""); assertEquals(Coffee(1, "A"), c.coffees.single()) }
     @Test fun addresses() { mapOf("nas" to "http://nas:8420", " 192.168.1.20 " to "http://192.168.1.20:8420", "nas:9000" to "http://nas:9000", "https://coffee.example/" to "https://coffee.example", "http://nas" to "http://nas", "" to null, "my nas" to null, "ftp://nas" to null, "nas/coffee" to null).forEach { (t, a) -> assertEquals(t, a, Server.address(t)) } }
 }
