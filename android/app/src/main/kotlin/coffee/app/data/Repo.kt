@@ -20,9 +20,9 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     private fun today(at: Long = now()) = dayOf(at)
     private fun List<SettingRow>.settings() = find { it.name == SETTINGS }?.let { json.decodeFromString<Settings>(it.value) } ?: Settings()
 
-    val library: StateFlow<Library> = combine(rows.coffees(), rows.bags(), rows.brews(), rows.profiles(), rows.settings()) { c, g, b, p, s ->
-        val bags = g.groupBy { it.coffeeId }; val brews = b.groupBy { it.coffeeId }
-        Library(c.map { CoffeeView(it, bags[it.id].orEmpty().map(BagRow::bag), brews[it.id].orEmpty()) }, b,
+    val library: StateFlow<Library> = combine(rows.coffees(), rows.bagged(), rows.brews(), rows.profiles(), rows.settings()) { c, g, b, p, s ->
+        val bought = g.groupBy { it.purchase.coffeeId }; val brews = b.groupBy { it.coffeeId }
+        Library(c.map { x -> val l = bought[x.id].orEmpty(); CoffeeView(x, l.flatMap { p -> p.bags.map { it.bag(p.purchase) } }.sortedBy { it.id }, brews[x.id].orEmpty(), l.map { it.purchase }.sortedWith(NEWEST)) }, b,
             p.map { Profile(it.id, it.pours) }, s.settings(), loaded = true)
     }.combine(rows.words()) { l, w -> l.copy(words = w) }.combine(rows.drawn()) { l, d -> l.copy(draws = d.groupBy { it.brewId }) }.stateIn(scope, SharingStarted.Eagerly, Library())
 
@@ -41,37 +41,48 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
 
     // coffees and bags
 
-    /** A new coffee with its first bag. Null if there's one of that name already. */
-    suspend fun addCoffee(c: Coffee, startTenths: Int, roasted: LocalDate?, tag: String?, price: String = ""): Long? = db.withTransaction {
-        if (rows.named(c.name) != null) null else rows.add(c.copy(id = 0)).also { addBag(it, startTenths, roasted, tag, price) }
+    /** A new coffee and what was bought of it. Null if there's one of that name already. */
+    suspend fun addCoffee(c: Coffee, p: Purchase, price: String = "", tags: List<String?> = emptyList()): Long? = db.withTransaction {
+        if (rows.named(c.name) != null) null else rows.add(c.copy(id = 0)).also { buy(it, p, price, tags) }
     }
-    suspend fun addBag(coffeeId: Long, startTenths: Int, roasted: LocalDate?, tag: String?, price: String = ""): Long = db.withTransaction {
-        freeTag(tag); rows.add(BagRow(coffeeId = coffeeId, startTenths = startTenths, roasted = roasted, tag = tag, lastUsed = now(), price = Price.of(price, today())))
+    /** Every bag gets its tag, in their order. [found]: what's known about the coffee now, for what was missing. Returns the bags. */
+    suspend fun buy(coffeeId: Long, p: Purchase, price: String = "", tags: List<String?> = emptyList(), found: Map<Info, String> = emptyMap()): List<Long> = db.withTransaction {
+        val id = rows.add(p.copy(id = 0, coffeeId = coffeeId, bought = p.bought ?: today()).priced(price, today())); val at = now()
+        rows.coffee(coffeeId)?.let { c -> val n = c.filled(found); if (n != c) rows.set(n) }
+        // the first one is used first
+        List(p.bags) { i -> val tag = tags.getOrNull(i); freeTag(tag); rows.add(BagRow(purchaseId = id, startTenths = p.tenths, tag = tag, lastUsed = at - i)) }
     }
-    /** The page a coffee was read from. A newer one takes its place. */
-    suspend fun website(coffeeId: Long, url: String) = db.withTransaction { rows.coffee(coffeeId)?.let { rows.set(it.copy(website = url)) } }
+    suspend fun purchase(id: Long, change: (Purchase) -> Purchase) = db.withTransaction { rows.purchase(id)?.let { rows.set(change(it)) }; Unit }
+    /** [text]: "18.50 EUR", or empty for none. */
+    suspend fun price(id: Long, text: String) = purchase(id) { it.priced(text, today()) }
+    /** What the currency it was paid in was worth in [to]. Not if the price has changed since. */
+    suspend fun rate(id: Long, p: Price, to: String, rate: Double) = purchase(id) { x -> val now = x.price; if (now?.currency == p.currency && now.day == p.day) x.copy(price = now.copy(to = to, rate = rate)) else x }
+    /** The weight of its bags was wrong. The small ones were split off by the scale, theirs is right. */
+    suspend fun weigh(id: Long, tenths: Int) = db.withTransaction { rows.purchase(id)?.let { p -> rows.set(p.copy(tenths = tenths)); rows.bags().first().filter { it.purchaseId == id && it.frozen == null && it.startTenths == p.tenths }.forEach { rows.set(it.copy(startTenths = tenths)) } }; Unit }
+    /** Two that are the same: all purchases, bags and brews of [other] belong to [id] now, and what was only known there is kept. */
+    suspend fun merge(id: Long, other: Long) = db.withTransaction {
+        val a = rows.coffee(id); val b = rows.coffee(other); if (a == null || b == null || id == other) return@withTransaction
+        rows.movePurchases(other, id); rows.moveBrews(other, id); rows.dropCoffee(other)
+        rows.set(a.filled((Info.BEANS + Info.Taste).associateWith(b::fact).filterValues { it.isNotEmpty() }))
+    }
     /** False if another coffee has that name. */
     suspend fun edit(c: Coffee): Boolean = db.withTransaction {
         val other = rows.named(c.name)
         if (c.name.isBlank() || other != null && other.id != c.id) false else { rows.set(c); true }
     }
-    suspend fun roasted(bagId: Long, day: LocalDate?) = bag(bagId) { it.copy(roasted = day) }
-    /** [text]: "18.50 EUR", or empty for none. */
-    suspend fun price(bagId: Long, text: String) = bag(bagId) { b -> b.copy(price = b.price?.with(text, today()) ?: Price.of(text, today())) }
-    /** What the currency it was paid in was worth in [to]. Not if the price has changed since. */
-    suspend fun rate(bagId: Long, p: Price, to: String, rate: Double) = bag(bagId) { b -> if (b.price?.currency == p.currency && b.price.day == p.day) b.copy(price = b.price.copy(to = to, rate = rate)) else b }
     suspend fun pick(bagId: Long) = bag(bagId) { it.copy(lastUsed = now()) }
     suspend fun takeOut(bagId: Long) = bag(bagId) { if (it.frozen != null && it.thawed == null) it.copy(thawed = today(), lastUsed = now()) else it }
     suspend fun empty(bagId: Long) = bag(bagId) { it.copy(emptied = today(), lastUsed = now()) }
     suspend fun undoEmpty(bagId: Long) = bag(bagId) { it.copy(emptied = null, lastUsed = now()) }
-    suspend fun tag(tag: String) = rows.tagged(tag)?.bag()
-    suspend fun bag(id: Long) = rows.bag(id)?.bag()
+    suspend fun tag(tag: String) = rows.tagged(tag)?.whole()
+    suspend fun bag(id: Long) = rows.bag(id)?.whole()
+    private suspend fun BagRow.whole() = rows.purchase(purchaseId)?.let(::bag)
 
     /** One small bag for the freezer, filled from [fromBag]. Which bag is the large one doesn't change. */
     suspend fun split(fromBag: Long, tenths: Int, tag: String?): Long? = db.withTransaction {
         val b = rows.bag(fromBag) ?: return@withTransaction null
         freeTag(tag); rows.set(b.copy(usedTenths = b.usedTenths + tenths))
-        rows.add(BagRow(coffeeId = b.coffeeId, startTenths = tenths, roasted = b.roasted, frozen = today(), tag = tag, source = b.source ?: b.id))
+        rows.add(BagRow(purchaseId = b.purchaseId, startTenths = tenths, frozen = today(), tag = tag))
     }
     /** Tags are used again: the bag that had this one lets go of it. */
     private suspend fun freeTag(tag: String?) { if (tag != null) rows.tagged(tag)?.let { rows.set(it.copy(tag = null)) } }
@@ -83,7 +94,7 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     suspend fun save(b: Brew): BrewRow = db.withTransaction {
         b.savedId?.let { rows.brew(it) }?.let { return@withTransaction it }
         val at = now(); val e = b.track?.ended ?: Ended(0.0, 0, false); val used = take(b, at)
-        val bags = used.sortedByDescending { it.tenths }.mapNotNull { rows.bag(it.bagId)?.bag() }
+        val bags = used.sortedByDescending { it.tenths }.mapNotNull { bag(it.bagId) }
         // from two bags: the older one counts
         val main = bags.maxByOrNull { it.ageDays(today(at)) ?: -1 }
         val row = BrewRow(
@@ -114,7 +125,7 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     /** Stopped, but the beans are used. */
     suspend fun use(b: Brew) = db.withTransaction { take(b, now()); Unit }
     private suspend fun take(b: Brew, at: Long): List<Draw> {
-        val parts = b.used(); val left = parts.map { it.first }.distinct().associateWith { rows.bag(it)?.bag()?.leftTenths ?: 0 }
+        val parts = b.used(); val left = parts.map { it.first }.distinct().associateWith { bag(it)?.leftTenths ?: 0 }
         return draws(parts, left).filter { rows.bag(it.bagId) != null }.onEachIndexed { i, d ->
             val r = rows.bag(d.bagId)!!
             rows.set(r.copy(usedTenths = r.usedTenths + d.tenths, lastUsed = at + i, emptied = if (d.finished) today(at) else r.emptied))
@@ -147,6 +158,7 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
 
     companion object {
         private const val SETTINGS = "settings"
+        private val NEWEST = compareByDescending<Purchase> { it.bought ?: it.roasted ?: LocalDate.MIN }.thenByDescending { it.id }
         /** [reset]: it was made by another version of the app and starts empty. */
         fun open(context: Context, name: String = "coffee.db", reset: () -> Unit) = Room.databaseBuilder(context, Db::class.java, name).fallbackToDestructiveMigration(true)
             .addCallback(object : RoomDatabase.Callback() { override fun onDestructiveMigration(connection: SQLiteConnection) = reset() }).build()

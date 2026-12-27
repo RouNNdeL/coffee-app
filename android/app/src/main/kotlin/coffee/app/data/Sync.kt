@@ -25,18 +25,18 @@ object DaySerializer : KSerializer<LocalDate> {
 }
 /** Everything the app keeps, as one text. The same data always gives the same text. */
 @Serializable data class Copy(
-    val format: Int = FORMAT, val coffees: List<Coffee>, val bags: List<BagRow>, val brews: List<BrewRow>, val draws: List<DrawRow>, val profiles: List<ProfileRow>, val words: List<TasteWord>, val settings: List<SettingRow>,
+    val format: Int = FORMAT, val coffees: List<Coffee>, val purchases: List<Purchase>, val bags: List<BagRow>, val brews: List<BrewRow>, val draws: List<DrawRow>, val profiles: List<ProfileRow>, val words: List<TasteWord>, val settings: List<SettingRow>,
 ) { companion object {
-    const val FORMAT = 4
+    const val FORMAT = 5
     /** Only what this version of the app wrote. */
     fun read(text: String): Copy = json.decodeFromString(serializer(), text).also { require(it.format == FORMAT) { "another version" } }
 } }
 
-suspend fun Db.copy(): Copy = withTransaction { val r = rows(); Copy(coffees = r.coffees().first().sortedBy { it.id }, bags = r.bags().first().sortedBy { it.id }, brews = r.brews().first().sortedBy { it.id }, draws = r.draws().sortedWith(compareBy({ it.brewId }, { it.bagId })), profiles = r.profiles().first().sortedBy { it.id }, words = r.words().first().sortedBy { it.id }, settings = r.settings().first().sortedBy { it.name }) }
+suspend fun Db.copy(): Copy = withTransaction { val r = rows(); Copy(coffees = r.coffees().first().sortedBy { it.id }, purchases = r.purchases().first().sortedBy { it.id }, bags = r.bags().first().sortedBy { it.id }, brews = r.brews().first().sortedBy { it.id }, draws = r.draws().sortedWith(compareBy({ it.brewId }, { it.bagId })), profiles = r.profiles().first().sortedBy { it.id }, words = r.words().first().sortedBy { it.id }, settings = r.settings().first().sortedBy { it.name }) }
 /** Replaces everything, or nothing if something's wrong with [c]. */
 suspend fun Db.restore(c: Copy) = withTransaction { val r = rows()
-    r.dropDraws(); r.dropBrews(); r.dropBags(); r.dropCoffees(); r.dropProfiles(); r.dropWords(); r.dropSettings()
-    c.coffees.forEach { r.add(it) }; c.bags.forEach { r.add(it) }; c.brews.forEach { r.add(it) }; r.add(c.draws); c.profiles.forEach { r.add(it) }; r.set(c.words); c.settings.forEach { r.set(it) }
+    r.dropDraws(); r.dropBrews(); r.dropBags(); r.dropPurchases(); r.dropCoffees(); r.dropProfiles(); r.dropWords(); r.dropSettings()
+    c.coffees.forEach { r.add(it) }; c.purchases.forEach { r.add(it) }; c.bags.forEach { r.add(it) }; c.brews.forEach { r.add(it) }; r.add(c.draws); c.profiles.forEach { r.add(it) }; r.set(c.words); c.settings.forEach { r.set(it) }
 }
 
 sealed interface Sync {
@@ -70,9 +70,9 @@ class Server(private val db: Db, private val repo: Repo, private val kept: Share
     }
     /** Prices in another currency. What can't be converted now is tried again with the next sync. */
     private suspend fun convert() { val l = repo.library.value; val home = l.settings.currency
-        l.coffees.flatMap { it.bags }.mapNotNull { b -> b.price?.takeIf { it.inside(home) == null }?.let { b.id to it } }.groupBy { (_, p) -> p.currency to p.day }.forEach { (k, bags) ->
+        l.coffees.flatMap { it.purchases }.mapNotNull { b -> b.price?.takeIf { it.inside(home) == null }?.let { b.id to it } }.groupBy { (_, p) -> p.currency to p.day }.forEach { (k, all) ->
             val rate = try { val (code, body) = call("GET", "/rate?from=${k.first}&to=$home&day=${LocalDate.ofEpochDay(k.second)}"); if (code == 200) json.decodeFromString<Rate>(body).rate else null } catch (_: IOException) { return } catch (_: SerializationException) { null }
-            if (rate != null) bags.forEach { (id, p) -> repo.rate(id, p, home, rate) }
+            if (rate != null) all.forEach { (id, p) -> repo.rate(id, p, home, rate) }
         }
     }
     fun retry() = scope.launch { sync() }

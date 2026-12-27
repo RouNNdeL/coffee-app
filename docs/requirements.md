@@ -49,7 +49,7 @@ Track how good or bad a coffee was when brewed a certain way, with as little eff
   - Websites are read by an LLM only (26 Dec, the user: "I'd remove the rules that scrape the web from that app completely"). The phone collects the page's text, the server asks the model. Without the server, or without a key on it, the page only opens and you type.
   - The model is Gemini 3 Flash to start with (26 Dec, the user). It's a setting on the server. The key stays on the server.
   - Facts are structured (26 Dec, the user: "I want this to be Structured more, so that we don't mix polish and English country, region names etc."). Everything is kept in English. Country, process and "roasted for" are one from a list, varieties are one or several from a list, altitude is a number in metres (two for a range), Q score is a number. (proposed) Region has a list per country, and one that's missing can be added. Tastes are translated by the model. Harvest is always written like "Oct–Dec 2025".
-  - The website a coffee was read from is kept with it (26 Dec, the user) and opens from the details. (proposed) Without tracking parts; a newer page of the same coffee takes its place; it can be changed or removed in Edit.
+  - The website a coffee was read from is kept with the purchase (26 and 27 Dec, the user) and opens from the purchase's page. (proposed) Without tracking parts; it can be changed or removed there.
   - Picking from the lists (26 Dec, the user: "Country 3, region 1 verity 3"): countries, with flags, and varieties stand in boxes, one per part of the world, with the used ones first. Regions go from A to Z, with a letter bar when the list is long. (proposed) Process and "roasted for" use the same boxes. Mock-ups: docs/mockups/picking.
   - Flags are only on the page for picking a country, nowhere else (26 Dec, the user, after seeing docs/mockups/flags).
   - (proposed) For each fact the model also copies the words it goes by, and the server drops it if they aren't in the text. Varieties missing on the list are written to the server's log, so it can grow. The model gets the lists of countries, processes and varieties, but not the regions, which would make the prompt too long (26 Dec, the user). The server puts regions on their list afterwards.
@@ -63,7 +63,19 @@ Track how good or bad a coffee was when brewed a certain way, with as little eff
 - The app works out days since roast, grams left, and how its brews were rated.
 - Scanning a frozen bag never takes it out of the freezer by itself, because the scan is often just to see what it is before putting it back. It opens the coffee's page with that bag large and marked "Frozen", with no question first. "Take it out" stands where Brew usually is; leaving the page changes nothing. Tapping a frozen bag on the coffee's page shows it the same way (open, shown in the preview).
 - Age stops counting while a bag is frozen and carries on once it's taken out. Each brew records the age and whether the beans had been frozen.
-- Buying the same coffee again adds a new bag to it, so its brews and ratings stay together.
+- Buying the same coffee again adds a purchase to it, so its brews and ratings stay together.
+- **Beans and purchases** (27 Dec, the user; mockup: `mockups/purchases/`, "C"). What a coffee is, is kept apart from what's different every time it's bought:
+  - The coffee: name, taste, process, origin, variety, altitude, roaster, roasted for, Q score, decaf.
+  - A purchase: bought on, roast date, bag weight, number of bags, price of one bag, shop, harvest, website. If two bags cost different amounts, the average is typed (the user).
+  - A bag: what's left in it, frozen or not, its tag. Splitting makes more bags of the same purchase.
+  - Another roast date or another size is another purchase, also in the same order. "Bought" is the day it was added unless it's changed, and the exchange rate follows it. It's left empty where nobody knows it.
+  - The shop comes from the website: the roaster's own site is the roaster, any other is called the way it was the last time. It can be picked from the ones used before, or typed.
+  - Adding several equal bags asks for a tag for each. "No tag" is for one bag, "Skip the rest" for all that are left. Back goes one bag back.
+  - A coffee that was there before is recognised, also from another shop (the user): the same page, or the same roaster and much the same name, and no other country, process or variety. The app asks and never decides. What the coffee says already stays, only what's missing is filled in.
+  - Details is a page of its own: what the coffee is, then its purchases on a timeline, the newest first, with the price per kilogram. The filled circle is the purchase the bag in use is from. A tap opens the purchase, where everything can be corrected.
+  - (proposed 27 Dec, after the user asked "I'm starting to wonder wether the purchase page should even show the frozen bags and the splits like this") Purchases show nothing about what's open, frozen or used up. The coffee's card has that.
+  - Two entries that are the same coffee can be made one (the user). (proposed) At the end of Edit: pick the other one, then which one's name and facts stay. All purchases, bags and brews are together afterwards. It can't be undone. Not while a brew is running.
+  - Later: an order above the purchases, for what several coffees share, like the delivery.
 
 **Splitting for the freezer**
 
@@ -237,10 +249,10 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
   - **The part above the timeline** (mockup: `mockups/coffee/`, chosen 26 Dec as "1"; it replaces the card with the drawn bag): the same card as the large one on the first page, in the same colour, with everything in the same place: name, taste, process and age, the latest great brew (or the last one), grams and Brew. Below it Split and Details. Not chosen: the colour up to the edge, bags on a shelf, tiles, the whole page in colour, a short card that stays while scrolling.
     - The rows with the other open bags and the frozen ones are taller here, so each bag can be tapped.
     - The grams in all bags together are in Details ("In all").
-    - Details fold out below the row: everything recorded, empty ones left out.
+    - Details opens a page of its own (27 Dec, before that it folded out): everything recorded, empty ones left out, and the purchases.
     - Brew starts a brew without scanning a tag. It shows whenever there's an open bag. If the coffee is only in the freezer, one frozen bag is shown large with "Take it out" in Brew's place; tapping another small bag shows that one instead (open, shown in the preview). Split only shows if there's an open bag that hasn't been frozen before.
-    - Edit changes all details. What's typed counts at once.
-    - Edit can read the bag or a website again, like when adding a coffee (26 Dec, the user). Only what's missing is filled in, what's there already stays. (proposed) "Scan bag" and "Website" are at the top until nothing is missing; Website opens the coffee's own page if it has one. A line says what was filled in, with Undo, which leaves alone what was changed by hand since. The roast date goes to the coffee's main bag if it has none; the name is never changed.
+    - Edit changes what the coffee is, and its roast date. What's typed counts at once. The rest of a purchase is corrected on the purchase's page.
+    - Edit can read the bag or a website again, like when adding a coffee (26 Dec, the user). Only what's missing is filled in, what's there already stays. (proposed) "Scan bag" and "Website" are at the top until nothing is missing; Website opens the coffee's own page if it has one. A line says what was filled in, with Undo, which leaves alone what was changed by hand since. Roast date, price, harvest, shop and website go to the purchase its main bag is from; the name is never changed.
     - "This bag is empty" is at the very end of the edit page, since it's rare: normally the app notices and asks. Then the next bag takes its place, or only the frozen bags stay, or the coffee goes to the archive. The same place undoes it.
     - A tap on the brew in the card opens it.
     - **Several bags outside the freezer** (a second bag bought, or small ones taken out) must work everywhere. One is large, the others are a row of small bags above the frozen ones. The list and the coffee's page show exactly the same bags, none twice (a highlighted row with all of them was tried and rejected). Small bags get wider with the number of digits, so 250 or 1000 fits at the same text size.
@@ -275,7 +287,7 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
   - The bar with the frozen bags (and the one with other open bags) has two sizes; it, its icon and every bag grow evenly from one to the other.
   - Brew, Split, New and the strip of a running brew: that page grows out of the button over the page before, which gets darker. The button's white is gone while it's still small, and the page comes in whole instead of being uncovered by a hard edge (26 Dec: that was too sharp). Leaving it is at once, since pages that hold on to the scale, a tag or the camera are never there twice.
   - Tabs slide sideways in their order, in about half the time of the others and fastest at the start (26 Dec: they were too slow). Edit, Filter and a coffee opened from a brew come in from the right over the page before, and leave the same way.
-  - Details and the lines in Settings fold out. The tabs and the strip above them slide in and out.
+  - The lines in Settings fold out. The tabs and the strip above them slide in and out.
   - The page below stays as it was (also dimmed, with the popup of Split) until the new one covers it, and never shines through.
   - Tried and dropped: a small sideways move while fading (nobody sees it), ratings and icons flying on their own, every word flying on its own (they run through each other).
   - The numbers and dials of a brew are not part of this and never wait for an animation.
@@ -296,12 +308,12 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
   - Coffee goes first: starting a brew or a split ends tea that hasn't got its water yet; a running clock goes on. During a brew the page shows the weight, and Tare asks "Stop this brew?".
   - (open) Whether a coffee brew also goes to the Now Bar, and with what.
 - **Decaf and cost** (27 Dec, the user; mockup: `mockups/cost/`, "B"):
-  - Decaf is a checkbox beside the price, in line with the other fields.
-  - The price is what was paid for the bag. Small bags split off it share it. It's typed in the currency from the settings.
+  - Decaf is a checkbox, in line with the other fields.
+  - The price is what was paid for one bag. Small bags split off it share it. It's typed in the currency from the settings.
   - The coffee's page shows it per kilogram, under Details ("288 zł/kg").
   - Each month in the list of brews has its cost at the right: the coffee drunk in it, so each brew's share of its bag, with the purge. Coffee without a price isn't counted. With a filter on, it's the cost of the brews that are shown.
   - No page of its own for costs, and no cost on a brew or a cup.
-  - A price in another currency is kept as it was paid and converted at the rate of the day it was entered, so past months don't change. The server gets the rate (European Central Bank, through frankfurter.dev: free, no account). Until it's converted, the coffee's page shows the price in its own currency and the month leaves it out. Another currency in the settings converts everything again, each price at its own day's rate.
+  - A price in another currency is kept as it was paid and converted at the rate of the day it was bought, so past months don't change. The server gets the rate (European Central Bank, through frankfurter.dev: free, no account). Until it's converted, the coffee's page shows the price in its own currency and the month leaves it out. Another currency in the settings converts everything again, each price at its own day's rate.
   - Websites are read for the price too. It's only used if the size on the page is the size of the bag.
 - **Settings** (content agreed 25 Dec):
   - Gear: brewers and grinders (add, remove, reorder; grinders also show how they count), scale and thermometer (connected or not, battery percent, connect). The last battery level is remembered and shown with its day while they're off (26 Dec, the user).

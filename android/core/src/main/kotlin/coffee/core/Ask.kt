@@ -9,6 +9,9 @@ data class Site(val url: String, val host: String = "", val title: String = "", 
 /** An address worth keeping: without what only says where the visitor came from. */
 fun kept(url: String): String { val u = url.substringBefore('#'); val q = u.substringAfter('?', "").split('&').filter { it.isNotEmpty() && !Regex("(?i)(utm_\\w*|fbclid|gclid|gad_\\w*|gbraid|wbraid|msclkid|srsltid|igshid|mc_[ce]id|_ga|_gl)(=.*)?").matches(it) }; return u.substringBefore('?') + if (q.isEmpty()) "" else q.joinToString("&", "?") }
 
+/** Only whose page it is, the whole address is long. */
+fun host(link: String) = link.substringAfter("://").substringBefore('/').lowercase().removePrefix("www.")
+
 /** What the phone saw of a coffee, for the model to read: the shop's page, the bag, or both. */
 @Serializable data class Ask(val today: String, val title: String = "", val site: String = "", val about: String = "", val page: List<String> = emptyList(), val bag: List<String> = emptyList()) {
     val text get() = (listOf(title, site, about) + page + bag).joinToString("\n")

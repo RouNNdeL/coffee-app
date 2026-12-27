@@ -13,31 +13,49 @@ import java.time.LocalDate
 
 val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-/** What a coffee is, whatever the bag. Roast date and weight belong to the bags. Written as [Facts] does. [altitude] in metres, up to [altitudeTo] if it's a range. */
+/** What a coffee is, however often it's bought. What's different every time belongs to the [Purchase]. Written as [Facts] does. [altitude] in metres, up to [altitudeTo] if it's a range. */
 @Serializable @Entity data class Coffee(
     @PrimaryKey(autoGenerate = true) val id: Long = 0, val name: String,
     val taste: List<String> = emptyList(), val process: String = "", val country: String = "", val region: String = "", val farm: String = "",
-    val variety: List<String> = emptyList(), val altitude: Int? = null, val altitudeTo: Int? = null, val harvest: String = "", val roaster: String = "", val roastedFor: String = "",
-    val decaf: Boolean = false, val score: Double? = null, /** Where it was read. */ val website: String = "",
+    val variety: List<String> = emptyList(), val altitude: Int? = null, val altitudeTo: Int? = null, val roaster: String = "", val roastedFor: String = "",
+    val decaf: Boolean = false, val score: Double? = null,
 ) {
     fun fact(i: Info): String = when (i) { Info.Name -> name; Info.Taste -> taste.joinToString().replaceFirstChar(Char::uppercase); Info.Process -> process; Info.Country -> country; Info.Region -> region; Info.Farm -> farm; Info.Variety -> variety.joinToString()
-        Info.Altitude -> listOfNotNull(altitude, altitudeTo).joinToString("-"); Info.Harvest -> harvest; Info.Roaster -> roaster; Info.RoastedFor -> roastedFor; Info.Score -> score?.let(Facts::number).orEmpty(); Info.Decaf -> if (decaf) "Decaf" else ""; Info.Date, Info.Weight, Info.Price -> "" }
+        Info.Altitude -> listOfNotNull(altitude, altitudeTo).joinToString("-"); Info.Roaster -> roaster; Info.RoastedFor -> roastedFor; Info.Score -> score?.let(Facts::number).orEmpty(); Info.Decaf -> if (decaf) "Decaf" else ""; Info.Date, Info.Weight, Info.Price, Info.Harvest -> "" }
     /** Only what's missing, from what was [found]. A region of another country doesn't count. */
     fun filled(found: Map<Info, String>): Coffee = Info.entries.fold(this) { c, i -> val x = found[i]
         if (x == null || i == Info.Name || c.fact(i).isNotEmpty() || i == Info.Region && found[Info.Country].let { it != null && it != c.country }) c else c.with(i, x) }
     /** [v] as it was typed or read. What can't be the fact leaves it empty. */
     fun with(i: Info, v: String): Coffee { val x = Facts.fix(i, v, country).orEmpty(); fun parts(s: String) = s.split(',').map { it.trim() }.filter { it.isNotEmpty() }
         return when (i) { Info.Name -> copy(name = v.trim()); Info.Taste -> copy(taste = parts(v).map { it.replaceFirstChar(Char::lowercase) }.distinct()); Info.Process -> copy(process = x); Info.Country -> copy(country = x); Info.Region -> copy(region = x); Info.Farm -> copy(farm = v.trim()); Info.Variety -> copy(variety = parts(x))
-            Info.Altitude -> Facts.metres(v).let { copy(altitude = it.firstOrNull(), altitudeTo = it.getOrNull(1)) }; Info.Harvest -> copy(harvest = x.ifEmpty { v.trim() }); Info.Roaster -> copy(roaster = v.trim()); Info.RoastedFor -> copy(roastedFor = x); Info.Score -> copy(score = x.toDoubleOrNull()); Info.Decaf -> copy(decaf = x.isNotEmpty()); Info.Date, Info.Weight, Info.Price -> this } }
+            Info.Altitude -> Facts.metres(v).let { copy(altitude = it.firstOrNull(), altitudeTo = it.getOrNull(1)) }; Info.Roaster -> copy(roaster = v.trim()); Info.RoastedFor -> copy(roastedFor = x); Info.Score -> copy(score = x.toDoubleOrNull()); Info.Decaf -> copy(decaf = x.isNotEmpty()); Info.Date, Info.Weight, Info.Price, Info.Harvest -> this } }
 }
 
-@Serializable @Entity(indices = [Index("coffeeId"), Index("tag", unique = true)],
+/** One time a coffee was bought: [bags] equal ones with [tenths] in each. */
+@Serializable @Entity(indices = [Index("coffeeId")],
     foreignKeys = [ForeignKey(Coffee::class, ["id"], ["coffeeId"], onDelete = ForeignKey.CASCADE)])
+data class Purchase(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0, val coffeeId: Long = 0, val tenths: Int, val bags: Int = 1,
+    val roasted: LocalDate? = null, val bought: LocalDate? = null, /** For one bag. */ val price: Price? = null, val shop: String = "", val harvest: String = "", /** Where it was read. */ val website: String = "",
+) {
+    /** [text]: "18.50 EUR", or empty for none. */
+    fun priced(text: String, today: LocalDate): Purchase { val d = bought ?: today; return copy(price = price?.with(text, d) ?: Price.of(text, d)) }
+    /** Another day has another exchange rate. */
+    fun on(day: LocalDate) = copy(bought = day, price = price?.let { if (it.day == day.toEpochDay()) it else it.copy(day = day.toEpochDay(), to = "", rate = 0.0) })
+    fun harvested(v: String) = copy(harvest = Facts.fix(Info.Harvest, v) ?: v.trim())
+}
+
+/** With its bags, both from the same moment. */
+data class Bagged(@Embedded val purchase: Purchase, @Relation(parentColumn = "id", entityColumn = "purchaseId") val bags: List<BagRow>)
+
+/** One bag in the kitchen, as it was bought or split off one. */
+@Serializable @Entity(indices = [Index("purchaseId"), Index("tag", unique = true)],
+    foreignKeys = [ForeignKey(Purchase::class, ["id"], ["purchaseId"], onDelete = ForeignKey.CASCADE)])
 data class BagRow(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0, val coffeeId: Long, val startTenths: Int, val usedTenths: Int = 0,
-    val roasted: LocalDate? = null, val frozen: LocalDate? = null, val thawed: LocalDate? = null, val emptied: LocalDate? = null,
-    val tag: String? = null, val lastUsed: Long = 0, /** For the whole bag. */ val price: Price? = null, /** The bag this one was split off, which has the price. */ val source: Long? = null,
-) { fun bag() = Bag(id, coffeeId, startTenths, usedTenths, roasted, frozen, thawed, emptied, tag, lastUsed, price, source) }
+    @PrimaryKey(autoGenerate = true) val id: Long = 0, val purchaseId: Long, val startTenths: Int, val usedTenths: Int = 0,
+    val frozen: LocalDate? = null, val thawed: LocalDate? = null, val emptied: LocalDate? = null,
+    val tag: String? = null, val lastUsed: Long = 0,
+) { fun bag(p: Purchase) = Bag(id, p.coffeeId, startTenths, usedTenths, p.roasted, frozen, thawed, emptied, tag, lastUsed, p.id) }
 
 /** A finished brew. It keeps its own copy of the profile. Wanted: [strength], [target]. Measured, or null: [mixed], [kettle]. */
 @Serializable @Entity(indices = [Index("coffeeId"), Index("at")],
@@ -79,6 +97,8 @@ class Converters {
 
 @Dao interface Rows {
     @Query("select * from Coffee") fun coffees(): Flow<List<Coffee>>
+    @Transaction @Query("select * from Purchase") fun bagged(): Flow<List<Bagged>>
+    @Query("select * from Purchase") fun purchases(): Flow<List<Purchase>>
     @Query("select * from BagRow") fun bags(): Flow<List<BagRow>>
     @Query("select * from BrewRow order by at desc") fun brews(): Flow<List<BrewRow>>
     @Query("select * from ProfileRow order by position, id") fun profiles(): Flow<List<ProfileRow>>
@@ -93,11 +113,16 @@ class Converters {
     @Query("delete from BrewRow where id = :id") suspend fun dropBrew(id: Long)
     @Query("delete from BrewRow") suspend fun dropBrews()
     @Query("delete from BagRow") suspend fun dropBags()
+    @Query("delete from Purchase") suspend fun dropPurchases()
     @Query("delete from Coffee") suspend fun dropCoffees()
+    @Query("delete from Coffee where id = :id") suspend fun dropCoffee(id: Long)
+    @Query("update Purchase set coffeeId = :to where coffeeId = :from") suspend fun movePurchases(from: Long, to: Long)
+    @Query("update BrewRow set coffeeId = :to where coffeeId = :from") suspend fun moveBrews(from: Long, to: Long)
     @Query("delete from ProfileRow") suspend fun dropProfiles()
     @Query("delete from TasteWord") suspend fun dropWords()
     @Query("delete from SettingRow") suspend fun dropSettings()
 
+    @Query("select * from Purchase where id = :id") suspend fun purchase(id: Long): Purchase?
     @Query("select * from BagRow where id = :id") suspend fun bag(id: Long): BagRow?
     @Query("select * from BagRow where tag = :tag") suspend fun tagged(tag: String): BagRow?
     @Query("select * from Coffee where name = :name collate nocase limit 1") suspend fun named(name: String): Coffee?
@@ -108,11 +133,13 @@ class Converters {
     @Query("select count(*) from ProfileRow") suspend fun profileCount(): Int
 
     @Insert suspend fun add(c: Coffee): Long
+    @Insert suspend fun add(p: Purchase): Long
     @Insert suspend fun add(b: BagRow): Long
     @Insert suspend fun add(b: BrewRow): Long
     @Insert suspend fun add(d: List<DrawRow>)
     @Insert suspend fun add(p: ProfileRow): Long
     @Update suspend fun set(c: Coffee)
+    @Update suspend fun set(p: Purchase)
     @Update suspend fun set(b: BagRow)
     @Update suspend fun set(b: BrewRow)
     @Update suspend fun set(p: ProfileRow)
@@ -122,6 +149,6 @@ class Converters {
 }
 
 /** Until 1.0 another version starts empty, nothing is converted. */
-@Database(entities = [Coffee::class, BagRow::class, BrewRow::class, DrawRow::class, ProfileRow::class, SettingRow::class, TasteWord::class], version = 6, exportSchema = false)
+@Database(entities = [Coffee::class, Purchase::class, BagRow::class, BrewRow::class, DrawRow::class, ProfileRow::class, SettingRow::class, TasteWord::class], version = 7, exportSchema = false)
 @TypeConverters(Converters::class)
 abstract class Db : RoomDatabase() { abstract fun rows(): Rows }

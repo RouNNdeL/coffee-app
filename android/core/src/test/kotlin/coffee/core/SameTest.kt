@@ -1,0 +1,26 @@
+package coffee.core
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class SameTest {
+    private val p02 = Look("Colombia Pink Bourbon P02", "The Naughty Dog", "Colombia", "Washed", listOf("Pink Bourbon"))
+    private fun yes(a: Look, b: Look) { assertTrue("$b", a.like(b)); assertTrue("$a", b.like(a)) }
+    private fun no(a: Look, b: Look) { assertFalse("$b", a.like(b)); assertFalse("$a", b.like(a)) }
+
+    @Test fun `another shop writes it differently`() {
+        yes(p02, Look("Pink Bourbon P02", "The naughty dog")); yes(p02, Look("PINK BOURBON P02 – Washed", "The Naughty Dog Roastery")); yes(p02, Look("Pink Bourbon P02")); yes(p02, p02.copy(process = "Double washed"))
+        yes(Look("Kenya Kaguyu AA", "HAYB"), Look("Kaguyu AA Kenya", "Hayb")); yes(Look("Kenya Kaguyu AA", "HAYB"), Look("HAYB Kenya Kaguyu AA Filter", "Hayb"))
+        // more of its name, but only from the same roaster
+        yes(Look("Ethiopia Guji Shakiso", "North Pier"), Look("Guji Shakiso Lot 14", "North Pier")); no(Look("Ethiopia Guji Shakiso", "North Pier"), Look("Guji", "")); no(Look("Guji Shakiso", "North Pier"), Look("Guji Shakiso", "Other"))
+    }
+    @Test fun `something says it's another one`() {
+        no(p02, p02.copy(name = "Pink Bourbon P03")); no(p02, p02.copy(country = "Peru")); no(p02, p02.copy(process = "Natural")); no(p02, p02.copy(variety = listOf("Caturra"))); no(Look("Ethiopia"), Look("Ethiopia")); no(Look("Kenya", "A"), Look("Kenya AA", "A"))
+    }
+    @Test fun `the same page`() { val a = p02.copy(sites = setOf("https://a.example/1")); yes(a, Look("Something", sites = setOf("https://a.example/1"))); no(a, Look("Something", sites = setOf("https://a.example/2"))); no(a, Look("Something", country = "Peru", sites = a.sites)) }
+
+    @Test fun `whose page it is`() {
+        assertEquals("HAYB", shopOf("https://haybcoffee.pl/produkt/kenya-kaguyu/", "HAYB")); assertEquals("Kofio", shopOf("https://www.kofio.co/coffee/x", "The Naughty Dog")); assertEquals("Coffee Desk", shopOf("https://coffee-desk.pl/x", "")); assertEquals("Name", shopOf("https://shop.name.co.uk/x", ""))
+        assertEquals("the way it was called before", "Kofio Berlin", shopOf("https://kofio.co/y", "Kofio", mapOf("kofio.co" to "Kofio Berlin"))); assertEquals("", shopOf("", "HAYB")); assertEquals("", shopOf("nas", "HAYB"))
+    }
+}

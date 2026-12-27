@@ -97,17 +97,19 @@ private const val TITLE = 27
 }
 
 /** A line of text to fill in. What's typed counts at once. */
-@Composable fun Field(label: String, value: String, modifier: Modifier = Modifier, big: Boolean = false, single: Boolean = true, /** For numbers: what's left of what was typed. */ keep: ((String) -> String)? = null, most: Int = 2000, /** Nothing comes after it. */ last: Boolean = false, /** Behind a number. */ unit: String = "", focus: FocusRequester? = null, onChange: (String) -> Unit) = Column(modifier.padding(top = 9.dp)) {
+@Composable fun Field(label: String, value: String, modifier: Modifier = Modifier, big: Boolean = false, single: Boolean = true, /** For numbers: what's left of what was typed. */ keep: ((String) -> String)? = null, most: Int = 2000, /** Nothing comes after it. */ last: Boolean = false, /** Behind a number. */ unit: String = "", /** And in front of it. */ before: String = "", /** What it says while nothing is typed. */ quiet: ((String) -> String)? = null, focus: FocusRequester? = null, onChange: (String) -> Unit) = Column(modifier.padding(top = 9.dp)) {
     T(label, 14, C.mut); val style = TextStyle(C.ink, (if (big) 26 else 18).sp, W6, fontFamily = Geist, lineHeight = 1.2.em)
     // once typed in, the field keeps its own text, so a slow save can't make letters jump
-    var own by remember { mutableStateOf<String?>(null) }; val t = own ?: value
-    BasicTextField(t, { x -> val t = (keep?.invoke(x) ?: if (single) x.replace('\n', ' ') else x).take(most); if (own != null || t != value) { own = t; onChange(t.trim()) } }, Modifier.fillMaxWidth().then(if (focus != null) Modifier.focusRequester(focus) else Modifier).padding(top = 2.dp, bottom = 9.dp).semantics { contentDescription = label }, textStyle = style, cursorBrush = SolidColor(C.ink), singleLine = false,
-        keyboardOptions = if (keep != null) KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next) else KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = if (last) ImeAction.Done else if (single) ImeAction.Next else ImeAction.Default)) { inner -> Box(Modifier.heightIn(if (big) 32.dp else 23.dp)) { if (t.isEmpty()) BasicText("Add", style = style.copy(C.off)); if (unit.isEmpty() || t.isEmpty()) inner() else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Box(Modifier.weight(1f, false).width(IntrinsicSize.Min)) { inner() }; T(unit, 16, C.mut, lines = 1, modifier = Modifier.alignByBaseline()) } } }
+    var own by remember { mutableStateOf<String?>(null) }; val t = own ?: value; var typing by remember { mutableStateOf(false) }
+    BasicTextField(t, { x -> val t = (keep?.invoke(x) ?: if (single) x.replace('\n', ' ') else x).take(most); if (own != null || t != value) { own = t; onChange(t.trim()) } }, Modifier.fillMaxWidth().then(if (focus != null) Modifier.focusRequester(focus) else Modifier).then(if (quiet != null) Modifier.onFocusChanged { typing = it.isFocused } else Modifier).padding(top = 2.dp, bottom = 9.dp).semantics { contentDescription = label }, visualTransformation = if (quiet == null || typing) VisualTransformation.None else short(quiet), textStyle = style, cursorBrush = SolidColor(C.ink), singleLine = false,
+        keyboardOptions = if (keep != null) KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next) else KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = if (last) ImeAction.Done else if (single) ImeAction.Next else ImeAction.Default)) { inner -> Box(Modifier.heightIn(if (big) 32.dp else 23.dp)) { if (t.isEmpty()) BasicText("Add", style = style.copy(C.off)); if (unit.isEmpty() || t.isEmpty()) inner() else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { if (before.isNotEmpty()) T(before, 18, C.ink, W6, lines = 1, modifier = Modifier.alignByBaseline()); Box(Modifier.weight(1f, false).width(IntrinsicSize.Min)) { inner() }; T(unit, 16, C.mut, lines = 1, modifier = Modifier.alignByBaseline()) } } }
     Rule()
 }
-/** What the bag cost. [value]: "18.50 EUR" or empty. It's typed in the [home] currency, one that was read keeps its own. */
-@Composable fun PriceField(value: String, home: String, modifier: Modifier = Modifier, set: (String) -> Unit) { val c = value.substringAfter(' ', home)
-    Field("Price", value.substringBefore(' '), modifier, keep = { x -> x.filter { it.isDigit() || it == '.' || it == ',' }.take(9) }, unit = Money.sign(c)) { set(Money.read("$it $c").orEmpty()) }
+/** Shows a shorter text than there is. A tap into it is one into what's there. */
+private fun short(say: (String) -> String) = VisualTransformation { x -> val s = say(x.text).take(x.length); TransformedText(AnnotatedString(s), object : OffsetMapping { override fun originalToTransformed(offset: Int) = offset.coerceAtMost(s.length); override fun transformedToOriginal(offset: Int) = offset.coerceAtMost(x.length) }) }
+/** What a bag cost. [value]: "18.50 EUR" or empty. It's typed in the [home] currency, one that was read keeps its own. */
+@Composable fun PriceField(value: String, home: String, bags: Int, modifier: Modifier = Modifier, set: (String) -> Unit) { val c = value.substringAfter(' ', home)
+    Field(if (bags > 1) "Price per bag" else "Price", value.substringBefore(' '), modifier, keep = { x -> x.filter { it.isDigit() || it == '.' || it == ',' }.take(9) }, unit = Money.sign(c)) { set(Money.read("$it $c").orEmpty()) }
 }
 /** Yes or no, in line with the fields beside it. */
 @Composable fun Check(label: String, on: Boolean, modifier: Modifier = Modifier, tap: () -> Unit) = Column(modifier.semantics { role = Role.Checkbox; toggleableState = ToggleableState(on) }.tap(onClick = tap)) {
@@ -145,9 +147,9 @@ fun DrawScope.tick(color: Color) = drawPath(Path().apply { moveTo(size.width * .
     }, Alignment.Center) { T(sign, 25, weight = W5) }
 }
 /** A label and value box, two next to each other. */
-@Composable fun Box2(label: String, value: AnnotatedString, missing: Boolean, words: Boolean, modifier: Modifier, onClick: () -> Unit) =
-    Column(modifier.heightIn(96.dp).background(C.tile, RoundedCornerShape(20.dp)).then(if (missing) Modifier.border(2.dp, C.rate, RoundedCornerShape(20.dp)) else Modifier).tap(onClick = onClick).padding(14.dp)) {
-        T(label, 15, C.mut); if (words) T(value, 22, if (missing) C.rate else C.ink, W6, Modifier.padding(top = 13.dp)) else T(value, 34, weight = W5, modifier = Modifier.padding(top = 9.dp), font = Mono, height = 1.1, spacing = -.05, lines = 1)
+@Composable fun Box2(label: String, value: AnnotatedString, missing: Boolean, modifier: Modifier, onClick: () -> Unit) =
+    Column(modifier.heightIn(84.dp).background(C.tile, RoundedCornerShape(20.dp)).then(if (missing) Modifier.border(2.dp, C.rate, RoundedCornerShape(20.dp)) else Modifier).tap(onClick = onClick).padding(14.dp)) {
+        T(label, 15, C.mut); T(value, 20, if (missing) C.rate else C.ink, W6, Modifier.padding(top = 9.dp))
     }
 
 // the timeline, the same everywhere

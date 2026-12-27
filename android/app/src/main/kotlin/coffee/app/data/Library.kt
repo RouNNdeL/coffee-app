@@ -17,7 +17,7 @@ import java.time.LocalDate
 )
 
 /** One coffee with everything that belongs to it. [large]: the open bag used or tapped last. */
-data class CoffeeView(val coffee: Coffee, val bags: List<Bag>, val brews: List<BrewRow>) {
+data class CoffeeView(val coffee: Coffee, val bags: List<Bag>, val brews: List<BrewRow>, /** The newest first. */ val purchases: List<Purchase> = emptyList()) {
     val open = bags.filter { it.emptied == null && !it.isFrozen }.sortedByDescending { it.lastUsed }
     val frozen = bags.filter { it.emptied == null && it.isFrozen }
     val large get() = open.firstOrNull()
@@ -30,10 +30,9 @@ data class CoffeeView(val coffee: Coffee, val bags: List<Bag>, val brews: List<B
     val archived get() = open.isEmpty() && frozen.isEmpty()
     /** The bag this coffee is about: the large one, or while it's only in the freezer the oldest there. */
     val main get() = large ?: frozen.minByOrNull { it.id }
-    /** The bag [b] was bought as: small ones come out of a larger one, and share its price. */
-    fun bought(b: Bag) = bags.find { it.id == b.source } ?: b
-    /** The purchase the coffee's page is about. */
-    val purchase get() = (main ?: bags.maxByOrNull { it.id })?.let(::bought)
+    /** The purchase the coffee's page is about: the one its bag is from. */
+    val purchase get() = (main ?: bags.maxByOrNull { it.id })?.let { b -> purchases.find { it.id == b.purchase } }
+    val look get() = Look(coffee.name, coffee.roaster, coffee.country, coffee.process, coffee.variety, purchases.map { it.website }.filter { it.isNotEmpty() }.toSet())
 }
 
 /** Everything in the app at one moment. It's one person's coffee, so it all fits in memory. */
@@ -41,6 +40,13 @@ data class Library(val coffees: List<CoffeeView> = emptyList(), val brews: List<
     private val byId = coffees.associateBy { it.coffee.id }
     fun coffee(id: Long) = byId[id]
     fun bag(id: Long) = coffees.firstNotNullOfOrNull { c -> c.bags.find { it.id == id } }
+    /** The ones that could be the same coffee as [l], the one used last first. */
+    fun like(l: Look) = coffees.filter { it.look.like(l) }.sortedByDescending(::used)
+    private val purchases get() = coffees.flatMap { it.purchases }
+    /** Where coffee was bought, the usual shops first. */
+    val shops get() = purchases.map { it.shop }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+    /** Whose page it is, called the way it was the last time. */
+    fun shop(url: String, roaster: String) = if (url.isEmpty()) "" else shopOf(url, roaster, purchases.sortedBy { it.id }.filter { it.shop.isNotEmpty() && it.website.isNotEmpty() }.associate { host(it.website) to it.shop })
     fun named(name: String) = coffees.find { it.coffee.name.equals(name.trim(), true) }
     private fun used(c: CoffeeView) = maxOf(c.brews.firstOrNull()?.at ?: 0, c.bags.maxOfOrNull { it.lastUsed } ?: 0)
     val open get() = coffees.filter { it.open.isNotEmpty() }.sortedByDescending(::used)
@@ -49,9 +55,11 @@ data class Library(val coffees: List<CoffeeView> = emptyList(), val brews: List<
     val latest get() = (open + frozenOnly).let { l -> l.filter { it.brews.isNotEmpty() }.maxByOrNull { it.brews.first().at } ?: l.firstOrNull() }
     val archive get() = coffees.filter { it.archived && it.bags.isNotEmpty() }.sortedByDescending { c -> c.bags.maxOf { it.emptied ?: LocalDate.MIN } }
 
-    private val bought by lazy { coffees.flatMap { v -> v.bags.map { it.id to v.bought(it) } }.toMap() }
+    private val bought by lazy { coffees.flatMap { v -> val p = v.purchases.associateBy { it.id }; v.bags.mapNotNull { b -> p[b.purchase]?.let { b.id to it } } }.toMap() }
+    /** How much there was of each purchase. If more was drunk than bought, the roaster had put in more. */
+    private val whole by lazy { val drunk = draws.values.flatten().groupBy { bought[it.bagId]?.id }.mapValues { (_, l) -> l.sumOf { it.tenths } }; purchases.associate { it.id to maxOf(it.tenths * it.bags, drunk[it.id] ?: 0) } }
     /** What the beans of these brews cost, for the ones with a known price. Null if that's none of them. */
-    fun cost(l: List<BrewRow>): Double? = l.flatMap { draws[it.id].orEmpty() }.mapNotNull { d -> bought[d.bagId]?.takeIf { it.startTenths > 0 }?.let { b -> b.price?.inside(settings.currency)?.let { it * d.tenths / maxOf(b.startTenths, b.usedTenths) } } }.takeIf { it.isNotEmpty() }?.sum()
+    fun cost(l: List<BrewRow>): Double? = l.flatMap { draws[it.id].orEmpty() }.mapNotNull { d -> val p = bought[d.bagId]; val all = whole[p?.id] ?: 0; p?.price?.inside(settings.currency)?.takeIf { all > 0 }?.let { it * p.bags * d.tenths / all } }.takeIf { it.isNotEmpty() }?.sum()
 
     fun past() = brews.mapNotNull { b -> byId[b.coffeeId]?.let { Past(b.coffeeId, it.coffee.name, b.at, b.brewer, b.grinder, b.profile.id, b.grind, b.strength, b.target, b.rating) } }
     fun start(coffeeId: Long, brewer: Brewer? = null, grinder: Grinder? = null) =

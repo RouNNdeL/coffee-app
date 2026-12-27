@@ -59,7 +59,6 @@ private val CHOICES = listOf(Info.Name, Info.Taste) + (Info.FACTS - setOf(Info.C
 
 /** The first web address in a text, always over https. */
 fun link(s: String?): String? = Regex("(?i)\\b(?:https?://)?((?:[a-z0-9-]+\\.)+[a-z]{2,}(?::\\d+)?(?:[/?#][^\\s]*)?)").find(s.orEmpty())?.takeIf { it.value.startsWith("http", true) || '/' in it.value || it.value.startsWith("www.", true) || it.value.length == s!!.trim().length }?.let { "https://" + it.groupValues[1] }
-fun host(link: String) = link.substringAfter("://").substringBefore('/').lowercase().removePrefix("www.")
 
 /** The picture above, what's known below. The picture keeps its size when the list grows. */
 @Composable private fun Looking(tall: Dp, picture: @Composable BoxScope.() -> Unit, panel: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize()) {

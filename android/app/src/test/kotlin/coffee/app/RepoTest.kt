@@ -36,21 +36,42 @@ class RepoTest {
         var told = 0; repeat(2) { val now = Repo.open(c, "old.db") { told++ }; try { if (it == 0) assertEquals(0, now.copy().coffees.size) else assertEquals("Brazil", now.copy().coffees.single().name); if (it == 0) now.rows().add(Coffee(name = "Brazil")) } finally { now.close() } }
         assertEquals("only the first time", 1, told); c.deleteDatabase("old.db"); Unit
     }
-    @Test fun `only a copy from this version is read`() { val c = Copy(coffees = listOf(Coffee(4, "Kenya")), bags = emptyList(), brews = emptyList(), draws = emptyList(), profiles = emptyList(), words = TasteWord.PRESETS, settings = emptyList()); val s = json.encodeToString(Copy.serializer(), c); assertEquals(c, Copy.read(s))
-        listOf("[]", "{}", "{\"format\":1}", "x", s.replace("\"format\":4", "\"format\":2"), s.replace("\"format\":4", "\"format\":3")).forEach { try { Copy.read(it); fail(it) } catch (_: IllegalArgumentException) { } }
+    @Test fun `only a copy from this version is read`() { val c = Copy(coffees = listOf(Coffee(4, "Kenya")), purchases = listOf(Purchase(2, 4, 2500, 3, day, shop = "Kofio")), bags = emptyList(), brews = emptyList(), draws = emptyList(), profiles = emptyList(), words = TasteWord.PRESETS, settings = emptyList()); val s = json.encodeToString(Copy.serializer(), c); assertEquals(c, Copy.read(s))
+        listOf("[]", "{}", "{\"format\":1}", "x", s.replace("\"format\":5", "\"format\":2"), s.replace("\"format\":5", "\"format\":4")).forEach { try { Copy.read(it); fail(it) } catch (_: IllegalArgumentException) { } }
     }
     @Test fun `a month costs what was drunk`() = run {
-        val c = repo.addCoffee(Coffee(name = "Kenya"), 2500, null, null, "72 PLN")!!; val large = bagOf(c); assertEquals(7200, large.price!!.cents); val small = repo.split(large.id, 500, null)!!; val again = repo.split(small, 100, null)!!; repo.takeOut(small)
+        val c = repo.addCoffee(Coffee(name = "Kenya"), 2500, null, null, "72 PLN")!!; val large = bagOf(c); val buy = large.purchase; assertEquals(7200, lib().paid(large.id).price!!.cents); val small = repo.split(large.id, 500, null)!!; val again = repo.split(small, 100, null)!!; repo.takeOut(small)
         val free = repo.addBag(c, 2000, null, null); val a = repo.save(brew(c, large.id)); val b = repo.save(brew(c, small)); val x = repo.save(brew(c, free))
         fun Library.of(vararg l: BrewRow) = cost(l.toList())
-        var l = lib { it.brews.size == 3 && it.of(a, b) != null }; val v = l.coffee(c)!!; assertEquals("no bag of its own was paid for", listOf(large.id, large.id), listOf(small, again).map { id -> v.bought(v.bags.first { it.id == id }).id })
+        var l = lib { it.brews.size == 3 && it.of(a, b) != null }; val v = l.coffee(c)!!; assertEquals("small ones are from the same purchase", listOf(buy, buy), listOf(small, again).map { id -> v.bags.first { it.id == id }.purchase }); assertEquals(2, v.purchases.size)
         assertEquals(2 * 15.5 / 250 * 72, l.of(a, b)!!, .001); assertEquals("without a price it isn't counted", l.of(a, b)!!, l.of(a, b, x)!!, .0); assertNull(l.of(x))
         // paid in euros: nothing until it's converted
-        repo.price(large.id, "18.50 EUR"); l = lib { it.bag(large.id)!!.price?.currency == "EUR" }; assertNull(l.of(a, b)); val p = l.bag(large.id)!!.price!!
-        repo.rate(large.id, p.copy(currency = "CZK"), "PLN", .17); repo.rate(large.id, p, "PLN", 4.0); l = lib { it.of(a) != null }; assertEquals(15.5 / 250 * 74, l.of(a)!!, .001)
-        repo.settings { it.copy(currency = "CZK") }; assertNull(lib { it.settings.currency == "CZK" }.of(a)); repo.price(large.id, ""); assertNull(lib { it.bag(large.id)!!.price == null }.of(a))
+        repo.price(buy, "18.50 EUR"); l = lib { it.paid(large.id).price?.currency == "EUR" }; assertNull(l.of(a, b)); val p = l.paid(large.id).price!!
+        repo.rate(buy, p.copy(currency = "CZK"), "PLN", .17); repo.rate(buy, p, "PLN", 4.0); l = lib { it.of(a) != null }; assertEquals(15.5 / 250 * 74, l.of(a)!!, .001)
+        repo.settings { it.copy(currency = "CZK") }; assertNull(lib { it.settings.currency == "CZK" }.of(a)); repo.price(buy, ""); assertNull(lib { it.paid(large.id).price == null }.of(a))
     }
     @Test fun `a bag never costs more than was paid`() = run { val c = repo.addCoffee(Coffee(name = "Kenya"), 300, null, null, "30 PLN")!!; val bag = bagOf(c).id; val l = List(2) { repo.save(brew(c, bag)) }; assertEquals("it had 31 g in it", 30.0, lib { it.brews.size == 2 && it.bag(bag)!!.usedTenths == 310 && it.cost(l) != null }.cost(l)!!, .001) }
+    @Test fun `several bags of one purchase`() = run {
+        val c = repo.addCoffee(Coffee(name = "Kenya"), Purchase(tenths = 2500, bags = 3, roasted = day), "72 PLN", listOf("T1", null, "T3"))!!; val v = lib { it.coffee(c)?.count == 3 }.coffee(c)!!; val p = v.purchases.single()
+        assertEquals(listOf("T1", null, "T3"), v.bags.sortedBy { it.id }.map { it.tag }); assertEquals("the first is used first", "T1", v.large!!.tag); assertEquals("added today, so bought today", day, p.bought)
+        val r = repo.save(brew(c, v.large!!.id)); assertEquals("the price is for one bag", 15.5 / 250 * 72, lib { it.brews.isNotEmpty() && it.cost(listOf(r)) != null }.cost(listOf(r))!!, .001)
+        // weighed wrongly: all of them, but not one that was split off
+        val small = repo.split(v.large!!.id, 500, null)!!; repo.weigh(p.id, 2000); val w = lib { it.coffee(c)!!.purchases.single().tenths == 2000 && it.bag(v.large!!.id)!!.startTenths == 2000 }; assertEquals(listOf(2000, 2000, 2000, 500), w.coffee(c)!!.bags.sortedBy { it.id }.map { it.startTenths }); assertEquals(500, w.bag(small)!!.startTenths)
+        // bought on another day, which has another exchange rate
+        repo.price(p.id, "18 EUR"); val e = lib { it.paid(small).price?.currency == "EUR" }.paid(small).price!!; repo.rate(p.id, e, "PLN", 4.0); lib { it.paid(small).price!!.inside("PLN") != null }
+        repo.purchase(p.id) { it.on(day.minusDays(9)) }; lib { it.paid(small).bought == day.minusDays(9) }.paid(small).price!!.run { assertNull(inside("PLN")); assertEquals(p.bought!!.toEpochDay() - 9, this.day) }
+    }
+    @Test fun `bought again, somewhere else`() = run {
+        val c = repo.addCoffee(Coffee(name = "Kenya", process = "Washed", roaster = "North Pier"), 2500, day, null)!!; day = day.plusDays(30)
+        repo.buy(c, Purchase(tenths = 10000, shop = "Kofio", harvest = "Oct 2026"), found = mapOf(Info.Process to "Natural", Info.Country to "Kenya", Info.Region to "Nyeri", Info.Name to "Other")); val v = lib { it.coffee(c)?.count == 2 && it.coffee(c)!!.coffee.region.isNotEmpty() }.coffee(c)!!
+        assertEquals("only what was missing", Coffee(c, "Kenya", process = "Washed", country = "Kenya", region = "Nyeri", roaster = "North Pier"), v.coffee); assertEquals("the newest first", listOf("Kofio", ""), v.purchases.map { it.shop }); assertEquals(30, v.bags.minBy { it.id }.ageDays(day))
+    }
+    @Test fun `two entries that are one coffee`() = run {
+        val a = repo.addCoffee(Coffee(name = "Colombia Pink Bourbon P02", roaster = "The Naughty Dog", process = "Washed"), 2500, day, "T1")!!; val b = repo.addCoffee(Coffee(name = "Pink Bourbon P02", roaster = "The naughty dog", process = "Natural", farm = "El Mirador", taste = listOf("plum")), 2000, day, "T2")!!
+        val l = lib { it.coffees.size == 2 }; assertEquals("washed isn't natural", listOf(a), l.like(l.coffee(a)!!.look).map { it.coffee.id })
+        repo.save(brew(a, repo.tag("T1")!!.id)); repo.save(brew(b, repo.tag("T2")!!.id)); repo.merge(b, a); val v = lib { it.coffees.size == 1 && it.coffees[0].run { brews.size == 2 && count == 2 && purchases.size == 2 } }.coffees.single()
+        assertEquals(Coffee(b, "Pink Bourbon P02", listOf("plum"), "Natural", farm = "El Mirador", roaster = "The naughty dog"), v.coffee); assertEquals(2, v.brews.size); assertEquals(2, v.purchases.size); assertEquals(b, repo.tag("T1")!!.coffeeId); repo.merge(b, b); repo.merge(b, 99); assertEquals(1, lib().coffees.size)
+    }
     @Test fun `beans from two bags are as old as the older ones`() = run {
         val c = kenya(); val young = bagOf(c); val old = repo.addBag(c, 2500, LocalDate.of(2026, 11, 20), null)
         assertEquals(36, repo.save(brew(c, young.id, listOf(Part(young.id, 120), Part(old, 35)))).ageDays)
