@@ -25,6 +25,10 @@ class GeminiTest {
         val b = got.single(); assertEquals("secret", keys.single()); assertEquals("gemini-3-flash-preview", b["model"]!!.jsonPrimitive.content); assertEquals("nothing is kept at Google's for later", false, b["store"]!!.jsonPrimitive.boolean); assertTrue(b["input"]!!.jsonPrimitive.content.let { "Kirinyaga" in it && "Roasted 14.12.2026" in it && "HAYB Coffee" in it })
         assertEquals(Info.entries.map { it.name }.toSet(), b["response_format"]!!.jsonObject["schema"]!!.jsonObject["properties"]!!.jsonObject.keys)
     }
+    @Test fun `a list of numbers is a range`() {
+        fun metres(value: String, page: String): String? { answers += 200 to buildJsonObject { put("status", "completed"); putJsonArray("steps") { addJsonObject { put("type", "model_output"); putJsonArray("content") { addJsonObject { put("type", "text"); put("text", """{"Altitude":{"quote":"$page","value":$value}}""") } } } } }.toString(); return g.read(ask.copy(page = listOf(page))).first.found[Info.Altitude] }
+        assertEquals("1850-1960", metres("[1850, 1960]", "1,850–1,960 m a.s.l.")); assertEquals("1850-1960", metres("[1960, 1850]", "1,850–1,960 m a.s.l.")); assertEquals("1700", metres("[1700]", "1700 m")); assertEquals("1700", metres("[1700, 1700]", "1700 m")); assertNull(metres("[]", "1700 m")); assertNull("made up", metres("[1850, 2300]", "1850 m"))
+    }
     @Test fun `tries again when Google is busy, but not when the day's limit is used up`() {
         answers += wrong(503, "service_unavailable"); answers += fine("Name" to "Kenya Kaguyu"); assertEquals(1, g.read(ask).first.found.size); assertEquals(2, got.size)
         answers += wrong(429, "quota_exceeded"); assertEquals("Daily limit reached, works again tomorrow", g.read(ask).first.trouble); assertEquals(3, got.size)
