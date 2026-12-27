@@ -94,9 +94,9 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
                 } else Facts(b, today, by) { Opinions(lib, lib.opinions(b.id, lib.who), me) }
             }
         }
-        if (ask && joined) Sure("Remove from your brews?", "${lib.name(b.by)} keeps it.", { ask = false }) { Answer("Remove") { ask = false; on.leave() } }
-        else if (ask) Sure("Delete this brew?", "${b.rating?.name ?: "Not rated"}, ${b.date.dayName(today)}", { ask = false }) { val go = { back: Boolean -> ask = false; on.delete(back) }
-            if (beans > 0) { Answer("Put beans back", "+${grams(beans)} g") { go(true) }; Answer("Beans used") { go(false) } } else Answer("Delete") { go(false) }
+        if (ask && joined) Sure("Remove from your brews?", "${lib.name(b.by)} keeps it.", { ask = false }, "Remove") { ask = false; on.leave() }
+        else if (ask) { val title = "Delete this brew?"; val what = "${b.rating?.name ?: "Not rated"}, ${b.date.dayName(today)}"; val shut = { ask = false }; val go = { back: Boolean -> ask = false; on.delete(back) }
+            if (beans > 0) Sure(title, what, shut) { Answer("Put beans back", "+${grams(beans)} g") { go(true) }; Answer("Beans used") { go(false) } } else Sure(title, what, shut, "Delete") { go(false) }
         }
     }
 }

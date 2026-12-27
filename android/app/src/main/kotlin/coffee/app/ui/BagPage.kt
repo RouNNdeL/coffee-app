@@ -54,7 +54,7 @@ class BagActions(val back: () -> Unit, val empty: (() -> Unit)?, val undo: () ->
                 }
             }
         }
-        val e = on.empty; if (sure && e != null) Sure("Is this bag empty?", "It should still have ${b.shownLeft} g", { sure = false }) { Answer("It's empty") { sure = false; e() } }
+        val e = on.empty; if (sure && e != null) Sure("Is this bag empty?", "It should still have ${b.shownLeft} g", { sure = false }, "It's empty") { sure = false; e() }
     }
 }
 @Composable private fun Key(text: String, tap: () -> Unit) = Tile(color = C.press, onClick = tap) { T(text, 17, weight = W6, modifier = Modifier.padding(horizontal = 16.dp), lines = 1) }

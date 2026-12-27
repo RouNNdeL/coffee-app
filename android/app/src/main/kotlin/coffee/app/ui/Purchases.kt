@@ -75,10 +75,9 @@ fun Purchase.facts(today: LocalDate) = listOf("Purchase date" to bought?.short(t
         if (ask && delete != null && v != null) { val shut = { ask = false }
             if (only) DeleteCoffee(v, shut) { delete(null) } else { val bags = (v.open + v.frozen).filter { it.purchase == p.id && it.leftTenths > 0 }; val brews = lib.brewsOf(p)
                 val about = listOfNotNull(p.size, p.shop.takeIf { it.isNotEmpty() }?.let { "from $it" }).joinToString(" ") + p.bought?.let { ", ${it.short(today)}" }.orEmpty()
-                Sure("Delete this purchase?", about + if (bags.isEmpty()) "" else ". ${some(bags.size, "bag")} with ${wholeGrams(bags.sumOf { it.leftTenths })}\u00a0g ${if (bags.size == 1) "goes" else "go"} with it", shut) {
-                    if (brews.isEmpty()) Answer("Delete") { shut(); delete(brews) }
-                    else { val n = if (brews.size == 1) "brew" else "${brews.size} brews"; Answer("Keep its $n") { shut(); delete(emptyList()) }; Answer("Delete its $n too") { shut(); delete(brews) } }
-                }
+                val title = "Delete this purchase?"; val what = about + if (bags.isEmpty()) "" else ". ${some(bags.size, "bag")} with ${wholeGrams(bags.sumOf { it.leftTenths })}\u00a0g ${if (bags.size == 1) "goes" else "go"} with it"
+                if (brews.isEmpty()) Sure(title, what, shut, "Delete") { shut(); delete(brews) }
+                else { val n = if (brews.size == 1) "brew" else "${brews.size} brews"; Sure(title, what, shut) { Answer("Keep its $n") { shut(); delete(emptyList()) }; Answer("Delete its $n too") { shut(); delete(brews) } } }
             }
         }
     }
@@ -86,7 +85,7 @@ fun Purchase.facts(today: LocalDate) = listOf("Purchase date" to bought?.short(t
 private fun some(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s"
 /** Asks whether the whole coffee can go. */
 @Composable fun DeleteCoffee(v: CoffeeView, close: () -> Unit, delete: () -> Unit) { val with = listOf(v.purchases.size to "purchase", v.all.size to "brew").filter { it.first > 0 }
-    Sure("Delete this coffee?", with.joinToString(" and ") { some(it.first, it.second) } + if (with.sumOf { it.first } == 1) " goes with it" else " go with it", close) { Answer("Delete") { close(); delete() } }
+    Sure("Delete this coffee?", with.joinToString(" and ") { some(it.first, it.second) } + if (with.sumOf { it.first } == 1) " goes with it" else " go with it", close, "Delete") { close(); delete() }
 }
 @Composable fun Two(a: @Composable (Modifier) -> Unit, b: @Composable (Modifier) -> Unit) = Pairs(listOf(a, b)) { f, m -> f(m) }
 /** Only whose page it is, as long as nothing is typed: the whole address is long. */
