@@ -6,7 +6,8 @@
 <style>
 *{box-sizing:border-box;margin:0}html,body{height:100%}body{background:#000;color:#F4F3F1;font:400 17px/1.25 Geist,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}button:focus-visible{outline:2px solid #A9CDF0;outline-offset:2px}
-.top{flex:none;width:100%;height:38px;background:#161618;display:flex;justify-content:center;gap:6px;font-size:14px;color:#AAA8A6}.top button{padding:0 18px;white-space:nowrap}.top [aria-pressed=true]{color:#F4F3F1;box-shadow:inset 0 -2px #F4F3F1}
+.top{flex:none;width:100%;height:38px;background:#161618;display:flex;justify-content:center;gap:6px;font-size:14px;color:#AAA8A6}.top button{padding:0 11px;white-space:nowrap}.top [aria-pressed=true]{color:#F4F3F1;box-shadow:inset 0 -2px #F4F3F1}
+#cmp{flex:1;min-height:0;width:100%;overflow:auto;padding:18px 18px 40px}#cmp[hidden],#fit[hidden]{display:none}.cg{display:grid;gap:14px;justify-content:center}.cg+.cg{margin-top:34px}figure{margin:0}figcaption{font-size:14px;color:#AAA8A6;margin-bottom:8px}
 #fit{flex:1;min-height:0;width:100%;display:flex;justify-content:center}#ph{width:412px;height:100%;position:relative;overflow:hidden;flex:none}.sc{height:100%;overflow:auto;scrollbar-width:none}.sc::-webkit-scrollbar{display:none}
 .pg{position:relative;width:412px;min-height:850px}.cr{background-repeat:no-repeat;background-size:412px 850px;position:relative}.hit{position:absolute;display:block}
 .cells{display:grid;grid-template-columns:191px 203px;padding-left:18px}.cells .cr{height:57px}
@@ -26,10 +27,11 @@ h2{font-size:22px;font-weight:600;line-height:1.25}.bags{display:flex;flex-wrap:
 .an{margin-top:8px;width:100%;min-height:60px;background:#4A494F;border-radius:15px;padding:8px 16px;font-weight:600;display:flex;justify-content:space-between;align-items:center;text-align:left}.an span{color:#C2BFC0;font-weight:400}.pop h3{font-size:22px;font-weight:600;padding:0 6px}.pop p{font-size:16px;color:#AAA8A6;padding:3px 6px 10px}.ca{height:52px;width:100%;font-weight:500;margin-top:4px}
 .say{position:absolute;left:18px;right:18px;bottom:18px;background:#4A494F;border-radius:15px;padding:14px;text-align:center;font-weight:500}
 </style></head><body>
-<div class="top"><button data-va="0">A1</button><button data-va="1">A2</button><button data-va="2">A3</button><button data-va="3">A4</button><button data-va="4">A5</button></div><div id="fit"><div id="ph"></div></div>
+<div class="top"><button data-side>Side by side</button><button data-va="0">A1</button><button data-va="1">A2</button><button data-va="2">A3</button><button data-va="3">A4</button><button data-va="4">A5</button></div><div id="cmp" hidden></div><div id="fit"><div id="ph"></div></div>
 <script>{
 const $=s=>document.querySelector(s),ph=$('#ph');let at=0,va=0,ver=1,page=['first','coffee','edit','bag'],pop=null,say='',tm;
 const B=[{g:148,d:14,tag:1,b:'14 Dec'},{g:19,d:13,cd:27,cw:'until 21 Dec',c:'27 days in the freezer',i:[['Frozen','24 Nov'],['Taken out','21 Dec']],b:'19 Nov'},{g:50,d:8,z:1,cd:6,cw:'since 20 Dec',c:'Frozen for 6 days',i:[['Frozen','20 Dec']],tag:1,b:'14 Dec'},{g:50,d:8,z:1,cd:6,cw:'since 20 Dec',c:'Frozen for 6 days',i:[['Frozen','20 Dec']],b:'14 Dec'},{g:51,d:8,z:1,cd:6,cw:'since 20 Dec',c:'Frozen for 6 days',i:[['Frozen','20 Dec']],b:'14 Dec'}];
+const BB=B.map(b=>({...b}));
 const wave='<svg width="22" height="22" viewBox="0 0 28 28" aria-hidden="true"><circle cx="7" cy="14" r="4" fill="#A9CDF0"/><path d="M14 8a9 9 0 0 1 0 12M19 4a15 15 0 0 1 0 20" fill="none" stroke="#A9CDF0" stroke-width="3" stroke-linecap="round"/></svg>';
 const merge='<svg width="24" height="24" viewBox="0 0 28 28" fill="none" stroke="#C2BFC0" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4v3c0 6 8 5 8 12v5M22 4v3c0 6-8 5-8 12M10 20.500l4 4 4-4"/></svg>';
 const bag=(b,h=52)=>{const v=44+Math.max(0,(''+b.g).length-2)*10;return `<svg width="${v*h/52}" height="${h}" viewBox="0 0 ${v} 52" aria-hidden="true"><path d="M7 12h${v-14}l3 34a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="${b.z?'#2F5276':'#8A5733'}"/><rect x="7" y="3" width="${v-14}" height="6" fill="${b.z?'#6F9CC8':'#6C6B73'}"/><text class="bn" x="${v/2}" y="37" fill="${b.z?'#E8F2FC':'#F4F3F1'}">${b.g}${h>90?'<tspan style="font-size:9px" dx="2">g</tspan>':''}</text></svg>`};
@@ -58,15 +60,21 @@ const P={
  edit:()=>ver?cr('edit',0,200)+cr('edit',262.5,372)+`<div style="padding:22px 18px 0"><h2>Bags</h2><div class="bags">${B.map((b,i)=>b.gone?'':`<button data-bag="${i}" aria-label="${b.z?'Frozen bag':'Bag'} with ${b.g} grams${b.tag?', has a tag':''}">${bag(b)}${b.tag?wave:''}</button>`).join('')}</div><button class="last" data-same>${merge}Merge</button></div><div style="height:10px"></div>`+cr('edit',726,84)+hit('back','Done',300,0,112,56)
   :cr('edit',0,850)+hit('back','Done',300,0,112,56)};
 const an=(d,t,r='')=>`<button class="an" data-${d}>${t}${r?`<span>${r}</span>`:''}</button>`;
+let side=true;
+function compare(){const n=innerWidth<700?2:3,w=Math.min(376,(Math.min(innerWidth,1240)-36-(n-1)*14)/n),row=(b)=>{const flk2=flk,ice=b.c?`<p class="ice">${flk2}${b.c}</p>`:'',h=`<h1>${b.d} days old</h1>`,g=`<strong>${b.g}<small>g</small></strong>`,act=`<button class="kb">${b.z?'Take it out':'Empty'}</button>`,tag=`<div class="cs">${wave}<span>${b.tag?'Has a tag':'No tag'}</span>${b.tag?'<button>Remove</button><button>New</button>':'<button>Add</button>'}</div>`;
+ return [['Age first, as before',`${h}${ice}<div class="cb" style="margin-top:14px">${g}${act}</div>`],['Grams first, as it is now',`${g}<div class="cb" style="margin-top:10px"><div>${h}${ice}</div>${act}</div>`],['Grams and age on one line',`<div class="cb">${g}${h}</div><div class="cb" style="margin-top:6px">${ice||'<span></span>'}${act}</div>`]].map(([t,x])=>`<figure><figcaption>${t}</figcaption><div class="k" inert style="zoom:${w/376};width:376px;--l:${b.z?'#6F9CC8':'#8A5733'}"><div class="ld"></div><div class="bd"><div class="ct" style="padding-top:20px">${x}</div>${tag}</div></div></figure>`).join('')};
+ $('#cmp').innerHTML=[BB[0],BB[1],BB[3]].map(b=>`<div class="cg" style="grid-template-columns:repeat(${n},${w}px)">${row(b)}</div>`).join('')}
+const show=()=>{$('#cmp').hidden=!side;$('#fit').hidden=side;$('[data-side]').setAttribute('aria-pressed',side);if(side){compare();document.querySelectorAll('[data-va]').forEach(b=>b.setAttribute('aria-pressed',false))}};
 function draw(keep){const old=$('.sc'),y=keep&&old?old.scrollTop:0,on=page.at(-1);ph.innerHTML=`<div class="sc"><div class="pg">${P[on]()}</div></div>`;$('.sc').scrollTop=y;
  if(pop){const b=B[at],e=$('[data-empty]'),z=ph.getBoundingClientRect(),k=z.width/412,q=e.getBoundingClientRect(),mid=(q.left+q.width/2-z.left)/k,top=(q.top-z.top)/k;
   const d=document.createElement('div');d.innerHTML=`<button class="dim" data-shut aria-label="Close"></button><div class="pop wide" role="dialog"><h3>Is this bag empty?</h3><p>It should still have ${b.g} g</p>${an('gone',"It's empty")}<button class="ca" data-shut>Cancel</button><i></i></div>`;ph.append(...d.children);
   const p=$('.pop'),w=p.offsetWidth,x=Math.min(Math.max(18,mid-w/2),412-18-w);p.style.left=x+'px';const H=z.height/k,bot=top+q.height/k,dn=bot+12+p.offsetHeight<H-12;p.style.top=(dn?bot+12:Math.max(12,top-12-p.offsetHeight))+'px';p.classList.toggle('dn',dn);$('.pop i').style.left=(mid-x-9)+'px'}
  if(say)ph.insertAdjacentHTML('beforeend',`<div class="say" role="status">${say}</div>`);
  document.querySelectorAll('[data-va]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.va==va))}
-const fit=()=>{ph.style.zoom=Math.min(1,innerWidth/412)};addEventListener('resize',()=>{fit();draw(true)});fit();draw();document.fonts?.ready.then(()=>draw(true));
+const fit=()=>{ph.style.zoom=Math.min(1,innerWidth/412)};addEventListener('resize',()=>{fit();draw(true);show()});fit();draw();show();document.fonts?.ready.then(()=>{draw(true);show()});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;say='';clearTimeout(tm);let keep=true,low=false;const was=page.at(-1);
- if(d.va){va=+d.va;pop=null;page=['first','coffee','edit','bag'];keep=false}
+ if('side' in d){side=true;show();return}
+ if(d.va){side=false;show();va=+d.va;pop=null;page=['first','coffee','edit','bag'];keep=false}
  else if('back' in d){if(page.length>1)page.pop();keep=false}
  else if(d.to){page.push(d.to);keep=false}
  else if(d.buy){if(d.buy=='14 Dec'){page.push('purchase');keep=false}else say='The same page, for 19 Nov'}
