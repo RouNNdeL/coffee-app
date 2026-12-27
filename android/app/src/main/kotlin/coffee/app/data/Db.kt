@@ -19,15 +19,16 @@ val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     val taste: List<String> = emptyList(), val process: String = "", val country: String = "", val region: String = "", val farm: String = "",
     val variety: List<String> = emptyList(), val altitude: Int? = null, val altitudeTo: Int? = null, val roaster: String = "", val roastedFor: String = "",
     val decaf: Boolean = false, val score: Double? = null, /** The user's own words, never read from anywhere. */ val note: String = "",
+    /** The colour of its card. Null: nobody said. */ val mainTaste: TasteGroup? = null,
 ) {
-    fun fact(i: Info): String = when (i) { Info.Name -> name; Info.Taste -> taste.joinToString().replaceFirstChar(Char::uppercase); Info.Process -> process; Info.Country -> country; Info.Region -> region; Info.Farm -> farm; Info.Variety -> variety.joinToString()
+    fun fact(i: Info): String = when (i) { Info.Name -> name; Info.Taste -> taste.joinToString().replaceFirstChar(Char::uppercase); Info.MainTaste -> mainTaste?.title.orEmpty(); Info.Process -> process; Info.Country -> country; Info.Region -> region; Info.Farm -> farm; Info.Variety -> variety.joinToString()
         Info.Altitude -> listOfNotNull(altitude, altitudeTo).joinToString("-"); Info.Roaster -> roaster; Info.RoastedFor -> roastedFor; Info.Score -> score?.let(Facts::number).orEmpty(); Info.Decaf -> if (decaf) "Decaf" else ""; Info.Date, Info.Weight, Info.Price, Info.Harvest -> "" }
     /** Only what's missing, from what was [found]. A region of another country doesn't count. */
     fun filled(found: Map<Info, String>): Coffee = Info.entries.fold(this) { c, i -> val x = found[i]
         if (x == null || i == Info.Name || c.fact(i).isNotEmpty() || i == Info.Region && found[Info.Country].let { it != null && it != c.country }) c else c.with(i, x) }
     /** [v] as it was typed or read. What can't be the fact leaves it empty. */
     fun with(i: Info, v: String): Coffee { val x = Facts.fix(i, v, country).orEmpty(); fun parts(s: String) = s.split(',').map { it.trim() }.filter { it.isNotEmpty() }
-        return when (i) { Info.Name -> copy(name = v.trim()); Info.Taste -> copy(taste = parts(v).map { it.replaceFirstChar(Char::lowercase) }.distinct()); Info.Process -> copy(process = x); Info.Country -> copy(country = x); Info.Region -> copy(region = x); Info.Farm -> copy(farm = v.trim()); Info.Variety -> copy(variety = parts(x))
+        return when (i) { Info.Name -> copy(name = v.trim()); Info.Taste -> copy(taste = parts(v).map { it.replaceFirstChar(Char::lowercase) }.distinct()); Info.MainTaste -> copy(mainTaste = TasteGroup.of(x)); Info.Process -> copy(process = x); Info.Country -> copy(country = x); Info.Region -> copy(region = x); Info.Farm -> copy(farm = v.trim()); Info.Variety -> copy(variety = parts(x))
             Info.Altitude -> Facts.metres(v).let { copy(altitude = it.firstOrNull(), altitudeTo = it.getOrNull(1)) }; Info.Roaster -> copy(roaster = v.trim()); Info.RoastedFor -> copy(roastedFor = x); Info.Score -> copy(score = x.toDoubleOrNull()); Info.Decaf -> copy(decaf = x.isNotEmpty()); Info.Date, Info.Weight, Info.Price, Info.Harvest -> this } }
 }
 
@@ -175,6 +176,6 @@ class Converters {
 }
 
 /** Until 1.0 another version starts empty, nothing is converted. */
-@Database(entities = [Coffee::class, Purchase::class, BagRow::class, BrewRow::class, DrawRow::class, RecordRow::class, ProfileRow::class, SettingRow::class, TasteWord::class, Person::class, Review::class], version = 9, exportSchema = false)
+@Database(entities = [Coffee::class, Purchase::class, BagRow::class, BrewRow::class, DrawRow::class, RecordRow::class, ProfileRow::class, SettingRow::class, TasteWord::class, Person::class, Review::class], version = 10, exportSchema = false)
 @TypeConverters(Converters::class)
 abstract class Db : RoomDatabase() { abstract fun rows(): Rows }

@@ -93,7 +93,7 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     suspend fun merge(id: Long, other: Long) = db.withTransaction {
         val a = rows.coffee(id); val b = rows.coffee(other); if (a == null || b == null || id == other) return@withTransaction
         rows.movePurchases(other, id); rows.moveBrews(other, id); rows.dropCoffee(other)
-        rows.set(a.filled((Info.BEANS + Info.Taste).associateWith(b::fact).filterValues { it.isNotEmpty() }).copy(note = listOf(a.note, b.note).filter { it.isNotEmpty() }.distinct().joinToString("\n")))
+        rows.set(a.filled(Info.COFFEE.associateWith(b::fact).filterValues { it.isNotEmpty() }).copy(note = listOf(a.note, b.note).filter { it.isNotEmpty() }.distinct().joinToString("\n")))
     }
     /** False if another coffee has that name. */
     suspend fun edit(c: Coffee): Boolean = db.withTransaction {

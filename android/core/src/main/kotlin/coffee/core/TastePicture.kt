@@ -1,6 +1,6 @@
 package coffee.core
 
-/** What a taste word looks like, for the looks that have pictures. The cards' colours come from [TasteGroup]. */
+/** What a taste word looks like, for the looks that have pictures. The card's colour is the coffee's [TasteGroup]. */
 enum class TastePicture { Chocolate, Hazelnut, CinnamonRoll, Tea, Leaf, Lavender, Rose, Jasmine, Honey, Caramel, BrownSugar, Vanilla, Grapefruit, Lime, Lemon, Orange, Blackcurrant, Blueberry, Raspberry, Strawberry, Cherry, Plum, Grapes, WhiteGrapes, Peach, Mango, Lychee, Banana, Melon, Pineapple, Apple, Pear, Candy, Juice,
     /** Every word that isn't known. */ Bean;
     companion object {

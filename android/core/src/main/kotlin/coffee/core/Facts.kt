@@ -62,7 +62,7 @@ object Facts {
     /** Without a country, those of all. */
     fun regions(country: String): List<String> = (REGIONS[country]?.let(::listOf) ?: if (country.isBlank()) REGIONS.values.toList() else emptyList()).flatMap { it.values }.distinct().sortedBy { code(it) }
     /** What's chosen from a list. Of the varieties, any number. A region may also be one that's missing on its list. */
-    fun options(i: Info, country: String): List<String>? = when (i) { Info.Country -> countries; Info.Process -> processes; Info.Variety -> varieties; Info.RoastedFor -> roasts; Info.Region -> regions(country); else -> null }
+    fun options(i: Info, country: String): List<String>? = when (i) { Info.Country -> countries; Info.Process -> processes; Info.Variety -> varieties; Info.RoastedFor -> roasts; Info.Region -> regions(country); Info.MainTaste -> TasteGroup.titles; else -> null }
 
     fun country(s: String): String? { val p = code(s); return COUNTRIES.filter { has(p, it.key) }.minByOrNull { p.indexOf(it.key) }?.value }
     fun process(s: String): String? { val p = code(s); return PROCESSES.entries.firstOrNull { has(p, it.key) }?.value }
@@ -101,7 +101,7 @@ object Facts {
     /** [s] the way it's kept, or null if it can't be that. Several varieties or tastes stand with commas between them. */
     fun fix(i: Info, s: String, country: String = ""): String? = when (i) {
         Info.Country -> country(s); Info.Process -> process(s); Info.RoastedFor -> roast(s); Info.Variety -> varieties(s).joinToString().ifEmpty { null }; Info.Region -> region(s, country)
-        Info.Altitude -> altitude(s); Info.Score -> score(s); Info.Harvest -> harvest(s); Info.Taste -> Label.tidyList(s).ifBlank { null }; Info.Weight -> s.trim().toIntOrNull()?.takeIf { it in 50..3000 }?.toString()
+        Info.Altitude -> altitude(s); Info.Score -> score(s); Info.Harvest -> harvest(s); Info.Taste -> Label.tidyList(s).ifBlank { null }; Info.MainTaste -> TasteGroup.of(s)?.title; Info.Weight -> s.trim().toIntOrNull()?.takeIf { it in 50..3000 }?.toString()
         Info.Price -> Money.read(s); Info.Date -> runCatching { java.time.LocalDate.parse(s.trim()).toString() }.getOrNull(); Info.Decaf -> s.trim().ifEmpty { null }?.let { "Decaf" }; Info.Name, Info.Farm, Info.Roaster -> Label.tidy(s).ifBlank { null }
     }
     /** For people: metres and money with their unit. */

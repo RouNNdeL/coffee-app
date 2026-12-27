@@ -18,6 +18,8 @@ class DataRulesTest {
         assertEquals(setOf(Info.Country, Info.Date, Info.Harvest, Info.Price), x.filled.facts); assertTrue(x.filled.website); assertEquals(kenya, x.filled.undo(x.coffee)); assertEquals(paid, x.filled.undo(p))
         assertEquals("changed by hand: it stays", "Rwanda", x.filled.without(x.coffee, x.coffee.copy(country = "Rwanda")).undo(x.coffee.copy(country = "Rwanda")).country)
     }
+    @Test fun `the main taste is filled in like the rest`() { val web = mapOf(Info.Taste to "Peach, jasmine", Info.MainTaste to "Flowers"); val x = fillIn(kenya, null, web, web, emptyMap(), url, null, day); assertEquals(TasteGroup.Flowers, x.coffee.mainTaste); assertEquals(kenya, x.filled.undo(x.coffee))
+        assertEquals("chosen by hand: it stays", TasteGroup.Tea, fillIn(kenya.copy(mainTaste = TasteGroup.Tea), null, web, web, emptyMap(), url, null, day).coffee.mainTaste); assertEquals(TasteGroup.Flowers, NewBag().with(web).toCoffee().mainTaste); assertEquals(TasteGroup.Tea, NewBag().typed("mainTaste", "Tea and herbs").with(web).toCoffee().mainTaste) }
     @Test fun `the shop's roast date can be of a later roast`() {
         val late = mapOf(Info.Date to "2026-12-24"); assertNull(fillIn(kenya, paid, late, late, emptyMap(), url, null, day).purchase!!(paid).roasted); assertNull("nobody knows when it was bought", fillIn(kenya, paid.copy(bought = null), late, late, emptyMap(), url, null, day).purchase!!(paid).roasted)
         assertEquals("on the bag it's right", LocalDate.of(2026, 12, 24), fillIn(kenya, paid, late, emptyMap(), late, null, null, day).purchase!!(paid).roasted); assertNull("nothing new", fillIn(kenya, null, late, late, emptyMap(), url, null, day).purchase)

@@ -196,7 +196,7 @@ private val Filled.names get() = facts.sorted().map { it.title } + listOfNotNull
     Column(Modifier.fillMaxSize().imePadding()) {
     BackBar(null, "Done", on::done)
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(18.dp, 0.dp, 18.dp, 18.dp)) {
-        val paid = v.purchase; if (filled != null || paid != null && (paid.price == null || paid.harvest.isEmpty() || paid.website.isEmpty()) || (Info.BEANS + Info.Taste).any { c.fact(it).isEmpty() }) Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), Arrangement.spacedBy(8.dp)) {
+        val paid = v.purchase; if (filled != null || paid != null && (paid.price == null || paid.harvest.isEmpty() || paid.website.isEmpty()) || Info.COFFEE.any { c.fact(it).isEmpty() }) Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), Arrangement.spacedBy(8.dp)) {
             Tile(Modifier.weight(1f), onClick = on::scan) { Ic(R.drawable.ic_camera, 21, C.soft); T("Scan bag", 17, weight = W5) }; Tile(Modifier.weight(1f), onClick = on::web) { Ic(R.drawable.ic_web, 21, C.soft); T("Website", 17, weight = W5) }
         }
         if (reading.on || reading.trouble.isNotEmpty()) ReadingLine(reading, Modifier.padding(bottom = 12.dp))

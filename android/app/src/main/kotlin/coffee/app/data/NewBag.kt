@@ -37,7 +37,7 @@ enum class Add { Scan, Link, Web, Form, Weight, Same, Tag }
     fun form(found: Map<Info, String>, lib: Library): NewBag { val x = with(found).spelled(lib); return x.copy(step = if (x.known(lib).first.isNotEmpty() && x["name"].isNotEmpty()) Add.Same else Add.Form) }
     companion object { const val MOST = 20
         // the country first, the region is looked up in its list
-        val KEYS = listOf(Info.Name, Info.Country, Info.Taste, Info.Process, Info.Region, Info.Farm, Info.Variety, Info.Altitude, Info.Harvest, Info.Roaster, Info.RoastedFor, Info.Score).associateWith { i -> i.name.replaceFirstChar(Char::lowercase) }
+        val KEYS = listOf(Info.Name, Info.Country, Info.Taste, Info.MainTaste, Info.Process, Info.Region, Info.Farm, Info.Variety, Info.Altitude, Info.Harvest, Info.Roaster, Info.RoastedFor, Info.Score).associateWith { i -> i.name.replaceFirstChar(Char::lowercase) }
     }
 }
 /** Null: another coffee has that name. Otherwise the first of the new bags. */

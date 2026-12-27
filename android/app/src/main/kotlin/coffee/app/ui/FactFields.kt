@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 
 /** Everything that can be known about a coffee besides its name. What has a list is picked, metres and points are numbers. */
 @Composable fun FactFields(get: (Info) -> String, set: (Info, String) -> Unit, decaf: Boolean, isDecaf: () -> Unit, pick: (Info) -> Unit) {
-    Field("Taste", get(Info.Taste)) { set(Info.Taste, it) }
+    Field("Taste", get(Info.Taste)) { set(Info.Taste, it) }; Picked(Info.MainTaste.title, get(Info.MainTaste), Modifier.fillMaxWidth()) { pick(Info.MainTaste) }
     Pairs(Info.BEANS + Info.Decaf) { i, m -> when (i) {
         Info.Decaf -> Check("Decaf", decaf, m, isDecaf)
         Info.Country, Info.Region, Info.Process, Info.Variety, Info.RoastedFor -> Picked(i.title, get(i), m) { pick(i) }
@@ -97,11 +97,12 @@ private const val RAIL = 20
     if (name.isNotEmpty()) T(name, 21, weight = W6, modifier = Modifier.padding(bottom = 10.dp).semantics { heading() })
     val wide = l.any { it.length > 16 && i != Info.Country } || l.size < 4 && i != Info.Country && i != Info.Variety
     Column(Modifier.fillMaxWidth().padding(bottom = 26.dp).background(C.tile, corner(18)).padding(horizontal = 15.dp, vertical = 4.dp)) {
-        l.chunked(if (wide) 1 else 2).forEachIndexed { k, two -> Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(16.dp)) { two.forEach { x -> Column(Modifier.weight(1f).fillMaxHeight()) { if (k > 0) Rule(); PickRow(x, if (i == Info.Country) Facts.flag(x) else "", x in chosen, 52) { tap(x) } } }; if (two.size == 1 && !wide) Spacer(Modifier.weight(1f)) } }
+        l.chunked(if (wide) 1 else 2).forEachIndexed { k, two -> Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(16.dp)) { two.forEach { x -> Column(Modifier.weight(1f).fillMaxHeight()) { if (k > 0) Rule(); PickRow(x, if (i == Info.Country) Facts.flag(x) else "", x in chosen, 52, if (i == Info.MainTaste) C.tastes[TasteGroup.of(x)] else null) { tap(x) } } }; if (two.size == 1 && !wide) Spacer(Modifier.weight(1f)) } }
     }
 }
-@Composable private fun PickRow(x: String, flag: String, on: Boolean, high: Int, tap: () -> Unit) = Row(Modifier.fillMaxWidth().heightIn(high.dp).tap(onClick = tap).semantics { selected = on }.padding(vertical = 6.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
+@Composable private fun PickRow(x: String, flag: String, on: Boolean, high: Int, /** Of its card. */ color: Color? = null, tap: () -> Unit) = Row(Modifier.fillMaxWidth().heightIn(high.dp).tap(onClick = tap).semantics { selected = on }.padding(vertical = 6.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
     if (flag.isNotEmpty()) FixedText { T(flag, 23, modifier = Modifier.clearAndSetSemantics { }) }
+    if (color != null) Box(Modifier.padding(end = 4.dp).size(26.dp).background(color, corner(8)))
     T(x, 17, weight = if (on) W6 else W5, modifier = Modifier.weight(1f), height = 1.15); if (on) Box(Modifier.size(20.dp).ticked(true))
 }
 /** Slide or tap to jump to a letter. */

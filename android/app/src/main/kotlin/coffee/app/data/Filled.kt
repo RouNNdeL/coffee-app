@@ -6,7 +6,7 @@ import java.time.LocalDate
 /** What was filled in by reading the bag or a website, so it can be undone. */
 class Filled(val facts: Set<Info> = emptySet(), val website: Boolean = false) {
     /** What was changed by hand since isn't undone any more. */
-    fun without(old: Coffee, new: Coffee) = Filled(facts.filter { it !in Info.BEANS && it != Info.Taste || new.fact(it) == old.fact(it) }.toSet(), website)
+    fun without(old: Coffee, new: Coffee) = Filled(facts.filter { it !in Info.COFFEE || new.fact(it) == old.fact(it) }.toSet(), website)
     fun undo(c: Coffee) = facts.fold(c) { x, i -> x.with(i, "") }
     fun undo(p: Purchase) = p.copy(roasted = p.roasted.takeIf { Info.Date !in facts }, price = p.price.takeIf { Info.Price !in facts }, harvest = if (Info.Harvest in facts) "" else p.harvest, website = if (website) "" else p.website)
 }
