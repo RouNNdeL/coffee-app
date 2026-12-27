@@ -8,5 +8,5 @@ open('index.html','w').write('''<!DOCTYPE html>
 <button id="all">All screens</button><div id="lst" hidden></div>
 <main id="ph" class="t1 v1"></main>
 <script>{
-'''+r('../icons.js')+r('../cute/art.js')+r('../cute-mug/cups.js')+r('more.js')+r('app.js')+r('screens.js')+'''draw();}</script></body></html>
+'''+r('../icons.js')+r('../cute/art.js')+r('../cute-mug/cups.js')+r('more.js')+r('phrases.js')+r('app.js')+r('screens.js')+'''draw();}</script></body></html>
 ''')
