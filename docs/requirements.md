@@ -184,7 +184,8 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
 - The same Tare button as for beans. Before taring, the other button is Skip, for a brew without weighing the grounds.
 - Shows the weight of the beans for comparison.
 - The pour targets follow the ground coffee's weight. If it was skipped, they follow the beans (my addition).
-- With a thermometer, the kettle's temperature and the target stay visible here, because the water cools meanwhile.
+- With a thermometer, the kettle stays visible here, because the water cools meanwhile (27 Dec, the user): a second ring on the dial like the one while heating, with the target as a mark, and below the weight the temperature, large, with "cooling", "ready" (blue) or "2° under". The word "target" isn't used here.
+- Alerts while heating and on this page (27 Dec, the user): one long beep when the water reaches 100 °C, two short ones one degree above the target on the way down. Both also vibrate. At the target it only vibrates.
 
 ### 4.6 Pour
 - Next on the ground coffee screen tares and gets the scale ready. The timer starts with the first pour. There's no other Start button.

@@ -36,10 +36,11 @@ class CoffeeApp : Application() {
         thermometer = Thermometer(BleWire(this, scope, Thermo.NAME, Thermo.SERVICE, listOf(Thermo.EVENTS, Thermo.TEMPS), false, { repo.library.value.settings.thermometer }) { a -> repo.settings { it.copy(thermometer = a) } }, scope, charge = charges.last("thermometer"))
         scope.launch { scale.battery.filterNotNull().collect { charges.keep("scale", it) } }; scope.launch { thermometer.battery.filterNotNull().collect { charges.keep("thermometer", it) } }
         splitter = Splitter(repo, scale, scope)
+        val bell = Bell(this)
         holder = BrewHolder(repo, scale, thermometer, File(filesDir, "brew.json"), scope,
             onSaved = { row -> reminder.plan(row, repo.library.value.coffee(row.coffeeId)?.coffee?.name.orEmpty(), repo.library.value.settings.reminderMin) },
-            onReady = { getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 180, 120, 180), -1)) }, onUndone = { reminder.cancel(it) })
-        val bell = Bell(this); tea = TeaHolder(scale, thermometer, getSharedPreferences("tea", MODE_PRIVATE), File(filesDir, "tea.json"), scope, alarm = { TeaReceiver.plan(this, it) }, bell = bell::ring)
+            onWater = { if (it == Alert.Ready) getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 180, 120, 180), -1)) else bell.once(it == Alert.Boil) }, onUndone = { reminder.cancel(it) })
+        tea = TeaHolder(scale, thermometer, getSharedPreferences("tea", MODE_PRIVATE), File(filesDir, "tea.json"), scope, alarm = { TeaReceiver.plan(this, it) }, bell = bell::ring)
         server = Server(db, repo, kept, scope, filesDir, { holder.brew.value != null || splitter.state.value != null })
         scope.launch { repo.prepare(); repo.library.first { it.loaded }; holder.resume() }
         scope.launch { holder.brew.map { it?.live == true }.distinctUntilChanged().filter { it }.collect { keepAlive() } }

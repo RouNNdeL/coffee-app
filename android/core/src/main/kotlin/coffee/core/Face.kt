@@ -17,6 +17,8 @@ data class Ring(
     val min: Double = 0.0, val max: Double = 1e4, val time: Boolean = false, val grind: GrindScale? = null, val keep: Tone? = null,
 )
 data class Field(val label: String, val value: String, val unitAfter: Boolean = false, val dim: Boolean = false)
+/** The kettle, on a page about something else. */
+data class Warm(val degrees: Int, val word: String, val ready: Boolean)
 enum class Button { None, Quiet, Loud }
 
 /** Everything the brew screen shows for one moment. In texts, *stars* mark the bright part. [digits]: room kept for the number. [kept]: what was weighed, while it's off the scale. */
@@ -24,13 +26,17 @@ data class Face(
     val number: String, val digits: Int, val unit: String, val sub: String = "",
     val second: String? = null, val dimNumber: Boolean = false, val dimSecond: Boolean = false, val fields: List<Field> = emptyList(),
     val rings: List<Ring> = emptyList(), val next: String? = null, val nextOn: Boolean = true, val nextButton: Button = Button.Loud,
-    val tare: Button = Button.None, val kept: String? = null,
+    val tare: Button = Button.None, val kept: String? = null, val warm: Warm? = null,
 )
 
 /** How far the grind ring turns per setting while brewing. */
 const val GRIND_DEGREES = 3.6
 const val OVER_CONCENTRATE = 10; const val OVER_WATER = 40; const val OVER_POUR = 3
 
+private fun Brew.heating(t: Int) = when (kettle.state(target)) { Heat.Heating -> "heating"; Heat.Ready -> "ready"; Heat.Under -> "*${target - t}°* under"; else -> "cooling" }
+/** The kettle's ring: the target is a mark, what's above it is red. */
+private fun Brew.degrees(t: Int) = Ring(t.toDouble(), 3.0, 1.0, 5.0, if (kettle.state(target) in listOf(Heat.Heating, Heat.Under)) target.toDouble() else 0.0, listOf(target.toDouble()),
+    listOf(target.toDouble() to Tone.Water, 1e4 to Tone.Over), max = 100.0)
 private fun beans(v: Int, tone: Tone) = Ring(v / 10.0, 25 / 15.0, .5, 5.0, bands = listOf(1e4 to tone))
 private fun coffee(v: Double, next: Double, marks: List<Double>, to: Double = 1e4, near: Boolean = true) =
     if (near) Ring(v, .45, 2.0, 20.0, next, marks, listOf(to to Tone.Coffee, 1e4 to Tone.Over)) else Ring(v, 25 / 135.0, 5.0, 50.0, next, marks, listOf(to to Tone.Coffee, 1e4 to Tone.Over))
@@ -91,20 +97,15 @@ private fun Brew.still(at: Long, linked: Boolean, connecting: Boolean): Face {
         }
         Step.Heat -> {
             val g = Ring(grind.toDouble(), GRIND_DEGREES, 1.0, grinder.scale.major.toDouble(), marks = best.map { it.toDouble() }, min = grinder.scale.range.first.toDouble(), max = grinder.scale.range.last.toDouble(), grind = grinder.scale)
-            val h = kettle.state(target); val t = kettle.now
+            val t = kettle.now
             if (!probe || t == null) Face("$target", 2, "°C", "target, no thermometer", rings = listOf(Ring(target.toDouble(), 3.0, 1.0, 5.0, marks = listOf(target.toDouble()), max = 100.0), g)).with(next(true))
-            else {
-                val far = h == Heat.Heating || h == Heat.Under
-                Face("$t", 2, "°C", when (h) { Heat.Heating -> "heating"; Heat.Ready -> "ready"; Heat.Under -> "*${target - t}°* under"; else -> "cooling" },
-                    rings = listOf(Ring(t.toDouble(), 3.0, 1.0, 5.0, if (far) target.toDouble() else 0.0, listOf(target.toDouble()),
-                        listOf(target.toDouble() to Tone.Water, 1e4 to Tone.Over), max = 100.0), g)).with(next(true))
-            }
+            else Face("$t", 2, "°C", heating(t), rings = listOf(degrees(t), g)).with(next(true))
         }
         Step.Ground -> {
-            val f = kettle.now?.takeIf { probe && kettle.cooling }?.let { listOf(Field("water", "$it °C"), Field("target", "$target °C")) }.orEmpty()
-            if (!tared) Face(grams(hold.shown), 5, "g", fields = f, rings = listOf(Ring(hold.shown / 10.0, 25 / 135.0, 5.0, 50.0, bands = listOf(1e4 to Tone.Cup))))
+            val t = kettle.now?.takeIf { probe }; val water = t?.let { listOf(degrees(it)) }.orEmpty(); val warm = t?.let { Warm(it, heating(it), kettle.state(target) == Heat.Ready) }
+            if (!tared) Face(grams(hold.shown), 5, "g", warm = warm, rings = listOf(Ring(hold.shown / 10.0, 25 / 135.0, 5.0, 50.0, bands = listOf(1e4 to Tone.Cup))) + water)
                 .with(Triple(ground?.let { "Keep ${grams(it)} g" } ?: "Skip", true, Button.Quiet), Button.Loud)
-            else Face(grams(hold.shown), 4, "g", dose?.let { "*${grams(it)}* g beans" } ?: "", fields = f, rings = listOf(beans(max(0, hold.shown), Tone.Grounds))).with(next(true), Button.Quiet)
+            else Face(grams(hold.shown), 4, "g", dose?.let { "*${grams(it)}* g beans" } ?: "", warm = warm, rings = listOf(beans(max(0, hold.shown), Tone.Grounds)) + water).with(next(true), Button.Quiet)
         }
         Step.Pour -> pourFace(at, linked)
         Step.Done -> { val e = track?.ended ?: Ended(0.0, 0, false); val l = PourTracker(profile, pourDose, track ?: Track()).poured.map { wholeGrams(it.tenths).toDouble() }

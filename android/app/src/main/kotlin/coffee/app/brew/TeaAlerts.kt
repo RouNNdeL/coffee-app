@@ -59,15 +59,25 @@ class Bell(private val c: Context) {
         val shake = c.getSystemService(Vibrator::class.java)
         sound?.runCatching { stop(); release() }; sound = null; shake?.cancel(); if (!on) return
         shake?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 130, 90, 130, 750), 0), VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
-        sound = runCatching { val pcm = beeps()
+        play(beeps(), true)
+    }
+    /** Once: one [long] beep, or two short ones. */
+    fun once(long: Boolean) {
+        ring(false); c.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(if (long) longArrayOf(0, 600) else longArrayOf(0, 130, 90, 130), -1), VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+        play(if (long) beep() else beeps(), false)
+    }
+    private fun play(pcm: ShortArray, again: Boolean) {
+        sound = runCatching {
             AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
                 .setAudioFormat(AudioFormat.Builder().setSampleRate(RATE).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(pcm.size * 2).build().apply { write(pcm, 0, pcm.size); setLoopPoints(0, pcm.size, -1); play() }
+                .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(pcm.size * 2).build().apply { write(pcm, 0, pcm.size); if (again) setLoopPoints(0, pcm.size, -1); play() }
         }.getOrNull()
     }
     companion object {
         private const val RATE = 44100
+        private fun tone(s: Double, x: Double, length: Double) = if (x < 0 || x > length) 0.toShort() else (sin(2 * PI * 1760 * s) * min(1.0, min(x, length - x) / .005) * 22000).toInt().toShort()
+        fun beep() = ShortArray(RATE * 7 / 10) { i -> val s = i.toDouble() / RATE; tone(s, s, .6) }
         /** 1.1 seconds: beep, beep, quiet. The ends are soft, or they would click. */
-        fun beeps() = ShortArray(RATE * 11 / 10) { i -> val s = i.toDouble() / RATE; val x = if (s < .2) s else s - .22; if (x < 0 || x > .13) 0 else (sin(2 * PI * 1760 * s) * min(1.0, min(x, .13 - x) / .005) * 22000).toInt().toShort() }
+        fun beeps() = ShortArray(RATE * 11 / 10) { i -> val s = i.toDouble() / RATE; val x = if (s < .2) s else s - .22; tone(s, x, .13) }
     }
 }

@@ -50,6 +50,8 @@ fun BrewHolder.actions(leave: () -> Unit) = object : BrewActions {
     BoxWithConstraints(Modifier.fillMaxSize(), Alignment.TopCenter) {
         val w = min(maxWidth.value, 430f); val h = maxHeight.value; val q = dialScale(h); val top = if (low || h < 640) 72f else 88f; val small = h < 730
         val paint = rememberDial(); val outer = f.rings.firstOrNull(); val soft by soften(outer?.value ?: 0.0, b.step to b.tared)
+        // the kettle's ring beside the ground coffee
+        val degrees = f.warm?.degrees; val softWarm by soften(degrees?.toDouble() ?: 0.0, degrees == null)
         // the grind ring sticks to the finger and stops on whole settings
         var held by remember { mutableStateOf<Double?>(null) }; val grind = remember { androidx.compose.animation.core.Animatable(b.grind.toFloat()) }
         LaunchedEffect(b.grind, held) { held?.let { grind.snapTo(it.toFloat()) } ?: grind.animateTo(b.grind.toFloat(), androidx.compose.animation.core.spring(stiffness = 300f, dampingRatio = 1f)) }
@@ -65,11 +67,11 @@ fun BrewHolder.actions(leave: () -> Unit) = object : BrewActions {
             }
         })) {
             if (!(low && small)) Canvas(Modifier.fillMaxSize()) {
-                val rings = f.rings.mapIndexed { i, r -> if (i == 1 && r.grind != null) r.copy(value = grind.value.toDouble()) else r }
+                val rings = f.rings.mapIndexed { i, r -> if (i == 1 && r.grind != null) r.copy(value = grind.value.toDouble()) else if (i == 1 && f.warm != null) r.copy(value = softWarm) else r }
                 inDp { c -> paint.draw(c, w, top, q, size.height / density, rings, soft); paint.pointer(c, w, top) }
             }
             if (!low) StepRing(b.step, w, top, Modifier.fillMaxWidth().height(120.dp))
-            val pad = if (low && small) 52f else top + w * .06f + q * if (b.step == Step.Heat || b.step == Step.Pour) 182 else 98
+            val pad = if (low && small) 52f else top + w * .06f + q * if (b.step == Step.Heat || b.step == Step.Pour || b.step == Step.Ground && b.probe) 182 else 98
             val body = Modifier.fillMaxSize().then(if (low) Modifier.verticalScroll(rememberScrollState()).heightIn(min = h.dp) else Modifier).padding(18.dp, pad.dp, 18.dp, 16.dp)
             Column(body) {
                 if (!low) Spacer(Modifier.weight(1f))
@@ -79,6 +81,7 @@ fun BrewHolder.actions(leave: () -> Unit) = object : BrewActions {
                 f.second?.let { SecondLine(it, w, h, f.dimSecond); Spacer(Modifier.weight(1f)) }
                     // its room is there before the first pour too, or the large number would jump up just then
                     ?: if (b.step == Step.Pour) { Box(Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics { }) { SecondLine("*0*s", w, h, false) }; Spacer(Modifier.weight(1f)) } else Unit
+                f.warm?.let { Kettle(it, small); Spacer(Modifier.weight(1f)) }
                 if (f.fields.isNotEmpty()) Fields(f.fields, w - 48)
                 Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(if (small) 6.dp else 8.dp)) { Extra(b, bags, askEmpty, small, on) }
                 if (low) { Spacer(Modifier.height(14.dp)); Spacer(Modifier.weight(1f)) }
@@ -95,7 +98,7 @@ fun BrewHolder.actions(leave: () -> Unit) = object : BrewActions {
         }
     }
 }
-private val MUTED = Color(0xFFB4B2AF)
+private val MUTED = Color(0xFFB4B2AF); /** The water's blue on the dial. */ private val READY = Color(0xFF79B8FF)
 
 /** What was weighed, below the scale's own number while it's lifted off. It takes no room, so nothing moves when it comes and goes. */
 @Composable fun Kept(text: String, step: Int, modifier: Modifier = Modifier) = Row(modifier.wrapContentHeight(Alignment.Top, unbounded = true).clearAndSetSemantics { contentDescription = "Weighed $text g" }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
@@ -140,6 +143,13 @@ private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_
         T(if (':' in value) value else value.padStart(3), size, if (dim) C.dim else C.ink, W5, Modifier.alignByBaseline(), Mono, height = 1.05)
         T(rest, 18, MUTED, modifier = Modifier.alignByBaseline(), lines = 1)
     }
+}
+@Composable private fun Kettle(w: Warm, small: Boolean) = Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "Water ${w.degrees} °C, ${w.word.replace("*", "")}" }, horizontalAlignment = Alignment.CenterHorizontally) {
+    Row(horizontalArrangement = Arrangement.spacedBy(if (small) 11.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Ic(STEP_ICONS[Step.Heat.place()], if (small) 34 else 42, STEP_COLORS[Step.Heat.place()])
+        T(unit("${w.degrees}", "°C", (if (small) 19 else 23).sp), if (small) 52 else 66, if (w.ready) READY else C.ink, W5, font = Mono, height = 1.0, spacing = -.05, lines = 1)
+    }
+    T(stars(w.word), if (small) 18 else 21, MUTED, height = 1.3)
 }
 @Composable private fun Fields(l: List<Field>, room: Float) {
     val m = rememberTextMeasurer(); val d = LocalDensity.current

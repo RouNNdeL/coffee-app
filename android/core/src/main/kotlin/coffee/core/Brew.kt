@@ -56,9 +56,22 @@ import kotlin.math.roundToInt
         target - now >= 2 -> Heat.Under
         else -> Heat.Ready
     }
-    private companion object { const val WINDOW = 10_000L; const val FALL = 3 }
+    /** What's worth an alert now, and wasn't yet with the reading before, [was]. */
+    fun alert(was: Kettle, target: Int): Alert? {
+        val s = state(target); val before = was.state(target)
+        return when {
+            top >= BOIL && was.top < BOIL -> Alert.Boil
+            s == Heat.Ready && before != Heat.Ready && before != Heat.Under -> Alert.Ready
+            // by the lowest so far: back and forth between two degrees is one alert
+            s == Heat.Cooling && low <= target + 1 && was.low > target + 1 -> Alert.Near
+            else -> null
+        }
+    }
+    private companion object { const val WINDOW = 10_000L; const val FALL = 3; const val BOIL = 100 }
 }
 enum class Heat { Missing, Heating, Cooling, Ready, Under }
+/** The water: at 100 °C, one degree above the target on the way down, at the target. */
+enum class Alert { Boil, Near, Ready }
 
 /** The water mixed: what's wanted is in [Brew.strength]. [strength] is what it became. */
 @Serializable data class Mixed(val tenths: Int, val strength: Int, val leftover: Boolean = false)

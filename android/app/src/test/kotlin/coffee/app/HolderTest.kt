@@ -28,10 +28,10 @@ class HolderTest {
         val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), Db::class.java).allowMainThreadQueries().setQueryExecutor { it.run() }.setTransactionExecutor { it.run() }.build()
         val bg = t.backgroundScope
         val repo = Repo(db, bg, now); val dot = FakeDot(bg, now); val bbq = FakeThermo()
-        val file = File(dir.root, "brew.json"); var ready = 0; var undone = 0; val saved = mutableListOf<BrewRow>()
+        val file = File(dir.root, "brew.json"); val alerts = mutableListOf<Alert>(); var undone = 0; val saved = mutableListOf<BrewRow>()
         var life = CoroutineScope(bg.coroutineContext + SupervisorJob(bg.coroutineContext[Job]))
         lateinit var scale: Scale; lateinit var splitter: Splitter
-        fun make(): BrewHolder { scale = Scale(dot, life, now); splitter = Splitter(repo, scale, life); return BrewHolder(repo, scale, Thermometer(bbq, life), file, life, now, { saved += it }, { ready++ }, { undone++ }) }
+        fun make(): BrewHolder { scale = Scale(dot, life, now); splitter = Splitter(repo, scale, life); return BrewHolder(repo, scale, Thermometer(bbq, life), file, life, now, { saved += it }, { alerts += it }, { undone++ }) }
         var h = make(); var coffee = 0L; var bag = 0L
         val b get() = h.brew.value!!
 
@@ -60,9 +60,10 @@ class HolderTest {
 
     @Test fun `a whole brew, from the bag to the summary`() = kitchen {
         bbq.there = true; open(); toHeat()
-        listOf(60, 98, 99, 97, 94).forEach { bbq.temp(it); wait(20.0) }; assertEquals(0, ready); bbq.temp(93); wait(20.0); bbq.temp(92); wait(1.0); assertEquals(1, ready)
+        listOf(60, 98, 99).forEach { bbq.temp(it); wait(20.0) }; assertEquals(emptyList<Alert>(), alerts); listOf(100, 99, 100, 99, 97, 96, 95).forEach { bbq.temp(it); wait(20.0) }; assertEquals(listOf(Alert.Boil), alerts); assertEquals(93, b.target)
+        listOf(94, 95, 94).forEach { bbq.temp(it); wait(20.0) }; assertEquals("once", listOf(Alert.Boil, Alert.Near), alerts); bbq.temp(93); wait(20.0); bbq.temp(92); wait(1.0); assertEquals(listOf(Alert.Boil, Alert.Near, Alert.Ready), alerts)
         // the probe is taken out for pouring
-        listOf(90, 87, 85, 82, 80, 77, 75, 73, 71).forEach { bbq.temp(it); wait(1.0) }; assertEquals(92, b.kettle.now); assertEquals(1, ready)
+        listOf(90, 87, 85, 82, 80, 77, 75, 73, 71).forEach { bbq.temp(it); wait(1.0) }; assertEquals(92, b.kettle.now); assertEquals(3, alerts.size)
         next(); put(180.0); tare(); put(194.8); next(); put(520.0, 4.0)
         assertEquals(148, b.pourDose); assertEquals(Phase.Armed, b.track!!.phase); assertEquals("0", b.face(now(), true).number)
         pour(45.0); until(33.0); pour(44.0); until(64.0); pour(134.0); until(125.0); dot.load = 0.0; wait(4.0)

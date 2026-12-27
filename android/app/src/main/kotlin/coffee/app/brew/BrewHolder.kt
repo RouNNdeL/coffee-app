@@ -16,7 +16,7 @@ import java.io.File
 class BrewHolder(
     private val repo: Repo, private val scale: Scale, private val thermo: Thermometer, private val file: File,
     private val scope: CoroutineScope, private val now: () -> Long = System::currentTimeMillis,
-    private val onSaved: (BrewRow) -> Unit = {}, private val onReady: () -> Unit = {}, private val onUndone: (Long) -> Unit = {},
+    private val onSaved: (BrewRow) -> Unit = {}, private val onWater: (Alert) -> Unit = {}, private val onUndone: (Long) -> Unit = {},
 ) {
     private val _brew = MutableStateFlow<Brew?>(null)
     val brew: StateFlow<Brew?> = _brew
@@ -80,10 +80,9 @@ class BrewHolder(
     private fun temperature(t: Int?) {
         val b = _brew.value ?: return
         if (b.step == Step.Done || b.step == Step.Start) return
-        val was = b.kettle.state(b.target)
         val n = if (t == null) (if (b.probe) b.thermometer(null, now()) else return) else b.thermometer(t, now())
         set(n, quiet = true)
-        if (n.step in listOf(Step.Heat, Step.Ground) && n.kettle.state(n.target) == Heat.Ready && was != Heat.Ready && was != Heat.Under) onReady()
+        if (n.step in listOf(Step.Heat, Step.Ground)) n.kettle.alert(b.kettle, n.target)?.let(onWater)
     }
     private fun lost() { val b = _brew.value ?: return; if (b.step == Step.Pour) { tracker?.lost(now()); pour(b) } }
     private fun tick() { val b = _brew.value ?: return; val t = tracker ?: return; if (b.step == Step.Pour) { t.tick(now()); if (t.track != b.track) pour(b) } }

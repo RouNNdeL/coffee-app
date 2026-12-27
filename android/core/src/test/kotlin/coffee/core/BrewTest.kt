@@ -125,6 +125,20 @@ class BrewTest {
         assertEquals("target, no thermometer", c.temps(93).thermometer(null, 0).f().sub)
     }
 
+    @Test fun `the kettle beside the ground coffee`() {
+        fun f(vararg t: Int) = dosed.next().temps(*t).next().f()
+        f(98, 99, 98, 95).run { assertEquals(Warm(95, "cooling", false), warm); assertEquals(2, rings.size); assertEquals(95.0, rings[1].value, 0.0); assertEquals(listOf(93.0), rings[1].marks); assertTrue(fields.isEmpty()) }
+        assertEquals(Warm(93, "ready", true), f(98, 99, 98, 93).warm); assertEquals(Warm(90, "*3°* under", false), f(98, 99, 98, 90).warm); assertEquals(Warm(60, "heating", false), f(22, 60).warm)
+        dosed.next().next().f().run { assertNull(warm); assertEquals(1, rings.size) }
+        assertEquals("the same ring as while heating", dosed.next().temps(98, 99, 98, 95).f().rings[0], f(98, 99, 98, 95).rings[1])
+    }
+    @Test fun `alerts at the boil, a degree before the target, and at it`() {
+        fun alerts(target: Int, vararg t: Int): List<Pair<Int, Alert>> { var k = Kettle(); return t.withIndex().mapNotNull { (i, x) -> val n = k.read(x, target, i * 60_000L); val a = n.alert(k, target); k = n; a?.let { x to it } } }
+        assertEquals(listOf(100 to Alert.Boil, 97 to Alert.Near, 96 to Alert.Ready), alerts(96, 22, 60, 99, 100, 100, 99, 100, 99, 98, 97, 98, 97, 96, 95))
+        assertEquals("a boil that only reads 99", listOf(97 to Alert.Near, 96 to Alert.Ready), alerts(96, 22, 98, 99, 98, 97, 96))
+        assertEquals("past both at once", listOf(100 to Alert.Boil, 93 to Alert.Ready), alerts(93, 100, 99, 97, 93))
+        assertEquals("not on the way up", listOf(100 to Alert.Boil), alerts(80, 22, 79, 80, 81, 100))
+    }
     /** A second between two readings. */
     private fun Brew.each(vararg t: Int) = t.fold(this) { b, x -> b.thermometer(x, (b.kettle.recent.lastOrNull()?.at ?: 0) + 1000) }
     @Test fun `a probe taken out of the kettle doesn't change the water's temperature`() {
