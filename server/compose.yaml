@@ -1,24 +1,26 @@
-# Coffee server. Put this file and coffee-server.jar in one folder, then: docker compose up -d
+# Coffee server. See README.md for the two files and the folder it needs, then: docker compose up -d
 services:
   coffee:
-    image: eclipse-temurin:21-jre-alpine
+    image: ghcr.io/OWNER/coffee-server:latest
     container_name: coffee
-    command: ["java", "-Xmx256m", "-jar", "/coffee-server.jar"]
+    # who owns ./data, ./secret and ./gemini.key: see id -u and id -g
+    user: "1000:1000"
     environment:
-      DATA: /data
-      # the key for Gemini stands in gemini.key, alone in the file; without one, bags and pages are read by the phone only
-      KEY_FILE: /gemini.key
       MODEL: gemini-3-flash-preview
       TZ: Poland
     ports:
       - "8420:8420"
     volumes:
-      - ./coffee-server.jar:/coffee-server.jar:ro
       - ./data:/data
-      - ./gemini.key:/gemini.key:ro
+      - ./secret:/run/secrets/secret:ro
+      - ./gemini.key:/run/secrets/gemini:ro
     read_only: true
     tmpfs:
       - /tmp
+    cap_drop:
+      - ALL
     security_opt:
       - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 200
     restart: unless-stopped

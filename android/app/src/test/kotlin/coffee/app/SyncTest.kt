@@ -43,6 +43,11 @@ class SyncTest {
         // what a phone had before a restore is kept on it
         a.server.sync(); a.wait(Sync.Ask::class.java); a.busy = true; a.server.takeServer().join(); assertEquals("not during a brew", 5, a.db.copy().coffees.size); a.busy = false; a.server.takeServer().join(); assertEquals(1, a.db.copy().coffees.size); assertEquals(5, json.decodeFromString<Copy>(File(a.files, "before-restore.json").readText()).coffees.size)
     }
+    @Test fun `a server with a secret`() = runBlocking { nas = lazyOf(serve(store, 0, secret = "correct-horse-battery")); val a = Phone("a"); a.repo.addCoffee(Coffee(name = "One"), 2500, null, null); a.coffees(1); a.connect(); assertEquals(Sync.Locked(false), a.wait(Sync.Locked::class.java))
+        a.server.unlock("not this one"); assertEquals(Sync.Locked(true), withTimeout(5000) { a.server.state.first { it == Sync.Locked(true) } }); a.server.unlock("nor-this-one"); withTimeout(5000) { a.server.state.first { it == Sync.Looking }; a.server.state.first { it == Sync.Locked(true) } }; assertEquals(0, store.about().coffees)
+        a.server.unlock(" correct-horse-battery "); a.wait(Sync.Done::class.java); assertEquals(1, store.about().coffees); assertNotNull(a.server.read(Ask("2026-12-27", page = listOf("x"))))
+        // another server never hears the first one's secret
+        a.server.disconnect(); a.connect(); assertEquals(Sync.Locked(false), a.wait(Sync.Locked::class.java)) }
     @Test fun `away from home, and an empty server`() = runBlocking {
         val a = Phone("a"); a.repo.addCoffee(Coffee(name = "One"), 2500, null, null); a.coffees(1); a.connect(); a.wait(Sync.Done::class.java); val port = nas.value.address.port
         nas.value.stop(0); a.repo.addCoffee(Coffee(name = "Two"), 2500, null, null); a.coffees(2); a.server.sync(); assertTrue((a.server.state.value as Sync.Away).at > 0)

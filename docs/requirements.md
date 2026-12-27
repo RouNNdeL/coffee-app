@@ -408,7 +408,7 @@ Agreed with the user on 27 Dec, mock-up in `docs/mockups/two`. Two for now, made
 - If the phone and the server never had a copy in common and both have data, nothing is overwritten: Settings, Server asks which one to keep. An empty phone takes what the server has. What was on the phone before a choice is kept in a file.
 - Until version 1.0 nothing is converted (26 Dec, the user): when what's stored changes, the app starts empty and older copies can't be read. The server's copy is never replaced without asking then.
 - Several phones (27 Dec, the user: "One household shared coffee"). Each remembers the last copy it had in common with the server. If both have changed since, the phone puts the changes together, field by field; the later one wins when it's the same field. Grams taken from one bag on two phones both count. What's thrown away on one phone and brewed on the other stays. Not during a brew or a split. While the app is open it asks the server every 5 seconds whether there's something new.
-- No password, because it's only reachable at home and through the VPN. (proposed)
+- One shared secret for the whole household (27 Dec, the user). The server doesn't start without one and says nothing without it; the app asks for it once after the address. It comes as an image from ghcr.io, built by GitHub after all checks pass.
 - The server asks the model to read websites and bags; camera and page text are collected on the phone.
 
 ## 8. Later

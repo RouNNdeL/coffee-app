@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only the library and where the server is. Not what the browser keeps. -->
+<!-- Only the library, and where the server is with its secret. Not what the browser keeps. To Google only when it can't read it: that takes a screen lock. -->
 <data-extraction-rules>
-    <cloud-backup>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
         <include domain="database" path="." />
         <include domain="sharedpref" path="server.xml" />
     </cloud-backup>

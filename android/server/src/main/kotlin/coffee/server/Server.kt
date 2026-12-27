@@ -8,6 +8,7 @@ import java.io.File
 import java.net.InetSocketAddress
 import java.nio.channels.FileChannel
 import java.nio.file.*
+import java.security.MessageDigest
 import java.time.*
 import java.util.concurrent.Executors
 
@@ -47,10 +48,10 @@ class Store(private val dir: File, private val now: () -> Instant = Instant::now
     }
 }
 
-/** GET /about, GET and PUT /copy, POST /read, GET /rate, and a small page for people. */
-fun serve(store: Store, port: Int, gemini: Gemini = Gemini({ null }), rates: Rates = Rates()): HttpServer = HttpServer.create(InetSocketAddress(port), 0).apply {
+/** GET /about, GET and PUT /copy, POST /read, GET /rate, and a small page for people. All of it only for who knows the [secret]. Null: for everyone, in tests. */
+fun serve(store: Store, port: Int, gemini: Gemini = Gemini({ null }), rates: Rates = Rates(), secret: String? = null): HttpServer = HttpServer.create(InetSocketAddress(port), 0).apply {
     executor = Executors.newVirtualThreadPerTaskExecutor()
-    createContext("/") { x -> val t = System.nanoTime(); var note = ""; try { answer(store, gemini, rates, x) { note = ", $it" } } catch (e: Exception) { System.err.println("${x.requestMethod} ${x.requestURI.path}: $e"); runCatching { x.send(500, "text/plain", "Something went wrong, see the log\n") } } finally { x.close(); if (x.requestURI.path != "/about" || x.responseCode != 200) println(line(store, x, (System.nanoTime() - t) / 1_000_000) + note) } }
+    createContext("/") { x -> val t = System.nanoTime(); var note = ""; try { if (x.requestURI.path == "/health") x.send(200, "text/plain", "ok\n") else if (secret != null && !x.knows(secret)) x.refuse() else answer(store, gemini, rates, x) { note = ", $it" } } catch (e: Exception) { System.err.println("${x.requestMethod} ${x.requestURI.path}: $e"); runCatching { x.send(500, "text/plain", "Something went wrong, see the log\n") } } finally { x.close(); if (x.requestURI.path !in setOf("/about", "/health") || x.responseCode != 200) println(line(store, x, (System.nanoTime() - t) / 1_000_000) + note) } }
     start()
 }
 /** Who asked for what, and how it went. A refused copy also says what each side has. */
@@ -58,6 +59,16 @@ private fun line(store: Store, x: HttpExchange, ms: Long): String { val put = x.
     val path = x.requestURI.path.filter { !it.isISOControl() }.take(80); val on = x.requestHeaders.getFirst("Based-On").orEmpty().filter { it.isLetterOrDigit() }.take(8)
     return "${x.remoteAddress.address.hostAddress} ${x.requestMethod} $path ${x.responseCode} ${ms}ms" + if (a != null) ", has ${a.coffees} coffees, ${a.brews} brews, ${a.rev.take(8)}" + (if (x.responseCode == 409) ", phone knew ${on.ifEmpty { "none" }}" else "") else "" }
 private const val LIMIT = 100L shl 20
+/** The app sends it as it is. A browser asks for a name too, which can be anything. */
+private fun HttpExchange.knows(secret: String): Boolean { val (how, what) = requestHeaders.getFirst("Authorization").orEmpty().trim().split(' ', limit = 2).let { it[0].lowercase() to it.getOrElse(1) { "" }.trim() }
+    val said = when (how) { "bearer" -> what; "basic" -> runCatching { java.util.Base64.getDecoder().decode(what).decodeToString() }.getOrNull()?.substringAfter(':', "").orEmpty(); else -> return false }
+    // takes as long for a nearly right one as for a wrong one
+    return MessageDigest.isEqual(sha(said), sha(secret)) }
+private fun sha(s: String) = MessageDigest.getInstance("SHA-256").digest(s.toByteArray())
+/** Who guesses has to wait. */
+private fun HttpExchange.refuse() { if (requestHeaders.getFirst("Authorization") != null) Thread.sleep(1000); responseHeaders.add("WWW-Authenticate", "Basic realm=\"Coffee\", charset=\"UTF-8\""); send(401, "text/plain", "Needs the secret\n") }
+/** What's in [f], if it's long enough not to be guessed. */
+fun secret(f: File): String? = f.takeIf { it.isFile }?.readText()?.trim()?.takeIf { s -> s.length >= 16 && s.none { it.isWhitespace() || it.isISOControl() || it.code > 126 } }
 private fun answer(store: Store, gemini: Gemini, rates: Rates, x: HttpExchange, note: (String) -> Unit) {
     val path = x.requestURI.path; val m = x.requestMethod; val about = { Json.encodeToString(About.serializer(), store.about().copy(model = if (gemini.ready) gemini.model else "")) }
     when {
@@ -92,6 +103,7 @@ fun main() {
     System.setProperty("sun.net.httpserver.maxReqTime", "60")
     val dir = File(System.getenv("DATA") ?: "data"); val port = System.getenv("PORT")?.toInt() ?: 8420
     if (!dir.isDirectory && !dir.mkdirs() || !dir.canWrite()) { System.err.println("Can't write to ${dir.absolutePath}"); kotlin.system.exitProcess(1) }
+    val lock = File(System.getenv("SECRET_FILE") ?: "secret"); val secret = secret(lock) ?: run { System.err.println("No secret in ${lock.absolutePath}. It has to be alone in that file, at least 16 letters and digits. To make one: openssl rand -hex 16"); kotlin.system.exitProcess(1) }
     val gemini = Gemini(Gemini.fromFile(File(System.getenv("KEY_FILE") ?: "gemini.key")), System.getenv("MODEL")?.ifBlank { null } ?: Gemini.MODEL)
-    val s = serve(Store(dir), port, gemini); Runtime.getRuntime().addShutdownHook(Thread { s.stop(2) }); println("Coffee server on port $port, data in ${dir.absolutePath}, ${if (gemini.ready) gemini.model else "no Gemini key yet"}")
+    val s = serve(Store(dir), port, gemini, secret = secret); Runtime.getRuntime().addShutdownHook(Thread { s.stop(2) }); println("Coffee server on port $port, data in ${dir.absolutePath}, ${if (gemini.ready) gemini.model else "no Gemini key yet"}")
 }

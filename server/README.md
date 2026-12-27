@@ -2,17 +2,22 @@
 
 Keeps a copy of everything in the app. The phone works without it and sends its data whenever something changed and the server can be reached.
 
-1. Put `compose.yaml` and `coffee-server.jar` in one folder on the NAS.
-2. `touch gemini.key && chmod 600 gemini.key`, and put the key from https://aistudio.google.com/api-keys in it if you want Gemini to read pages and bags. Then `docker compose up -d`
-3. Open `http://<nas>:8420` in a browser: it says "Nothing here yet".
-4. In the app: Settings, Server, enter `<nas>:8420`.
+1. Put `compose.yaml` in a folder on the NAS. In it, set `OWNER` to the GitHub name, and `user:` to yours (`id -u`, `id -g`).
+2. In that folder: `mkdir data`, then `(umask 077; openssl rand -hex 16 > secret; touch gemini.key)`. For Gemini to read pages and bags, put the key from https://aistudio.google.com/api-keys in `gemini.key`.
+3. If the image is private: `docker login ghcr.io` with a token that can only read packages.
+4. `docker compose up -d`. `docker compose logs` says where it listens.
+5. In the app: Settings, Server, enter `<nas>:8420`, then the secret (`cat secret`). In a browser it's the password; the name can be anything.
 
-There is no password: anyone in your network can read the data. Don't open the port to the internet, use the VPN.
+**The secret** is all that protects the data, and the server doesn't start without one. Over plain http it can be read on the way, so don't open the port to the internet: use the VPN, or put https in front and enter the full `https://` address. A new secret: change the file, `docker compose restart`, and enter it on every phone.
 
 **Data:** `data/copy.json` is the newest copy, `data/older/` holds the earlier ones (the last 20, one a day for a month, one a month for good). Backing up `data` backs up everything.
 
-**A new or empty phone:** enter the address; the app offers to restore.
+**Moving from another server:** copy its `data` folder before the first start.
+
+**A new or empty phone:** enter the address and the secret; the app offers to restore.
 
 **Going back to an earlier copy:** stop the server, copy the file from `data/older/` over `data/copy.json`, start it again. The app then asks which one to keep.
 
-**Building it:** `./dev gradle -p android :server:serverJar`, the file is in `android/server/build/libs/`.
+**Updating:** `docker compose pull && docker compose up -d`. Every push to main that passes the checks makes a new image, tagged `latest`, with the app's version, and with the commit. When the middle number of the version goes up (0.10 to 0.11), update the app and the server together.
+
+**Building it by hand:** `./dev gradle -p android :server:serverJar`, then `docker build -f server/Dockerfile android/server/build/libs`.

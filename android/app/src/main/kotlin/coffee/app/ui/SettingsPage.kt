@@ -23,7 +23,7 @@ import coffee.core.*
 import java.time.*
 
 data class Device(val name: String, val link: Link, /** The last one known. */ val battery: Charge?, val connect: (Boolean) -> Unit)
-class ServerLine(val address: String, val state: Sync, val today: LocalDate, val busy: Boolean, val connect: (String) -> Unit, val disconnect: () -> Unit, val keepPhone: () -> Unit, val takeServer: () -> Unit, val retry: () -> Unit)
+class ServerLine(val address: String, val state: Sync, val today: LocalDate, val busy: Boolean, val connect: (String) -> Unit, val unlock: (String) -> Unit, val disconnect: () -> Unit, val keepPhone: () -> Unit, val takeServer: () -> Unit, val retry: () -> Unit)
 private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp to "1.3.0, 1.3.1, 1.3.2, 1.4.0", Grinder.C40 to "23, 24, 25", Grinder.KUltra to "7.4, 7.5, 7.6", Grinder.Encore to "21, 22, 23", Grinder.K6 to "89, 90, 91")
 
 /** One box per group, a line per setting. A tap folds the setting out in place, one at a time. */
@@ -99,16 +99,18 @@ private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp t
 private fun time(at: Long, today: LocalDate) = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).let { if (it.toLocalDate() == today) "%d:%02d".format(it.hour, it.minute) else it.toLocalDate().short(today) }
 @Composable private fun ServerState(s: ServerLine) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { val x = s.state
     Lamp(when (x) { is Sync.Done -> C.good; Sync.Off, is Sync.Away -> C.off; else -> C.rate })
-    T(when (x) { Sync.Off -> "Off"; Sync.Looking -> "Looking"; is Sync.Done -> "Saved ${time(x.at, s.today)}"; is Sync.Away -> if (x.at > 0) "Last ${time(x.at, s.today)}" else "Not found"; is Sync.Ask -> "Choose"; is Sync.Trouble -> "Problem" }, 16, C.label) }
+    T(when (x) { Sync.Off -> "Off"; Sync.Looking -> "Looking"; is Sync.Done -> "Saved ${time(x.at, s.today)}"; is Sync.Away -> if (x.at > 0) "Last ${time(x.at, s.today)}" else "Not found"; is Sync.Ask -> "Choose"; is Sync.Trouble -> "Problem"; is Sync.Locked -> "Secret" }, 16, C.label) }
 @OptIn(ExperimentalFoundationApi::class)
 @Composable private fun ServerBody(s: ServerLine) { val x = s.state
     if (s.address.isEmpty()) return WordInput("nas or 192.168.1.20", 200, Server::address) { s.connect(it) }
     Row(Modifier.fillMaxWidth().padding(5.dp, 2.dp, 4.dp, 0.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { T(s.address.substringAfter("://"), 17, weight = W5)
-            T(when (x) { Sync.Off, Sync.Looking -> "Looking"; is Sync.Done -> "Saved ${time(x.at, s.today)}"; is Sync.Away -> if (x.at > 0) "Can't be reached now, last saved ${time(x.at, s.today)}" else "Can't be reached"; is Sync.Ask -> "Has other data than this phone"; is Sync.Trouble -> x.text }, 15, C.label, height = 1.25, modifier = Modifier.padding(top = 3.dp)) }
+            T(when (x) { Sync.Off, Sync.Looking -> "Looking"; is Sync.Done -> "Saved ${time(x.at, s.today)}"; is Sync.Away -> if (x.at > 0) "Can't be reached now, last saved ${time(x.at, s.today)}" else "Can't be reached"; is Sync.Ask -> "Has other data than this phone"; is Sync.Trouble -> x.text; is Sync.Locked -> if (x.wrong) "That’s not its secret" else "Asks for its secret" }, 15, C.label, height = 1.25, modifier = Modifier.padding(top = 3.dp)) }
         if (x is Sync.Away || x is Sync.Trouble) Small("Try again", color = C.key) { s.retry() }
         Small("Disconnect", color = C.key) { s.disconnect() }
     }
+    if (x is Sync.Locked) { val into = remember { BringIntoViewRequester() }; LaunchedEffect(Unit) { into.bringIntoView() }
+        Box(Modifier.bringIntoViewRequester(into).padding(bottom = 14.dp)) { WordInput("Secret", 200, { it.trim().ifEmpty { null } }) { s.unlock(it) } } }
     if (x is Sync.Ask) { val into = remember { BringIntoViewRequester() }; LaunchedEffect(x) { into.bringIntoView() }
         Column(Modifier.bringIntoViewRequester(into).padding(top = 12.dp, bottom = 14.dp), Arrangement.spacedBy(8.dp)) {
         @Composable fun one(title: String, coffees: Int, brews: Int, note: String?, on: () -> Unit) = Row(Modifier.fillMaxWidth().background(C.inner, RoundedCornerShape(15.dp)).padding(14.dp, 11.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {

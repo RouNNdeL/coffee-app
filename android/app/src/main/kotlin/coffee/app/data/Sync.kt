@@ -51,6 +51,8 @@ sealed interface Sync {
     /** The server has something this phone doesn't know. Only the user can say which one counts. */
     data class Ask(val there: About, val coffees: Int, val brews: Int) : Sync
     data class Trouble(val text: String) : Sync
+    /** The server wants its secret. [wrong]: it got one, but not that. */
+    data class Locked(val wrong: Boolean) : Sync
 }
 
 /**
@@ -72,11 +74,13 @@ class Server(private val db: Db, private val repo: Repo, private val kept: Share
     }
 
     fun connect(text: String) { val a = address(text) ?: return; kept.edit(commit = true) { clear(); putString("address", a) }; address.value = a; state.value = Sync.Looking; scope.launch { sync() } }
+    /** What the server asks for before it says anything. */
+    fun unlock(secret: String) { val s = secret.trim(); if (s.isEmpty() || s.any { it.code !in 33..126 }) { state.value = Sync.Locked(true); return }; kept.edit(commit = true) { putString("secret", s) }; state.value = Sync.Looking; scope.launch { sync() } }
     fun disconnect() { kept.edit(commit = true) { clear() }; address.value = ""; model.value = ""; state.value = Sync.Off }
 
     suspend fun sync() = guarded { even(about()) }
     /** Only asks whether there's something new, which is quick. What the user has to look at first is left alone. */
-    private suspend fun look() = guarded { val s = state.value; if (s is Sync.Trouble || busy()) return@guarded
+    private suspend fun look() = guarded { val s = state.value; if (s is Sync.Trouble || s is Sync.Locked || busy()) return@guarded
         val there = about(); if (s is Sync.Ask) { if (there.rev != s.there.rev) even(there) } else if (s !is Sync.Done || there.rev != marks().firstOrNull()) even(there) }
     private suspend fun even(first: About) { var there = first
         repeat(6) {
@@ -125,9 +129,10 @@ class Server(private val db: Db, private val repo: Repo, private val kept: Share
 
     private suspend fun guarded(f: suspend () -> Unit) = one.withLock {
         val a = address.value; if (a.isEmpty()) return@withLock
-        try { f() } catch (e: SerializationException) { state.value = Sync.Trouble("Not a coffee server") } catch (_: IOException) { state.value = Sync.Away(kept.getLong("at", 0)) }
+        try { f() } catch (_: Refused) { state.value = Sync.Locked(kept.contains("secret")) } catch (e: SerializationException) { state.value = Sync.Trouble("Not a coffee server") } catch (_: IOException) { state.value = Sync.Away(kept.getLong("at", 0)) }
         if (address.value != a) state.value = if (address.value.isEmpty()) Sync.Off else Sync.Looking
     }
+    private class Refused : IOException()
     /** One state of everything, and its name. */
     private class Kept(val text: String, val rev: String, val copy: Copy)
     private var last: Kept? = null
@@ -151,9 +156,9 @@ class Server(private val db: Db, private val repo: Repo, private val kept: Share
     private suspend fun call(method: String, path: String, body: String? = null, on: String = "", wait: Int = 20_000): Pair<Int, String> = withContext(Dispatchers.IO) {
         val c = (try { URI(address.value + path).toURL() } catch (e: Exception) { throw IOException(e) }).openConnection() as HttpURLConnection
         try {
-            c.requestMethod = method; c.connectTimeout = 5000; c.readTimeout = wait; c.useCaches = false; c.instanceFollowRedirects = false
+            c.requestMethod = method; kept.getString("secret", null)?.let { c.setRequestProperty("Authorization", "Bearer $it") }; c.connectTimeout = 5000; c.readTimeout = wait; c.useCaches = false; c.instanceFollowRedirects = false
             if (body != null) { val b = body.toByteArray(); c.doOutput = true; c.setRequestProperty("Based-On", on); c.setRequestProperty("Content-Type", "application/json"); c.setFixedLengthStreamingMode(b.size); c.outputStream.use { it.write(b) } }
-            val code = c.responseCode; code to ((if (code < 400) c.inputStream else c.errorStream)?.use { it.readBytes().decodeToString() }.orEmpty())
+            val code = c.responseCode; if (code == 401) throw Refused(); code to ((if (code < 400) c.inputStream else c.errorStream)?.use { it.readBytes().decodeToString() }.orEmpty())
         } finally { c.disconnect() }
     }
     companion object {

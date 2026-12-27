@@ -27,6 +27,17 @@ class ServerTest {
         val names = s.older().map { it.name }; val months = names.map { it.take(7) }.distinct()
         assertEquals("every month since the start", listOf("2027-07", "2027-06", "2027-05", "2027-04", "2027-03", "2027-02", "2027-01", "2026-12"), months); assertTrue("${names.size}", names.size in 40..60); assertTrue(names.take(20).zipWithNext().all { (a, b) -> a > b })
     }
+    @Test fun `nothing without the secret`() { val key = "correct-horse-battery"; Store(dir.root).put(copy(2), ""); val s = serve(Store(dir.root), 0, secret = key); val c = HttpClient.newHttpClient()
+        fun ask(p: String, says: String?, f: HttpRequest.Builder.() -> Unit = {}): HttpResponse<String> = c.send(HttpRequest.newBuilder(URI("http://127.0.0.1:${s.address.port}$p")).apply(f).apply { if (says != null) header("Authorization", says) }.build(), HttpResponse.BodyHandlers.ofString())
+        fun basic(t: String) = "Basic " + java.util.Base64.getEncoder().encodeToString(t.toByteArray())
+        val older = dir.root.resolve("copy.json").readBytes()
+        try { listOf("/", "/about", "/copy", "/older/x", "/rate?from=EUR&to=PLN&day=2026-12-01", "/nothing").forEach { p -> ask(p, null).run { assertEquals(p, 401, statusCode()); assertFalse(body().contains("coffees")); assertTrue(headers().firstValue("WWW-Authenticate").get().startsWith("Basic")) } }
+            listOf("Bearer", "Bearer ", "Bearer $key ".dropLast(2), "Bearer ${key}x", "Bearer ${key.uppercase()}", key, "Basic $key", "Basic !!", basic(key), basic("kris:"), basic("kris:nope")).map { h -> kotlin.concurrent.thread { assertEquals(h, 401, ask("/about", h).statusCode()) } }.forEach { it.join() }
+            assertEquals(401, ask("/copy", "Bearer nope") { PUT(HttpRequest.BodyPublishers.ofByteArray(copy(9))) }.statusCode()); assertArrayEquals(older, Store(dir.root).copy())
+            assertEquals(200, ask("/about", "Bearer $key").statusCode()); assertEquals(200, ask("/copy", "bearer $key").statusCode()); assertTrue("a browser", ask("/", basic("anyone:$key")).body().contains("2 coffees")); assertEquals("ok\n", ask("/health", null).body())
+        } finally { s.stop(0) } }
+    @Test fun `a secret that's any good`() { val f = dir.newFile(); fun of(s: String) = secret(f.apply { writeText(s) })
+        assertEquals("0123456789abcdef", of("0123456789abcdef\n")); listOf("", "short", "0123456789 abcdef", "żółć0123456789abcdef").forEach { assertNull(it, of(it)) }; assertNull(secret(dir.root)); assertNull(secret(dir.root.resolve("none"))) }
     @Test fun `over the network`() {
         val s = serve(Store(dir.root) { now }, 0); val c = HttpClient.newHttpClient(); val at = "http://127.0.0.1:${s.address.port}"
         fun ask(p: String, f: HttpRequest.Builder.() -> Unit = {}): HttpResponse<String> { return c.send(HttpRequest.newBuilder(URI(at + p)).apply(f).build(), HttpResponse.BodyHandlers.ofString()) }
