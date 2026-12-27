@@ -72,6 +72,8 @@ class TeaTest {
     private fun allowed(n: Notification) { assertTrue(n.flags and Notification.FLAG_ONGOING_EVENT != 0); assertFalse(n.extras.getCharSequence(Notification.EXTRA_TITLE).isNullOrEmpty()); assertFalse(n.extras.getBoolean(Notification.EXTRA_COLORIZED)); assertNull(n.contentView); assertNull(n.bigContentView); assertEquals(0, n.flags and Notification.FLAG_GROUP_SUMMARY)
         Channels.create(c); assertTrue(c.getSystemService(NotificationManager::class.java).getNotificationChannel(n.channelId).importance > NotificationManager.IMPORTANCE_MIN) }
     @Test fun `the alarm is planned and taken back`() { val a = Shadows.shadowOf(c.getSystemService(AlarmManager::class.java)); TeaReceiver.plan(c, 5_000); TeaReceiver.plan(c, 9_000); assertEquals(1, a.scheduledAlarms.size); TeaReceiver.plan(c, null); assertEquals(0, a.scheduledAlarms.size) }
+    @Test fun `two and three beeps`() { fun count(b: ShortArray) = b.toList().chunked(441).map { p -> p.any { it > 5000 } }.zipWithNext().count { (x, y) -> !x && y } + if (b.take(441).any { it > 5000 }) 1 else 0
+        assertEquals(2, count(Bell.beeps(2, .1))); assertEquals(3, count(Bell.beeps(3, .1))); assertEquals(1, count(Bell.beep())); listOf(Bell.beeps(2, .1), Bell.beeps(3, .1), Bell.beep()).forEach { assertTrue("ends quietly", it.takeLast(2000).all { x -> x.toInt() == 0 }) } }
     @Test fun `the bell`() { val b = Bell.beeps(); assertEquals(48510, b.size); assertEquals(0, b.last().toInt()); assertTrue(b.max() in 20000..22000); assertTrue(b.take(100).zipWithNext().all { (x, y) -> kotlin.math.abs(x - y) < 4000 }) }
 }
 

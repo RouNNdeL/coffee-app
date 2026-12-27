@@ -4,8 +4,6 @@ import androidx.core.content.edit
 import android.app.Application
 import android.content.Context
 import android.content.Intent
-import android.os.VibrationEffect
-import android.os.Vibrator
 import coffee.app.ble.*
 import coffee.app.brew.*
 import coffee.app.data.*
@@ -39,7 +37,7 @@ class CoffeeApp : Application() {
         val bell = Bell(this)
         holder = BrewHolder(repo, scale, thermometer, File(filesDir, "brew.json"), scope,
             onSaved = { row -> reminder.plan(row, repo.library.value.coffee(row.coffeeId)?.coffee?.name.orEmpty(), repo.library.value.settings.reminderMin) },
-            onWater = { if (it == Alert.Ready) getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 180, 120, 180), -1)) else bell.once(it == Alert.Boil) }, onUndone = { reminder.cancel(it) })
+            onWater = { bell.once(when (it) { Alert.Boil -> 0; Alert.Near -> 2; Alert.Ready -> 3 }) }, onUndone = { reminder.cancel(it) })
         tea = TeaHolder(scale, thermometer, getSharedPreferences("tea", MODE_PRIVATE), File(filesDir, "tea.json"), scope, alarm = { TeaReceiver.plan(this, it) }, bell = bell::ring)
         server = Server(db, repo, kept, scope, filesDir, { holder.brew.value != null || splitter.state.value != null })
         scope.launch { repo.prepare(); repo.library.first { it.loaded }; holder.resume() }

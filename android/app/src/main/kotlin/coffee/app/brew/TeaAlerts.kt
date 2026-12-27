@@ -61,10 +61,11 @@ class Bell(private val c: Context) {
         shake?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 130, 90, 130, 750), 0), VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
         play(beeps(), true)
     }
-    /** Once: one [long] beep, or two short ones. */
-    fun once(long: Boolean) {
-        ring(false); c.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(if (long) longArrayOf(0, 600) else longArrayOf(0, 130, 90, 130), -1), VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
-        play(if (long) beep() else beeps(), false)
+    /** Once: [short] beeps, or a long one for 0. */
+    fun once(short: Int) {
+        ring(false); val shake = if (short == 0) longArrayOf(0, 600) else LongArray(2 * short) { if (it == 0) 0 else if (it % 2 == 1) 130 else 90 }
+        c.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(shake, -1), VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
+        play(if (short == 0) beep() else beeps(short, .1), false)
     }
     private fun play(pcm: ShortArray, again: Boolean) {
         sound = runCatching {
@@ -77,7 +78,7 @@ class Bell(private val c: Context) {
         private const val RATE = 44100
         private fun tone(s: Double, x: Double, length: Double) = if (x < 0 || x > length) 0.toShort() else (sin(2 * PI * 1760 * s) * min(1.0, min(x, length - x) / .005) * 22000).toInt().toShort()
         fun beep() = ShortArray(RATE * 7 / 10) { i -> val s = i.toDouble() / RATE; tone(s, s, .6) }
-        /** 1.1 seconds: beep, beep, quiet. The ends are soft, or they would click. */
-        fun beeps() = ShortArray(RATE * 11 / 10) { i -> val s = i.toDouble() / RATE; val x = if (s < .2) s else s - .22; tone(s, x, .13) }
+        /** Beep, beep, and [quiet] seconds after them. The ends are soft, or they would click. */
+        fun beeps(n: Int = 2, quiet: Double = .75) = ShortArray((RATE * (n * .22 - .09 + quiet)).roundToInt()) { i -> val s = i.toDouble() / RATE; tone(s, s - .22 * min(n - 1, (s / .22).toInt()), .13) }
     }
 }
