@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Two people, one brew</title>
-<meta name="claude:search" content="A tappable phone mock-up of a coffee brewing diary shared by two people. Four ways to show both ratings of one brew, in the list of brews and on a brew's own page, with a filter by person and the first start on a second phone. Dark screens with orange circles.">
+<html lang="en"><head><meta charset="utf-8"><title>Someone else's brews</title>
+<meta name="claude:search" content="A tappable phone mock-up of a coffee brewing diary shared by two people. The other person's brews have a page of their own, read only, and Join adds one to your own brews with your own rating. Two ways to reach that page.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <style>
@@ -80,6 +80,10 @@ h3{font-size:15px;font-weight:400;color:var(--mut);margin:0 0 7px}.next{border-t
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:24px}.opts>*{min-height:58px;background:var(--tile);border-radius:16px;padding:9px 14px;font-weight:500;display:flex;align-items:center;gap:12px;font-size:16px}.opts [aria-pressed=true],.names [aria-pressed=true]{background:var(--ink);color:#111}h2{font-size:21px;margin-bottom:10px}
 .foot{grid-template-columns:1fr!important;border:0}.foot button:disabled{background:var(--press);color:var(--off)}
 nav button{white-space:nowrap}label input:focus-visible{outline:0}label:focus-within{border-color:var(--ink)}.grp svg.go{width:20px;height:20px}.two4+*,.cc:has(.her:not(:last-child))+.tx{margin-left:9px}.cc:has(.two1 .c+.c)+.tx{margin-left:3px}
+.bar button:disabled{color:var(--off)}.bar .quiet{color:var(--mut);font-weight:400}.t2{padding-top:0}.t2>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.top .chip{padding:0 12px}
+.in2{margin:2px 0 24px}.in2 .go{margin-left:auto;transform:none;border:0;width:20px;height:20px;margin-right:0}
+.tabs{position:absolute;inset:auto 0 0;height:76px;background:#000;display:grid;grid-template-columns:repeat(4,1fr);font-size:14px;color:var(--mut)}.tabs span{display:grid;justify-items:center;align-content:center;gap:4px}.tabs .y{color:var(--ink)}
+#pop.mid{top:50%;transform:translateY(-50%);animation:none}#pop .b{justify-content:center}
 .names{display:grid;gap:9px;margin-bottom:26px}.names button{min-height:68px;border-radius:18px;background:var(--tile);padding:0 18px;font-size:20px;font-weight:600}
 </style></head><body>
 <nav id="nav"></nav><main id="ph"></main>
@@ -111,59 +115,51 @@ const tastes={Sour:'like lemon',Bitter:'like burnt toast',Dry:'like strong tea',
 const K='Kenya Kiambu Gititu Peaberry',E='Ethiopia Guji Shakiso Natural Anaerobic',o=(r,w=[],n='')=>({r,w,n});
 /* by: 0 is the owner of this phone, 1 the other one. of: what each of them thinks */
 const data=()=>[
- {c:K,by:0,b:0,g:0,gr:'5.0',day:'Today',of:[o('OK',['Sweet','Juicy'],'Let it cool a little first, it opens up a lot.'),o('Great',['Floral'],'Best one this week.')]},
+ {c:E,by:1,b:1,g:1,gr:'1.4.0',day:'Today',of:[null,o('Great',['Floral'],'Best one this week.')]},
+ {c:K,by:0,b:0,g:0,gr:'5.0',day:'Today',of:[o('OK',['Sweet','Juicy'],'Let it cool a little first, it opens up a lot.'),null]},
  {c:K,by:0,b:0,g:0,gr:'5.1',day:'Today',of:[o('OK',['Sour']),null]},
- {c:E,by:1,b:1,g:1,gr:'1.4.0',day:'Today',of:[null,o('Great',['Floral'])]},
- {c:E,by:1,b:1,g:1,gr:'1.5.0',day:'Yesterday',of:[o('OK',['Dry']),o('Bad',['Dry','Bitter'])]},
- {c:K,by:0,b:0,g:0,gr:'5.2',day:'Yesterday',of:[null,o('Great',['Sweet'])]},
- {c:K,by:0,b:0,g:0,gr:'5.2',day:'Yesterday',of:[o('Great',['Sweet','Juicy']),null]}];
-const go='<svg class="go" viewBox="0 0 24 24" width="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>',HER='Maja';let way=1,page='list',at=0,L=data(),who=new Set,edit=false,me='';
+ {c:E,by:1,b:1,g:1,gr:'1.5.0',day:'Yesterday',of:[null,o('Bad',['Dry','Bitter'])]},
+ {c:E,by:0,b:1,g:1,gr:'1.4.0',day:'Yesterday',of:[o('Great',['Floral']),null]},
+ {c:K,by:0,b:0,g:0,gr:'5.2',day:'Yesterday',of:[o('Great',['Sweet','Juicy']),o('OK',['Sweet'])]},
+ {c:K,by:1,b:0,g:0,gr:'5.3',day:'Fri 25',of:[null,o('OK',['Weak'])]}];
+const go='<svg class="go" viewBox="0 0 24 24" width="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>',HER='Maja';let way=1,page='list',at=0,L=data(),p=0,draft=null,wait=null,sure=false;
 const btn=(a,h,x='')=>`<button data-a="${a}" ${x}>${h}</button>`,on=b=>`aria-pressed="${!!b}"`;
 const cir=(r,s=27,x='')=>`<span class="c ${r||'none'} ${x}" style="--s:${s}px" aria-hidden="true"></span>`,low=w=>w.join(', ').toLowerCase();
-const says=(p,x='')=>p?`<b>${x}${p.r}</b><span class="quiet">${p.w.length?', '+low(p.w):''}</span>`:'';
-/* the first circle is yours. On a brew by the other person that you haven't rated it's theirs */
-const main=b=>b.of[0]?0:b.by===1?1:0, second=b=>b.of[0]&&b.of[1]||!b.of[0]&&b.by===0&&b.of[1]?b.of[1]:null;
-const rows={
- 1:b=>{const m=main(b),s=second(b);return[`<span class="two1">${cir(b.of[m]?.r)}${s?cir(s.r,15):''}</span>`,(b.of[m]?says(b.of[m]):'<span class="due">Rate</span>')+`<i>${b.day}${b.by?', '+HER:''}</i>`]},
- 2:b=>{const m=main(b),s=second(b);return[cir(b.of[m]?.r),(b.of[m]?says(b.of[m],m?HER+': ':''):'<span class="due">Rate</span>')+(s?`<span class="l2">${cir(s.r,14)}<span>${HER}: ${s.r}<span class="quiet">${s.w.length?', '+low(s.w):''}</span></span></span>`:'')+`<i>${b.day}${b.by&&m===0?', by '+HER:''}</i>`]},
- 3:b=>{const m=main(b),s=second(b);return[cir(b.of[m]?.r)+(s?cir(s.r):''),(s?`<b>${b.of[0]?b.of[0].r:'<span class="due">Rate</span>'}</b><span class="quiet"> and </span><b>${s.r}</b>`:b.of[m]?says(b.of[m]):'<span class="due">Rate</span>')+`<i>${b.day}${b.by?', '+HER:''}</i>`]},
- 4:b=>{const m=main(b),s=second(b);return[`<span class="two4">${s?cir(s.r,27,'her'):''}${cir(b.of[m]?.r,27,m?'her':'')}</span>`,(b.of[m]?says(b.of[m]):'<span class="due">Rate</span>')+`<i>${b.day}${b.by?', '+HER:''}</i>`]}};
-const row=(b,i,last)=>{const[c,t]=rows[way](b);return btn('open '+i,`<span class="cc">${c}</span><span class="tx">${t}</span>${grinders[b.g][1]}<span class="r"><span class="n">${b.gr}</span><i>15.0 g</i></span>`,`class="row ${way===2&&second(b)?'tall':''} ${last?'last':''}"`)};
-const words=(p,x='')=>p.w.length?`<div class="words ${x}">${p.w.map(w=>`<span>${esc(w)}</span>`).join('')}</div>`:'',note=(p,x='')=>p.n?`<p class="note ${x}">${esc(p.n)}</p>`:'';
-const tiles=b=>`<div class="rate">${['Bad','OK','Great'].map(r=>btn('rate '+r,cir(r,34)+r,on(b.of[0]?.r===r))).join('')}</div>`;
-const ask=`<div class="ask"><span>How was it for you?</span>${['Bad','OK','Great'].map(r=>btn('rate '+r,cir(r,29),`aria-label="${r}"`)).join('')}</div>`;
-const head=(p,d='',x='')=>`<div class="head">${cir(p.r,34,x)}${p.r}<i>${d}</i></div>`;
-const said={
- 1:b=>{const[y,h]=b.of,d=b.day.toLowerCase();if(!y&&b.by)return head(h,`${HER}, ${d}`)+words(h)+note(h)+ask;
-  return(y?head(y,b.by?`${d}, by ${HER}`:d)+words(y)+note(y):`<p class="d">${b.day}</p>`+tiles(b))+(h?`<div class="also">${cir(h.r,22)}<span><b>${HER}</b> ${h.r}<span class="quiet">${h.w.length?', '+low(h.w):''}</span>${h.n?`<i>${esc(h.n)}</i>`:''}</span></div>`:'')},
- 2:b=>{const[y,h]=b.of,d=b.day.toLowerCase(),one=(n,p)=>`<h3>${n}</h3>${head(p)}${words(p)}${note(p)}`;
-  return`<p class="d">${b.day}${b.by?', brewed by '+HER:''}</p>`+(y?(h?one('You',y):head(y)+words(y)+note(y)):b.by?'':tiles(b))+(h?`<div class="${y||!b.by?'next':''}">${one(HER,h)}</div>`:'')+(!y&&b.by?ask:'')},
- 3:b=>{const[y,h]=b.of,box=(n,p)=>`<div class="half"><i>${n}</i>${cir(p.r,44)}<b>${p.r}</b><span>${esc(p.w.join(', '))}</span></div>`,notes=[y,h].map((p,i)=>p?.n?`<p class="note">${h&&y?`<span class="quiet">${i?HER:'You'}: </span>`:''}${esc(p.n)}</p>`:'').join('');
-  return`<p class="d">${b.day}${b.by?', brewed by '+HER:''}</p>`+(y&&h?`<div class="halves">${box('You',y)}${box(HER,h)}</div>`+notes:y?head(y)+words(y)+note(y):b.by?`<div class="halves">${box(HER,h)}${btn('mine',`<i>You</i>${cir('',44)}<b class="due">Rate</b>`,'class="half"')}</div>`+notes:h?`<div class="halves">${btn('mine',`<i>You</i>${cir('',44)}<b class="due">Rate</b>`,'class="half"')}${box(HER,h)}</div>`+notes:tiles(b))},
- 4:b=>{const[y,h]=b.of,d=b.day.toLowerCase();return(y?head(y,b.by?`${d}, by ${HER}`:d):b.by?'':`<p class="d">${b.day}</p>`+tiles(b))+(h?`<div style="margin-top:${y||!b.by?'12px':0}">${head(h,y||!b.by?'':`${HER}, ${d}`,'her')}</div>`:'')+`<div class="words">${[...(y?.w||[]).map(w=>`<span>${w}</span>`),...(h?.w||[]).map(w=>`<span class="her">${w}</span>`)].join('')}</div>`+(y?note(y):'')+(h?note(h,'her'):'')+(!y&&b.by?ask:'')}};
+const mine=b=>b.by===0||b.of[0],theirs=b=>b.by===1||b.of[1];
+const row=(b,i,last)=>{const x=b.of[p];return btn('open '+i,`<span class="cc">${cir(x?.r)}</span><span class="tx">${x?`<b>${x.r}</b><span class="quiet">${x.w.length?', '+low(x.w):''}</span>`:'<span class="due">Rate</span>'}<i>${b.day}</i></span>${grinders[b.g][1]}<span class="r"><span class="n">${b.gr}</span><i>15.0 g</i></span>`,`class="row ${last?'last':''}"`)};
+const rows=()=>{let h='',c='';const l=L.map((b,i)=>[b,i]).filter(([b])=>p?theirs(b):mine(b));l.forEach(([b,i],n)=>{if(b.c!==c){h+=`<div class="grp"><span class="g">${brewers[b.b][1]}</span><span>${b.c}</span>${go}</div>`;c=b.c}h+=row(b,i,l[n+1]?.[0].c!==b.c)});return h};
+const words=x=>x.w.length?`<div class="words">${x.w.map(w=>`<span>${esc(w)}</span>`).join('')}</div>`:'',note=x=>x.n?`<p class="note">${esc(x.n)}</p>`:'';
+const rating=x=>`<div class="rate">${['Bad','OK','Great'].map(r=>btn('rate '+r,cir(r,34)+r,on(x?.r===r))).join('')}</div>`;
 const facts=b=>`<div class="gear"><div>${brewers[b.b][1]}${brewers[b.b][0]}</div><div>${grinders[b.g][1]}${grinders[b.g][0]}</div><div>${profile}3x 6x 15x</div><div>${bean}12 days old</div></div><div class="cells"><div><b>15.0<small>g</small></b>beans</div><div><b>${b.gr}</b>grind</div><div><b>2:08</b>time</div><div><b>62<small>%</small></b>TWW</div><div><b>92<small>°C</small></b>temp</div><div><b>224<small>g</small></b>water</div></div>
 <table><tr><th>Time<th>Poured<th>Flow</tr>${[[35,45,'5.0'],[31,90,'4.1'],[62,224,'4.2']].map(r=>`<tr><td>${r[0]}<small>s</small><td>${r[1]}<small>g</small><td>${r[2]}<small>g/s</small></tr>`).join('')}</table>`;
+const chips=(who)=>`<span class="chip">${cir('Great',20)}${cir('OK',20)}${cir('Bad',20)}</span>${who&&way===1?btn('theirs','<svg viewBox="0 0 24 24" width="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 19.500c0-3.800 2.800-6 6.500-6s6.500 2.200 6.500 6M15.500 4.800a3.500 3.500 0 0 1 0 6.400M18 14.200c2.200.8 3.500 2.700 3.500 5.300"/></svg>',`class="chip" aria-label="${HER}'s brews"`):''}${btn('filter','<svg viewBox="0 0 24 24" width="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg>','class="chip" aria-label="Filter"')}`;
+const month=z=>`<div class="mon"><span class="mono">December</span><span class="mono">${z}<small>zł</small></span></div>`;
 const pages={
- list(){let h='',c='';const l=L.map((b,i)=>[b,i]).filter(([b])=>!who.size||who.has(b.by));l.forEach(([b,i],n)=>{if(b.c!==c){h+=`<div class="grp"><span class="g">${brewers[b.b][1]}</span><span>${b.c}</span>${go}</div>`;c=b.c}h+=row(b,i,l[n+1]?.[0].c!==b.c)});
-  return`<div class="top"><span>Brews</span><span class="chip">${cir('Great',20)}${cir('OK',20)}${cir('Bad',20)}</span>${btn('filter','<svg viewBox="0 0 24 24" width="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg>','class="chip" aria-label="Filter"')}</div>${[...who].map(w=>btn('who '+w,(w?HER:'Your brews')+'<span aria-hidden="true">×</span>','class="on"')).join('')}<div class="mon"><span class="mono">December</span><span class="mono">72<small>zł</small></span></div>${h}`},
- brew(){const b=L[at];return`<div class="bar">${btn('list','← Back')}${btn(b.of[0]||!b.by?'edit':'mine',b.by&&!b.of[0]?'Rate':'Edit')}</div><h1 class="to"><span>${b.c}</span>${go}</h1>${said[way](b)}${facts(b)}`},
- edit(){const b=L[at],p=b.of[0];return`<div class="bar one">${btn('done','Done')}</div><h1>${b.c}</h1>${tiles(b)}${p?`<div class="taste">${Object.keys(tastes).map(w=>btn('word '+w,w+(tastes[w]?`<i>${tastes[w]}</i>`:''),on(p.w.includes(w)))).join('')}</div><label>Note<input id="note" value="${esc(p.n)}" placeholder="Add"></label>`:''}`},
- filter(){return`<div class="bar">${btn('list','← Back')}</div><h2>Brewed by</h2><div class="opts">${['You',HER].map((n,i)=>btn('who '+i,n,on(who.has(i)))).join('')}</div><h2>Brewer</h2><div class="opts off">${brewers.map(x=>`<span>${x[1]}${x[0]}</span>`).join('')}</div><h2>Grinder</h2><div class="opts off">${grinders.map(x=>`<span>${x[1]}${x[0]}</span>`).join('')}</div><h2>Country</h2><div class="opts off c3">${['Ethiopia','Kenya'].map(x=>`<span>${x}</span>`).join('')}</div><div class="foot">${btn('list',`Show ${L.filter(b=>!who.size||who.has(b.by)).length} brews`)}</div>`},
- first(){return`<div style="height:58px"></div><h1 style="font-size:27px;margin-bottom:20px">Whose phone is this?</h1><div class="names">${['Tom',HER].map(n=>btn('me '+n,n,on(me===n))).join('')}</div><label>Someone new<input id="new" placeholder="Name"></label><div class="foot">${btn('go','Next',me?'':'disabled')}</div>`}};
+ list(){p=0;return`<div class="top"><span>Brews</span>${chips(1)}</div>${month(72)}${rows()}`},
+ theirs(){p=1;return`<div class="bar">${btn('list','← Back')}</div><div class="top t2"><span>${HER}</span>${chips(0)}</div>${month(31)}${rows()}`},
+ brew(){const b=L[at],x=b.of[p],d=b.day.toLowerCase();
+  const right=p===0?btn('edit','Edit'):b.by===0?'':b.of[0]?'<span class="quiet">Joined</span>':btn('join','Join');
+  return`<div class="bar">${btn(p?'theirs':'list','← Back')}${right}</div><h1 class="to"><span>${b.c}</span>${go}</h1>${x?`<div class="head">${cir(x.r,34)}${x.r}<i>${d}${p===0&&b.by?', by '+HER:''}</i></div>${words(x)}${note(x)}`:`<p class="d">${b.day}</p>${rating()}`}${facts(b)}`},
+ edit(){const b=L[at],x=draft;return`<div class="bar">${wait?btn('cancel','← Back'):'<span></span>'}${btn('done','Done',x?.r?'':'disabled')}</div><h1>${b.c}</h1>${wait?`<p class="d">${b.day}, by ${HER}</p>`:''}${rating(x)}<div class="taste">${Object.keys(tastes).map(w=>btn('word '+w,w+(tastes[w]?`<i>${tastes[w]}</i>`:''),on(x.w.includes(w)))).join('')}</div><label>Note<input id="note" value="${esc(x.n)}" placeholder="Add"></label>${wait?'':b.by?btn('ask','Remove from my brews','class="wide"'):'<p class="d" style="margin:26px 0 0;text-align:center">Brewer, grinder, grind and Delete, as now</p>'}`},
+ filter(){return`<div class="bar">${btn(p?'theirs':'list','← Back')}</div>${!p&&way===2?`<div class="box in2">${btn('theirs',`<span>${HER}’s brews</span>${go}`)}</div>`:''}<h2>Brewer</h2><div class="opts">${brewers.map(x=>`<span>${x[1]}${x[0]}</span>`).join('')}</div><h2>Grinder</h2><div class="opts">${grinders.map(x=>`<span>${x[1]}${x[0]}</span>`).join('')}</div><h2>Country</h2><div class="opts c3">${['Ethiopia','Kenya'].map(x=>`<span>${x}</span>`).join('')}</div><div class="foot">${btn(p?'theirs':'list',`Show ${L.filter(p?theirs:mine).length} brews`)}</div>`}};
 let was='';
 function draw(keep){const y=keep?$('.pg')?.scrollTop:0,fresh=was!==page,f=document.activeElement?.dataset?.a;was=page;
- $('#nav').innerHTML=['1 Badge','2 Lines','3 Pair','4 Colour'].map((t,i)=>`<button data-v="${i+1}" ${on(way===i+1&&page!=='first')}>${t}</button>`).join('')+`<button data-v="0" ${on(page==='first')}>First start</button>`;
- $('#ph').innerHTML=`<div class="pg ${fresh?'in':''}">${pages[page]()}</div>`;if(y)$('.pg').scrollTop=y;if(keep&&f)document.querySelector(`#ph [data-a="${CSS.escape(f)}"]`)?.focus({preventScroll:true})}
-const keepNote=()=>{const n=$('#note');if(n&&L[at].of[0])L[at].of[0].n=n.value.trim()};
-document.addEventListener('click',e=>{const s=e.target.closest('[data-v]'),t=e.target.closest('[data-a]');keepNote();
- if(s){const v=+s.dataset.v;if(!v)page='first';else{way=v;if(page!=='brew')page='list'}return draw(0)}
- if(!t)return;const[a,...r]=t.dataset.a.split(' '),v=r.join(' '),b=L[at];let keep=1;
- if(a==='open'){at=+v;page='brew';keep=0}else if(a==='list'||a==='filter'){page=a;keep=0}else if(a==='edit'||a==='mine'){page='edit';keep=0}else if(a==='done'){page='brew';keep=0}
- else if(a==='rate'){b.of[0]?b.of[0].r=v:b.of[0]=o(v);if(page==='brew'){page='edit';keep=0}}
- else if(a==='word'){const p=b.of[0];p.w=p.w.includes(v)?p.w.filter(w=>w!==v):[...p.w,v]}
- else if(a==='who'){who.has(+v)?who.delete(+v):who.add(+v)}
- else if(a==='me')me=v;else if(a==='go'){me='';page='list';keep=0}
+ $('#nav').innerHTML='<span>Way in</span>'+['1 Icon','2 In the filter'].map((t,i)=>`<button data-v="${i+1}" ${on(way===i+1)}>${t}</button>`).join('')+'<button data-v="0">Start over</button>';
+ const tabs=page==='list'?`<div class="tabs">${[['Coffees','M7 20C3 15 6 5 17 4c4 5 1 15-10 16zM8 18c1-5 7-6 8-12'],['Brews','M6 6h11v7a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM17 8h2a2 2 0 0 1 0 5h-2'],['Scale','M5 9h14v10H5zM8 9V6h8v3M10 14h4'],['Settings','M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4']].map(([t,d])=>`<span class="${t==='Brews'?'y':''}"><svg viewBox="0 0 24 24" width="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${d}"/></svg>${t}</span>`).join('')}</div>`:'';
+ $('#ph').innerHTML=`<div class="pg ${fresh?'in':''}" ${sure?'inert':''}>${pages[page]()}</div>${tabs}${sure?`<div id="dim"><div id="pop" class="up mid" role="dialog" aria-modal="true"><h2>Remove from your brews?</h2><p>It stays in ${HER}’s.</p>${btn('drop','Remove','class="b"')}${btn('no','Cancel','class="b keep"')}</div></div>`:''}`;
+ if(y)$('.pg').scrollTop=y;if(keep&&f)document.querySelector(`#ph [data-a="${CSS.escape(f)}"]`)?.focus({preventScroll:true})}
+document.addEventListener('click',e=>{const s=e.target.closest('[data-v]'),t=e.target.closest('[data-a]'),n=$('#note');if(n&&draft)draft.n=n.value.trim();
+ if(s){const v=+s.dataset.v;if(v)way=v;else L=data();page='list';sure=false;wait=draft=null;return draw(0)}
+ if(e.target.id==='dim'){sure=false;return draw(1)}
+ if(!t)return;const[a,...r]=t.dataset.a.split(' '),v=r.join(' '),b=L[at];let keep=1;const to=x=>{page=x;keep=0};
+ if(a==='open'){at=+v;to('brew')}else if(a==='list'||a==='filter'||a==='theirs')to(a);
+ else if(a==='edit'){draft={...b.of[0],w:[...b.of[0].w]};to('edit')}
+ else if(a==='join'){wait=true;draft=o('');to('edit')}
+ else if(a==='cancel'){wait=draft=null;to('brew')}
+ else if(a==='done'){b.of[0]=draft;const j=wait;wait=draft=null;p=0;to(j?'list':'brew')}
+ else if(a==='rate'){if(page==='brew'){draft=o(v);to('edit')}else draft.r=v}
+ else if(a==='word')draft.w=draft.w.includes(v)?draft.w.filter(w=>w!==v):[...draft.w,v];
+ else if(a==='ask')sure=true;else if(a==='no')sure=false;else if(a==='drop'){b.of[0]=null;draft=null;sure=false;p=0;to('list')}
  draw(keep)});
-document.addEventListener('input',e=>{if(e.target.id==='new'){me=e.target.value.trim();$('[data-a=go]').disabled=!me;document.querySelectorAll('.names button').forEach(b=>b.setAttribute('aria-pressed',false))}});
-window.mock={set:(w,p,i=0)=>{way=w;page=p;at=i;L=data();draw(0)}};draw(0);
+draw(0);
 }</script></body></html>

@@ -23,11 +23,15 @@ h3{font-size:15px;font-weight:400;color:var(--mut);margin:0 0 7px}.next{border-t
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:24px}.opts>*{min-height:58px;background:var(--tile);border-radius:16px;padding:9px 14px;font-weight:500;display:flex;align-items:center;gap:12px;font-size:16px}.opts [aria-pressed=true],.names [aria-pressed=true]{background:var(--ink);color:#111}h2{font-size:21px;margin-bottom:10px}
 .foot{grid-template-columns:1fr!important;border:0}.foot button:disabled{background:var(--press);color:var(--off)}
 nav button{white-space:nowrap}label input:focus-visible{outline:0}label:focus-within{border-color:var(--ink)}.grp svg.go{width:20px;height:20px}.two4+*,.cc:has(.her:not(:last-child))+.tx{margin-left:9px}.cc:has(.two1 .c+.c)+.tx{margin-left:3px}
+.bar button:disabled{color:var(--off)}.bar .quiet{color:var(--mut);font-weight:400}.t2{padding-top:0}.t2>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.top .chip{padding:0 12px}
+.in2{margin:2px 0 24px}.in2 .go{margin-left:auto;transform:none;border:0;width:20px;height:20px;margin-right:0}
+.tabs{position:absolute;inset:auto 0 0;height:76px;background:#000;display:grid;grid-template-columns:repeat(4,1fr);font-size:14px;color:var(--mut)}.tabs span{display:grid;justify-items:center;align-content:center;gap:4px}.tabs .y{color:var(--ink)}
+#pop.mid{top:50%;transform:translateY(-50%);animation:none}#pop .b{justify-content:center}
 .names{display:grid;gap:9px;margin-bottom:26px}.names button{min-height:68px;border-radius:18px;background:var(--tile);padding:0 18px;font-size:20px;font-weight:600}
 '''
 open('index.html','w').write('''<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Two people, one brew</title>
-<meta name="claude:search" content="A tappable phone mock-up of a coffee brewing diary shared by two people. Four ways to show both ratings of one brew, in the list of brews and on a brew's own page, with a filter by person and the first start on a second phone. Dark screens with orange circles.">
+<html lang="en"><head><meta charset="utf-8"><title>Someone else's brews</title>
+<meta name="claude:search" content="A tappable phone mock-up of a coffee brewing diary shared by two people. The other person's brews have a page of their own, read only, and Join adds one to your own brews with your own rating. Two ways to reach that page.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <style>'''+css+more+'</style></head><body>\n<nav id="nav"></nav><main id="ph"></main>\n<script>{\n'+ico+open('app.js').read()+'}</script></body></html>\n')
