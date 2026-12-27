@@ -139,6 +139,18 @@ class BrewTest {
         assertEquals("past both at once", listOf(100 to Alert.Boil, 93 to Alert.Ready), alerts(93, 100, 99, 97, 93))
         assertEquals("not on the way up", listOf(100 to Alert.Boil), alerts(80, 22, 79, 80, 81, 100))
     }
+    /** The readings of 27 December: a reading a second, jumping by up to 11 degrees while the kettle heats, lost for 8 seconds, at 100 °C, and the probe taken out at 95. */
+    private fun real(target: Int): Pair<List<Pair<Int, Alert>>, Kettle> {
+        val p = Record.points(javaClass.getResource("/kettle.txt")!!.readText()); var k = Kettle(); val out = mutableListOf<Pair<Int, Alert>>()
+        for (s in 170..380) { if (s == 223) k = k.read(null, target, s * 1000L); if (s in 223..234) continue
+            val t = p.last { it.first <= s * 10 + 5 }.second; val n = k.read(t, target, s * 1000L); n.alert(k, target)?.let { out += s to it }; k = n }
+        return out to k
+    }
+    @Test fun `a kettle that heats with jumping readings`() {
+        for (target in 84..98) { val (alerts, k) = real(target); assertEquals("$target", 95, k.now); assertEquals("$target", 283 to Alert.Boil, alerts.first())
+            assertEquals("$target", when { target < 94 -> listOf(Alert.Boil); target == 94 -> listOf(Alert.Boil, Alert.Near); else -> Alert.entries }, alerts.map { it.second }) }
+        assertEquals(listOf(283 to Alert.Boil, 339 to Alert.Near, 357 to Alert.Ready), real(96).first)
+    }
     /** A second between two readings. */
     private fun Brew.each(vararg t: Int) = t.fold(this) { b, x -> b.thermometer(x, (b.kettle.recent.lastOrNull()?.at ?: 0) + 1000) }
     @Test fun `a probe taken out of the kettle doesn't change the water's temperature`() {

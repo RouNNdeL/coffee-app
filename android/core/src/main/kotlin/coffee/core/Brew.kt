@@ -27,24 +27,26 @@ import kotlin.math.roundToInt
 
 /**
  * The kettle: up to the boil, then down to the target. Whole degrees, about one reading a second.
+ * [topAt]: when it was last as hot as [top]. While it heats the readings jump by ten degrees, so only 8 seconds below that mean it cools.
  * [air]: the lowest reading since the probe was taken out of the water. Meanwhile [now] stays what the water had.
  */
-@Serializable data class Kettle(val now: Int? = null, val top: Int = 0, val low: Int = 200, val cooling: Boolean = false, val reheating: Boolean = false, val recent: List<Degrees> = emptyList(), val air: Int? = null) {
+@Serializable data class Kettle(val now: Int? = null, val top: Int = 0, val low: Int = 200, val cooling: Boolean = false, val reheating: Boolean = false, val recent: List<Degrees> = emptyList(), val air: Int? = null, val topAt: Long = 0) {
     fun read(t: Int?, target: Int, at: Long): Kettle {
         if (t == null) return copy(now = now.takeIf { air != null }, recent = emptyList())
         val l = recent.filter { at - it.at in 0..WINDOW } + Degrees(at, t)
         if (air != null) {
             val steady = t >= 60 && at - l.first().at >= WINDOW * 4 / 5 && l.maxOf { it.t } - l.minOf { it.t } <= 1
-            return if (t - air >= FALL || steady) copy(air = null).water(t, target).copy(recent = listOf(Degrees(at, t))) else copy(recent = l, air = minOf(air, t))
+            return if (t - air >= FALL || steady) copy(air = null).water(t, target, at).copy(recent = listOf(Degrees(at, t))) else copy(recent = l, air = minOf(air, t))
         }
         // water in a kettle loses about a degree in 10 seconds, a probe in the air many
         var i = l.indexOfLast { it.t - t >= FALL }; while (i > 0 && l[i - 1].t - l[i].t >= 2) i--
         val was = l.getOrNull(i)?.t
-        return if (cooling && was != null) copy(now = was, low = minOf(low, was), reheating = false, recent = l, air = t) else water(t, target).copy(recent = l)
+        return if (cooling && was != null) copy(now = was, low = minOf(low, was), reheating = false, recent = l, air = t) else water(t, target, at).copy(recent = l)
     }
-    private fun water(t: Int, target: Int): Kettle {
-        val top = max(top, t)
-        if (!cooling) return Kettle(t, top, 200, top >= max(target, 80) && t < top, false)
+    private fun water(t: Int, target: Int, at: Long): Kettle {
+        // after a gap nobody knows what happened meanwhile
+        val topAt = if (t >= top || recent.isEmpty()) at else topAt; val top = max(top, t)
+        if (!cooling) return Kettle(t, top, 200, top >= max(target, 80) && t < top && at - topAt >= WINDOW * 4 / 5, false, topAt = topAt)
         val low = minOf(low, t)
         val re = if (reheating) t < target else target - low >= 2 && t > low
         return copy(now = t, top = top, low = if (reheating && !re) t else low, reheating = re)
