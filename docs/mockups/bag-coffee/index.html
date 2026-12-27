@@ -14,7 +14,7 @@ h1{font-size:28px;font-weight:600;line-height:1.25}.v1{padding:6px 18px 24px}.ch
 .ct{padding:17px 17px 16px}.ct h1{font-size:24px}.ct .ice{color:#DCEBFB;font-weight:600;margin-top:6px}.cb{display:flex;justify-content:space-between;align-items:center;min-height:52px}.k strong{font:500 47px/1 "Geist Mono";letter-spacing:-.05em}.k strong small{font-size:.55em;margin-left:.25em}.kb{height:50px;padding:0 22px;border-radius:15px;background:#373739;font-weight:600}
 .cs{background:#29292C;display:flex;align-items:center;gap:8px;min-height:60px;padding:0 10px 0 17px}.cs span{flex:1;margin-left:4px}.cs button{height:42px;padding:0 15px;border-radius:13px;background:#434347;font-weight:600}
 .bd{background:#1F1F22;overflow:hidden;position:relative}.ld{background:var(--l)}
-.k{border-radius:20px;overflow:hidden}.ld{height:14px}.a1 .cb{margin-top:14px}.two{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:0 10px 10px}
+.k{border-radius:20px;overflow:hidden}.ld{height:14px}.a1 .ct{padding-top:20px}.a1 .cb{margin-top:10px}.a1 .ice{margin-top:4px}.two{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:0 10px 10px}
 .a2 .ct{padding:20px 17px 18px}.a2 .ct>div{display:flex;justify-content:space-between;align-items:center}.a2 strong{font-size:58px}.a2 h1{margin-top:12px}.two.out{padding:10px 0 0;background:none}.out .kb{background:#1F1F22;font-weight:500}
 .sp{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:104px}.sp>div{text-align:right}.sp h1{font-size:22px}.sp .ice{font-size:15px}
 .nu{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:22px 0 20px}.nu>div{text-align:center}.nu>div+div{border-left:1px solid #38383B}.nu strong{font-size:42px;display:block}.nu span{display:block;color:#AAA8A6;font-size:15px;margin-top:8px}.nu svg{width:16px;height:16px;margin-right:5px!important;vertical-align:-3px!important}
@@ -49,7 +49,7 @@ const P={
  purchase:()=>cr('purchase',0,850)+back,
  bag:()=>{const b=B[at],k=K[b.b],ice=b.c?`<p class="ice">${flk}${b.c}</p>`:'',age=b.d+' days old',gr=`<strong>${b.g}<small>g</small></strong>`,act=b.z?'<button data-out class="kb">Take it out</button>':'<button data-empty class="kb">Empty</button>',tb=b.tag?'<button data-untag class="kb">Remove tag</button>':'<button data-scan class="kb">Add tag</button>',tag=`<div class="cs">${wave}<span>${b.tag?'Has a tag':'No tag'}</span>${b.tag?'<button data-untag>Remove</button><button data-scan>New</button>':'<button data-scan>Add</button>'}</div>`,buy=`data-buy="${b.b}"`;return `<div style="height:56px"></div>${back}<div class="cr" aria-hidden="true" style="position:absolute;top:0;pointer-events:none;background-image:url(purchase.png);height:56px;width:200px"></div><div class="v1">${
  `<div class="k a${va+1}" style="--l:${b.z?'#6F9CC8':'#8A5733'}"><div class="ld"></div><div class="bd">${[
- ()=>`<div class="ct"><h1>${age}</h1>${ice}<div class="cb">${gr}${act}</div></div>${tag}`,
+ ()=>`<div class="ct">${gr}<div class="cb"><div><h1>${age}</h1>${ice}</div>${act}</div></div>${tag}`,
  ()=>`<div class="ct"><div>${gr}${b.tag?wave:''}</div><h1>${age}</h1>${ice}</div>`,
  ()=>`<div class="ct sp">${gr}<div><h1>${age}</h1>${ice}</div></div><div class="two">${act}${tb}</div>`,
  ()=>`<div class="nu">${[[b.g,'grams'],[b.d,'days old'],...(b.cd?[[b.cd,flk+(b.z?'days frozen':'days frozen')]]:[])].map(([n,t])=>`<div><strong>${n}</strong><span>${t}</span></div>`).join('')}</div><div class="two">${act}${tb}</div>`,
