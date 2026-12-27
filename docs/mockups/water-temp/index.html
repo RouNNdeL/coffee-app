@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Water temperature while weighing</title>
+<meta name="claude:search" content="Four ways to show the kettle's temperature on a coffee app's ground coffee page. Dark phone screen with a dial and one large weight. The water cools by itself in each, tabs switch between today's page, the four ideas and all of them side by side.">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#000;color:#f4f3f1;font:16px/1.3 Geist,system-ui,sans-serif;overflow-x:clip}
+nav{position:sticky;top:0;z-index:2;display:flex;background:#000;overflow-x:auto;justify-content:safe center}
+nav{scrollbar-width:none}nav::-webkit-scrollbar{display:none}
+nav button{font:500 14px Geist,system-ui;color:#a3a1a5;background:none;border:0;border-bottom:2px solid transparent;min-height:40px;padding:0 9px;white-space:nowrap;cursor:pointer}
+nav [aria-pressed=true]{color:#f4f3f1;border-color:#f4f3f1}
+button:focus-visible{outline:2px solid #79b8ff;outline-offset:-2px}
+main{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.box{position:relative;overflow:hidden}.all .box{border-radius:12px}
+.cap{display:none}.all .cap{display:block;font-size:14px;color:#a3a1a5;padding:6px 4px}
+.s{position:absolute;left:0;top:0;width:412px;height:850px;transform-origin:0 0;background:#151515 0 0/412px 850px}
+.s>*{position:absolute}.hide{background:#151515}
+.m{font-family:"Geist Mono",monospace;font-weight:500;letter-spacing:-.05em;line-height:1;white-space:nowrap}
+.u{font:400 .36em Geist;letter-spacing:0;color:#b4b2af;margin-left:.26em}
+.q{color:#b4b2af}.c{left:0;width:412px;text-align:center}
+.tap{background:none;border:0;cursor:pointer;left:18px;top:775px;width:184px;height:60px;border-radius:16px}
+svg{display:block}.ready{color:#79b8ff}
+</style></head><body><nav id="n"></nav><main id="m"></main>
+<script>{
+const $=i=>document.getElementById(i),TARGET=93;
+let t=98,weighed=true,way='1';
+const kettle=z=>`<svg width="${z}" height="${z}" viewBox="0 0 28 28" aria-hidden="true"><path fill="#e0b03a" d="M9 9h11l2 14H7z M11.500 5.500h6v2.200h-6z"/><path fill="none" stroke="#e0b03a" stroke-width="2.200" d="M8.200 19C3.500 18.500 5.500 11 1.800 9.500M20.500 11.500h4.700v7.500h-3.500"/></svg>`;
+const ground=z=>`<svg width="${z}" height="${z}" viewBox="0 0 28 28" aria-hidden="true" fill="#a8714b"><path d="M2 23.500c4-.8 6.500-10 12-10s8 9.200 12 10z"/><circle cx="14" cy="3.500" r="1.600"/><circle cx="10" cy="8.500" r="1.600"/><circle cx="17.500" cy="8.500" r="1.600"/></svg>`;
+const deg=(z,c='')=>`<span class="m ${c}" style="font-size:${z}px">${t}<span class="u">°C</span></span>`;
+const word=()=>t>TARGET?'cooling':TARGET-t>=2?`<span style="color:#f4f3f1">${TARGET-t}°</span> under`:'ready';
+const ok=()=>t<=TARGET&&TARGET-t<2?'ready':'';
+const gone='<div class="hide" style="left:0;top:716px;width:412px;height:54px"></div>';
+/* the second ring of the page before and after this one */
+function ring(){const R=331,cx=206,cy=195+R,D=3*Math.PI/180,at=(v,r)=>{const a=(v-t)*D;return[cx+r*Math.sin(a),cy-r*Math.cos(a)]},
+ arc=(a,b,c)=>{if(b<=a)return'';const[x,y]=at(a,R-20),[X,Y]=at(b,R-20);return`<path d="M${x} ${y}A${R-20} ${R-20} 0 0 1 ${X} ${Y}" stroke="${c}" stroke-width="27" fill="none"/>`};
+ let s=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="#151515" stroke="#3a3a3d" stroke-width="1.200"/>`+arc(t-45,Math.min(t,TARGET),'#79b8ff')+arc(TARGET,t,'#e5484d');
+ for(let v=60;v<=100;v++){const big=v%5===0,mark=v===TARGET,[x,y]=at(v,R-41),[X,Y]=at(v,R-(mark?68:big?64:53));s+=`<path d="M${x} ${y}L${X} ${Y}" stroke="${mark?'#f4f3f1':big?'#c9c7c4':'#6b696d'}" stroke-width="${mark?5:big?2.400:1.200}"/>`;
+  if(big){const[a,b]=at(v,R-82);s+=`<text x="${a}" y="${b}" fill="#a3a19e" font-family="Geist Mono" font-size="17" text-anchor="middle" dominant-baseline="middle" transform="rotate(${(v-t)*3} ${a} ${b})">${v}</text>`}}
+ return`<svg style="left:0;top:190px" width="412" height="190" viewBox="0 190 412 190">${s}<path d="M206 195v33" stroke="#fff" stroke-width="3"/></svg>`}
+const ways={
+ now:['Now',()=>`<div class="hide" style="left:0;top:716px;width:412px;height:54px"></div><div style="left:24px;right:27px;top:720px;display:flex;justify-content:space-between" class="q"><span>water <span class="m" style="font-size:34px;color:#f4f3f1;letter-spacing:0">${t} °C</span></span><span>target <span class="m" style="font-size:34px;color:#f4f3f1;letter-spacing:0">${TARGET} °C</span></span></div>`],
+ 1:['1 Kettle',()=>gone+`<div class="c" style="top:646px;display:flex;justify-content:center;align-items:center;gap:16px">${kettle(46)}${deg(74,ok())}</div><div class="c q" style="top:726px;font-size:21px">${word()}</div>`],
+ 2:['2 Dial',()=>gone+ring()+`<div class="c" style="top:680px;display:flex;justify-content:center;align-items:center;gap:13px">${kettle(36)}${deg(58)}</div>`],
+ 3:['3 Bar',()=>{const p=Math.max(0,Math.min(1,(100-t)/(100-TARGET))),o=TARGET-t>=2;return gone+`<div style="left:26px;right:26px;top:672px;display:flex;justify-content:space-between;align-items:center">${kettle(42)}${deg(60,ok())}</div><div style="left:26px;width:360px;top:745px;height:12px;border-radius:6px;background:#38383d;overflow:hidden"><div style="height:12px;width:${p*100}%;background:${o?'#e5484d':'#79b8ff'};transition:width .5s"></div></div>`}],
+ 4:['4 Equal',()=>gone+`<div class="hide" style="left:0;top:390px;width:412px;height:190px"></div>`+[[ground(44),weighed?'14.8':'520.0','g',weighed?'<span style="color:#f4f3f1">15.0</span> g beans':'',400],[kettle(44),t,'°C',word(),578]].map(([i,v,u,s,y],k)=>`<div style="left:26px;top:${y+20}px">${i}</div><div class="m ${k?ok():''}" style="right:${72}px;top:${y}px;font-size:88px">${v}</div><div class="q" style="left:348px;top:${y+43}px;font-size:32px">${u}</div><div class="q" style="right:72px;top:${y+98}px;font-size:21px">${s}</div>`).join('')]};
+const names=['1','2','3','4','all','now'];
+$('n').innerHTML=names.map(k=>`<button data-k="${k}">${k==='all'?'All':ways[k][0]}</button>`).join('');
+let shown=[];
+function build(){const all=way==='all',w=document.documentElement.clientWidth,l=all?['1','2','3','4']:[way];
+ const k=all?(w<720?(w-28)/2/412:Math.min(1,(w-60)/4/412)):Math.min(w/412,(innerHeight-42)/850);
+ $('m').className=all?'all':'';$('m').innerHTML=l.map(x=>`<div><div class="cap">${ways[x][0]}</div><div class="box" style="width:${412*k}px;height:${850*k}px"><div class="s" style="transform:scale(${k})"></div></div></div>`).join('');
+ shown=l.map((x,i)=>[ways[x][1],document.querySelectorAll('.s')[i]]);
+ for(const b of $('n').children)b.setAttribute('aria-pressed',b.dataset.k===way);draw()}
+function draw(){for(const[f,e]of shown){e.style.backgroundImage=`url(${weighed?'ground':'dripper'}.png)`;e.innerHTML=f()+'<button class="tap" aria-label="Tare"></button>'}}
+$('n').onclick=e=>{const b=e.target.closest('button');if(b){way=b.dataset.k;build()}};
+$('m').onclick=e=>{if(e.target.closest('.tap')){weighed=!weighed;draw()}};
+let hold=0;setInterval(()=>{if(t<=90){if(++hold>2){t=98;hold=0}}else t--;draw()},1500);
+addEventListener('resize',build);build();
+window.mock={set:(k,v,g=true)=>{way=k;t=v;weighed=g;build()}};
+}</script></body></html>
