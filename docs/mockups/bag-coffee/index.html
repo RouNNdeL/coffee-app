@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Bags and coffees</title>
-<meta name="claude:search" content="Tappable phone mock-up for a coffee app made of the app's real pictures. Only two screens change: Edit gets a row of bags, each opening a page of its own with tag, purchase and empty, and Details no longer shows roast date and harvest as the coffee's.">
+<meta name="claude:search" content="Tappable phone mock-up for a coffee app made of the app's real pictures. Only two screens change: Edit gets a row of bags, each opening a page of its own, shown in four different looks, and Details no longer shows roast date and harvest as the coffee's.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap">
 <style>
@@ -10,17 +10,23 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webki
 #fit{flex:1;min-height:0;width:100%;display:flex;justify-content:center}#ph{width:412px;height:100%;position:relative;overflow:hidden;flex:none}.sc{height:100%;overflow:auto;scrollbar-width:none}.sc::-webkit-scrollbar{display:none}
 .pg{position:relative;width:412px;min-height:850px}.cr{background-repeat:no-repeat;background-size:412px 850px;position:relative}.hit{position:absolute;display:block}
 .cells{display:grid;grid-template-columns:191px 203px;padding-left:18px}.cells .cr{height:57px}
-h1{font-size:28px;font-weight:600;line-height:1.25}.who{display:flex;align-items:center;gap:16px;margin:14px 0 18px -8px}.who b{font-weight:600;font-size:22px;display:block}.who small{font-size:16px;color:#AAA8A6}
-.row{background:#1F1F22;border-radius:20px;min-height:62px;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 14px}.row small{flex:1;font-size:15px;color:#AAA8A6}.row button{background:#373739;border-radius:15px;height:46px;padding:0 18px;font-weight:600}
+h1{font-size:28px;font-weight:600;line-height:1.25}.v1,.v2,.v3,.v4{padding:6px 18px 24px}.v2,.v4{padding-top:12px}.ch{flex:none}.pop.dn i{bottom:auto;top:-9px;transform:scaleY(-1)}
+.card{border-radius:20px;overflow:hidden}.ct{padding:17px 17px 16px}.ct h1{font-size:26px}.ct p{color:#f4f3f1d6;margin-top:2px}.cb{display:flex;justify-content:space-between;align-items:center;margin-top:16px;min-height:52px}.cb strong{font:500 47px/1 "Geist Mono";letter-spacing:-.05em}.cb small{font-size:.55em;margin-left:.25em}.kb{height:52px;padding:0 26px;border-radius:15px;background:#00000040;font-weight:600;font-size:18px}
+.cs{background:#00000038;display:flex;align-items:center;gap:8px;min-height:60px;padding:0 10px 0 17px}.cs span{flex:1;margin-left:4px}.cs button{height:42px;padding:0 15px;border-radius:13px;background:#ffffff2b;font-weight:600}
+.sech{padding:0;display:flex;width:100%;justify-content:space-between;align-items:center;margin-top:18px;min-height:48px;text-align:left}.facts{display:grid;grid-template-columns:191px 1fr;row-gap:14px;margin-top:4px}.facts small,.f small{display:block;font-weight:400;font-size:14px;color:#AAA8A6;margin-bottom:2px}
+.fg{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;margin-top:10px}.f{position:relative;border-bottom:1px solid #38383B;padding:9px 0 10px;font-weight:600;font-size:18px;text-align:left}.f.w{grid-column:1/-1}.f .ch{position:absolute;right:0;top:22px}.fv{font-weight:600;padding:0;text-align:left;width:calc(100% - 60px)}.off{color:#77757B}.x{position:absolute;right:-12px;top:10px;width:48px;height:48px;display:grid;place-items:center}
+.v3{text-align:center;padding-top:14px}.v3 .hero{position:relative;width:190px;margin:0 auto 18px}.v3 p,.v4 p{color:#AAA8A6;margin-top:2px}.tm{position:absolute;left:67px;top:148px;width:56px;height:56px;border-radius:50%;border:2.500px dashed #F4F3F1;font-size:30px;line-height:1;display:grid;place-items:center}.tm.has{border:0;background:#F4F3F1}.tm i{width:36px;height:36px;border-radius:50%;border:4px solid #55535A;background:radial-gradient(circle,#55535A 6px,transparent 6.500px)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:22px}.tile{height:50px;border-radius:15px;background:#1F1F22;font-weight:500}.out{margin-top:10px;width:100%;height:58px;border-radius:16px;border:2px solid #77757B;font-weight:600;font-size:18px}
+.v4 .bags{margin:0 0 14px -4px}.v4 .bags .at{background:#373739}.box{background:#1F1F22;border-radius:20px;margin-top:18px;overflow:hidden}.box>*{display:flex;width:100%;align-items:center;gap:8px;min-height:64px;padding:8px 10px 8px 16px;text-align:left}.box>*+*{border-top:1px solid #38383B}.box b{font-weight:600;flex:1;margin-left:6px}.box span{color:#AAA8A6}.box div button{height:42px;padding:0 15px;border-radius:13px;background:#373739;font-weight:600}
 h2{font-size:22px;font-weight:600;line-height:1.25}.bags{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 0 -6px}.bags button{padding:6px;border-radius:14px;display:grid;justify-items:center;align-content:start;gap:5px;min-height:86px}.bags svg{display:block}.bn{font:500 17px "Geist Mono";text-anchor:middle}
 .last{height:58px;width:100%;border-radius:16px;background:#1F1F22;font-weight:600;font-size:18px;display:flex;align-items:center;justify-content:center;gap:10px;margin-top:22px}
 .dim{position:absolute;inset:0;background:#000000aa;width:100%}.pop{position:absolute;background:#232327;border-radius:20px;padding:6px 14px 14px;width:270px}.pop.wide{width:376px;padding:20px 14px 10px}.pop i{position:absolute;width:18px;height:9px;background:#232327;clip-path:polygon(0 0,100% 0,50% 100%);bottom:-9px}
 .an{margin-top:8px;width:100%;min-height:60px;background:#4A494F;border-radius:15px;padding:8px 16px;font-weight:600;display:flex;justify-content:space-between;align-items:center;text-align:left}.an span{color:#C2BFC0;font-weight:400}.pop h3{font-size:22px;font-weight:600;padding:0 6px}.pop p{font-size:16px;color:#AAA8A6;padding:3px 6px 10px}.ca{height:52px;width:100%;font-weight:500;margin-top:4px}
 .say{position:absolute;left:18px;right:18px;bottom:18px;background:#4A494F;border-radius:15px;padding:14px;text-align:center;font-weight:500}
 </style></head><body>
-<div class="top"><button data-ver="0">As it is now</button><button data-ver="1">Changed</button></div><div id="fit"><div id="ph"></div></div>
+<div class="top"><button data-va="0">1 Card</button><button data-va="1">2 Fields</button><button data-va="2">3 Large bag</button><button data-va="3">4 All bags</button></div><div id="fit"><div id="ph"></div></div>
 <script>{
-const $=s=>document.querySelector(s),ph=$('#ph');let at=0,ver=1,page=['first'],pop=null,say='',tm;
+const $=s=>document.querySelector(s),ph=$('#ph');let at=0,va=0,ver=1,page=['first','coffee','edit','bag'],pop=null,say='',tm;
 const B=[{g:148,d:14,tag:1,b:'14 Dec'},{g:19,d:13,b:'19 Nov'},{g:50,d:8,z:1,tag:1,b:'14 Dec'},{g:50,d:8,z:1,b:'14 Dec'},{g:51,d:8,z:1,b:'14 Dec'}];
 const wave='<svg width="22" height="22" viewBox="0 0 28 28" aria-hidden="true"><circle cx="7" cy="14" r="4" fill="#A9CDF0"/><path d="M14 8a9 9 0 0 1 0 12M19 4a15 15 0 0 1 0 20" fill="none" stroke="#A9CDF0" stroke-width="3" stroke-linecap="round"/></svg>';
 const merge='<svg width="24" height="24" viewBox="0 0 28 28" fill="none" stroke="#C2BFC0" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4v3c0 6 8 5 8 12v5M22 4v3c0 6-8 5-8 12M10 20.500l4 4 4-4"/></svg>';
@@ -29,13 +35,26 @@ const bag=(b,h=52)=>{const v=44+Math.max(0,(''+b.g).length-2)*10;return `<svg wi
 const cr=(f,y,h,x=0,w=412)=>`<div class="cr" style="background-image:url(${f}.png);background-position:${-x}px ${-y}px;height:${h}px;width:${w}px"></div>`;
 const hit=(d,l,x,y,w,h)=>`<button class="hit" data-${d} aria-label="${l}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"></button>`;
 const back=hit('back','Back',0,0,130,56),ed=hit('to="edit"','Edit',300,0,112,56);
+const K={'14 Dec':{s:'Kofio',f:[['Purchase date','14 Dec'],['Roast date','12 Dec'],['Bag weight','250 g'],['Price','72 zł'],['Shop','Kofio'],['Harvest','Oct 2025']]},'19 Nov':{s:'A roaster',f:[['Purchase date','19 Nov'],['Roast date','16 Nov'],['Bag weight','250 g'],['Price','69 zł'],['Shop','A roaster']]}};
+const facts=k=>`<div class="facts">${k.f.map(([l,v])=>`<div><small>${l}</small>${v}</div>`).join('')}</div>`,ln=(d,w=22)=>`<svg width="${w}" height="${w}" viewBox="0 0 28 28" fill="none" stroke="#C2BFC0" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const flk=ln('M14 3v22M4.500 8.500l19 11M23.500 8.500l-19 11M11 5l3 3 3-3M11 23l3-3 3 3',26).replace('#C2BFC0','#DCEBFB').replace('<svg','<svg style="margin-right:9px;vertical-align:-3px"')+'';
+const chev=ln('M10 5l9 9-9 9',20).replace('<svg','<svg class="ch"'),cross=ln('M7 7l14 14M21 7L7 21',20),cal=ln('M4 7h20v17H4zM4 12h20M9 3v6M19 3v6'),pouch=ln('M6 9h16l2 15H4zM6 3h16v3.500H6z');
+const big=b=>{const c=b.z?['#335A80','#6F9CC8','#8FB6DC']:['#8A5733','#39393F','#55535A'];return `<svg width="190" height="236" viewBox="0 0 190 236" aria-hidden="true"><path d="M22 34h146l18 190a12 12 0 0 1-12 12H16a12 12 0 0 1-12-12z" fill="${c[0]}"/><path d="M22 0h146v28H22z" fill="${c[1]}"/><path d="M22 28h146v8H22z" fill="${c[2]}"/><text x="95" y="118" fill="#F4F3F1" style="font:500 58px 'Geist Mono';letter-spacing:-.05em;text-anchor:middle">${b.g}<tspan style="font-size:28px" dx="8">g</tspan></text></svg>`};
 const P={
  first:()=>cr('first',0,850)+hit('to="coffee"','Kenya Kiambu Gititu Peaberry',18,70,376,348),
  coffee:()=>cr('coffee',0,850)+back+ed+hit('to="details"','Details',212,448,182,50),
  details:()=>ver?cr('details',0,170)+`<div class="cells">${[[0,1],[1,0],[1,1],[2,0],[2,1],[3,0],[4,0],[4,1],[5,0],[5,1]].map(([r,c])=>cr('details',170+57*r,57,c?209:18,c?203:191)).join('')}</div>`+cr('details',512,338)+back+ed+hit('buy="14 Dec"','Purchase of 14 Dec',18,512,376,86)+hit('buy="19 Nov"','Purchase of 19 Nov',18,604,376,90)
   :cr('details',0,850)+back+ed+hit('buy="14 Dec"','Purchase of 14 Dec',18,569,376,86)+hit('buy="19 Nov"','Purchase of 19 Nov',18,661,376,90),
  purchase:()=>cr('purchase',0,850)+back,
- bag:()=>{const b=B[at];return `<div style="height:56px"></div>${back}${cr('purchase',0,56).replace('class="cr"','class="cr" aria-hidden="true"').replace('position:','position:').replace('style="','style="position:absolute;top:0;pointer-events:none;')}<div style="padding:6px 18px 0"><h1>Bag</h1><div class="who">${bag(b,85)}<div><b>${b.z?'Frozen':'Open'}</b><small>${b.d} days old</small></div></div><div class="row"><small>Tag</small>${b.tag?'<button data-untag>Remove</button><button data-scan>New</button>':'<button data-scan>Add</button>'}</div><h2 style="margin:26px 0 6px">Purchase</h2></div><div style="position:relative;margin-left:18px"><div style="display:flex;justify-content:space-between;margin-right:18px">${[[59,200],[280,114]].map(([x,w])=>cr('details',b.b=='14 Dec'?569:664,82,x,w)).join('')}</div><button class="hit" data-buy="${b.b}" aria-label="Purchase of ${b.b}" style="inset:0 18px 0 0;width:auto;height:82px"></button></div>${b.z?'':`<div style="padding:0 18px"><button class="last" data-empty style="background:#33231A;color:#F0C29F">${bag(b,45)}Empty</button></div>`}`},
+ bag:()=>{const b=B[at],k=K[b.b],st=b.z?'Frozen':'Open',buy=`data-buy="${b.b}"`;return `<div style="height:56px"></div>${back}<div class="cr" aria-hidden="true" style="position:absolute;top:0;pointer-events:none;background-image:url(purchase.png);height:56px;width:200px"></div><div class="v${va+1}">${[
+ // 1: the bag is a card, like the coffee on its page
+ ()=>`<div class="card" style="background:#5B2E6E"><div class="ct"><h1>${b.z?flk:''}${st}</h1><p>${b.d} days old</p><div class="cb"><strong>${b.g}<small>g</small></strong>${b.z?'':'<button data-empty class="kb">Empty</button>'}</div></div><div class="cs">${wave.replaceAll('#A9CDF0','#F4F3F1')}<span>${b.tag?'Has a tag':'No tag'}</span>${b.tag?'<button data-untag>Remove</button><button data-scan>New</button>':'<button data-scan>Add</button>'}</div></div><button class="sech" ${buy}><h2>Purchase</h2>${chev}</button>${facts(k)}`,
+ // 2: the same fields as on Edit and on a purchase
+ ()=>`<h1>${b.g} g</h1><div class="fg"><div class="f"><small>Bag</small>${st}</div><div class="f"><small>Age</small>${b.d} days</div><div class="f w"><small>Tag</small><button data-scan class="fv ${b.tag?'':'off'}">${b.tag?'Has a tag':'Add'}</button>${b.tag?`<button data-untag class="x" aria-label="Remove tag">${cross}</button>`:''}</div><button class="f w" ${buy}><small>Purchase</small>${b.b}, ${k.s}${chev}</button></div>${b.z?'':'<button class="last" data-empty style="background:#33231A;color:#F0C29F">Empty</button>'}`,
+ // 3: the bag itself, as on the page for scanning a tag
+ ()=>`<div class="hero">${big(b)}<button data-scan class="tm ${b.tag?'has':''}" aria-label="${b.tag?'New tag':'Add tag'}">${b.tag?'<i></i>':'+'}</button></div><h1>${st}</h1><p>${b.d} days old</p><div class="tiles"><button class="tile" ${b.tag?'data-untag':'data-scan'}>${b.tag?'Remove tag':'Add tag'}</button><button class="tile" ${buy}>Purchase</button></div>${b.z?'':'<button class="out" data-empty>Empty</button>'}`,
+ // 4: all bags on top, one box of rows below, as in Settings
+ ()=>`<div class="bags">${B.map((x,i)=>x.gone?'':`<button data-bag="${i}" class="${i==at?'at':''}" aria-pressed="${i==at}" aria-label="${x.z?'Frozen bag':'Bag'} with ${x.g} grams">${bag(x)}${x.tag?wave:''}</button>`).join('')}</div><h1>${b.g} g</h1><p>${st}, ${b.d} days old</p><div class="box"><div>${wave.replaceAll('#A9CDF0','#C2BFC0')}<b>Tag</b>${b.tag?'<button data-untag>Remove</button><button data-scan>New</button>':'<button data-scan>Add</button>'}</div><button ${buy}>${cal}<b>Purchase</b><span>${b.b}, ${k.s}</span>${chev}</button>${b.z?'':`<button data-empty>${pouch}<b>Empty</b></button>`}</div>`][va]()}</div>`},
  tag:()=>cr('tag',0,850)+back+hit('tagged','Hold a tag to the phone',90,250,240,260)+hit('back','No tag',18,770,376,66),
  edit:()=>ver?cr('edit',0,200)+cr('edit',262.5,372)+`<div style="padding:22px 18px 0"><h2>Bags</h2><div class="bags">${B.map((b,i)=>b.gone?'':`<button data-bag="${i}" aria-label="${b.z?'Frozen bag':'Bag'} with ${b.g} grams${b.tag?', has a tag':''}">${bag(b)}${b.tag?wave:''}</button>`).join('')}</div><button class="last" data-same>${merge}Merge</button></div><div style="height:10px"></div>`+cr('edit',726,84)+hit('back','Done',300,0,112,56)
   :cr('edit',0,850)+hit('back','Done',300,0,112,56)};
@@ -43,22 +62,22 @@ const an=(d,t,r='')=>`<button class="an" data-${d}>${t}${r?`<span>${r}</span>`:'
 function draw(keep){const old=$('.sc'),y=keep&&old?old.scrollTop:0,on=page.at(-1);ph.innerHTML=`<div class="sc"><div class="pg">${P[on]()}</div></div>`;$('.sc').scrollTop=y;
  if(pop){const b=B[at],e=$('[data-empty]'),z=ph.getBoundingClientRect(),k=z.width/412,q=e.getBoundingClientRect(),mid=(q.left+q.width/2-z.left)/k,top=(q.top-z.top)/k;
   const d=document.createElement('div');d.innerHTML=`<button class="dim" data-shut aria-label="Close"></button><div class="pop wide" role="dialog"><h3>Is this bag empty?</h3><p>It should still have ${b.g} g</p>${an('gone',"It's empty")}<button class="ca" data-shut>Cancel</button><i></i></div>`;ph.append(...d.children);
-  const p=$('.pop'),w=p.offsetWidth,x=Math.min(Math.max(18,mid-w/2),412-18-w);p.style.left=x+'px';p.style.top=Math.max(12,top-12-p.offsetHeight)+'px';$('.pop i').style.left=(mid-x-9)+'px'}
+  const p=$('.pop'),w=p.offsetWidth,x=Math.min(Math.max(18,mid-w/2),412-18-w);p.style.left=x+'px';const H=z.height/k,bot=top+q.height/k,dn=bot+12+p.offsetHeight<H-12;p.style.top=(dn?bot+12:Math.max(12,top-12-p.offsetHeight))+'px';p.classList.toggle('dn',dn);$('.pop i').style.left=(mid-x-9)+'px'}
  if(say)ph.insertAdjacentHTML('beforeend',`<div class="say" role="status">${say}</div>`);
- document.querySelectorAll('[data-ver]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.ver==ver))}
+ document.querySelectorAll('[data-va]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.va==va))}
 const fit=()=>{ph.style.zoom=Math.min(1,innerWidth/412)};addEventListener('resize',()=>{fit();draw(true)});fit();draw();document.fonts?.ready.then(()=>draw(true));
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;say='';clearTimeout(tm);let keep=true,low=false;const was=page.at(-1);
- if(d.ver){ver=+d.ver;pop=null;if(!ver&&['bag','tag'].includes(was))page=page.slice(0,page.indexOf('bag'))}
+ if(d.va){va=+d.va;pop=null;page=['first','coffee','edit','bag'];keep=false}
  else if('back' in d){if(page.length>1)page.pop();keep=false}
  else if(d.to){page.push(d.to);keep=false}
  else if(d.buy){if(d.buy=='14 Dec'){page.push('purchase');keep=false}else say='The same page, for 19 Nov'}
- else if(d.bag){at=+d.bag;page.push('bag');keep=false}
+ else if(d.bag){at=+d.bag;if(was!='bag'){page.push('bag');keep=false}}
  else if('shut' in d)pop=null
  else if('scan' in d){page.push('tag');keep=false}
  else if('tagged' in d){B[at].tag=1;page.pop();keep=false}
  else if('untag' in d)B[at].tag=0
  else if('empty' in d)pop=1
- else if('gone' in d){B[at].gone=1;pop=null;page.pop();low=true;keep=false}
+ else if('gone' in d){B[at].gone=1;pop=null;page.pop();low=true;keep=false;at=B.findIndex(b=>!b.gone)}
  else if('same' in d)say='Works as it does now';
  if(was=='bag'&&page.at(-1)=='edit')low=true;draw(keep);if(low)$('.sc').scrollTop=9999;
  if(say)tm=setTimeout(()=>{say='';$('.say')?.remove()},2200)});
