@@ -57,7 +57,7 @@ class ShellTest {
     @Test fun `every page, to look at`() {
         open(); see("Coffees"); c.picture("app/01-coffees"); c.onNode(hasScrollToIndexAction()).performScrollToIndex(4); c.picture("app/02-coffees-end")
         nav.go(Page.Archive); see("Archive"); c.picture("app/03-archive"); nav.tab(Page.Coffees)
-        nav.go(Page.One(1)); see("Split"); c.picture("app/04-coffee"); tap("Details"); see("Purchases"); c.picture("app/05-details"); see("288"); see("Bought 19 Nov"); touch("Bought 14 Dec"); see("Purchase date"); c.picture("app/05c-purchase"); backKey(); backKey(); tap("Split"); c.picture("app/06-which-bag"); backKey(); assertEquals(Page.One(1), nav.page)
+        nav.go(Page.One(1)); see("Split"); c.picture("app/04-coffee"); tap("Details"); see("Purchases"); c.picture("app/05-details"); see("288"); see("19 Nov"); touch("14 Dec"); see("Purchase date"); c.picture("app/05c-purchase"); backKey(); backKey(); tap("Split"); c.picture("app/06-which-bag"); backKey(); assertEquals(Page.One(1), nav.page)
         nav.go(Page.One(1, 3)); see("Take it out"); c.picture("app/07-frozen"); nav.tab(Page.Coffees); nav.go(Page.One(4)); see("Take it out"); c.picture("app/08-only-frozen"); nav.go(Page.One(5)); see("finished"); c.picture("app/09-finished")
         nav.go(Page.Edit(1)); see("Done"); c.picture("app/10-edit")
         nav.tab(Page.Brews); see("December"); c.picture("app/11-brews"); press("Only Great"); press("Filter"); see("Country"); c.picture("app/12-filter"); tap("Hario V60 02"); tap("Kenya"); c.onNode(hasText("Show", substring = true)).performClick(); c.picture("app/13-filtered")
@@ -154,7 +154,7 @@ class ShellTest {
         see("Kirinyaga"); assertTrue(c.onAllNodesWithText("16 Dec").fetchSemanticsNodes().isEmpty()); repeat(6) { c.runOnIdle { look(lines(BACK), null) } }; see("16 Dec"); see("250 g"); c.picture("app/43-then-the-bag"); tap("Next"); see("Save"); see("Kenya Gakuyuini"); see("16 Dec"); see("87.5"); c.picture("app/44-form")
         tap("Save"); see("Scan tag"); tap("No tag"); until("its page") { nav.page is Page.One }; lib.coffees.last().run { assertEquals("Kenya Gakuyuini", coffee.name); assertEquals("North Pier", coffee.roaster); assertEquals("Kirinyaga", coffee.region); assertEquals(listOf("SL28", "SL34"), coffee.variety); assertEquals(87.5, coffee.score!!, 0.0); assertEquals(listOf("blackcurrant", "rhubarb", "brown sugar"), coffee.taste); assertEquals(java.time.LocalDate.of(2026, 12, 16), large!!.roasted); purchase!!.run { assertEquals("without the tracking", "https://northpier.example/kenya-gakuyuini", website); assertEquals("whose page it is says nothing about where it was bought", "", shop); assertTrue(bought != null) } }
         // the purchase leads back to the page
-        tap("Details"); see("Kirinyaga"); assertEquals("not known, not shown", 0, c.onAllNodesWithText("Harvest").fetchSemanticsNodes().size); c.onNodeWithText("Purchase").performScrollTo(); touch("Bought "); see("Harvest"); tap("Shop"); see("From the website"); c.picture("app/44d-shop"); tap("North Pier"); until("the shop") { lib.coffees.last().purchase!!.shop == "North Pier" }; see("Harvest"); c.picture("app/44b-website"); press("Open northpier.example"); assertEquals("https://northpier.example/kenya-gakuyuini", org.robolectric.Shadows.shadowOf(c.activity).nextStartedActivity.dataString)
+        tap("Details"); see("Kirinyaga"); assertEquals("not known, not shown", 0, c.onAllNodesWithText("Harvest").fetchSemanticsNodes().size); c.onNodeWithText("Purchase").performScrollTo(); touch("Roasted "); see("Harvest"); tap("Shop"); see("From the website"); c.picture("app/44d-shop"); tap("North Pier"); until("the shop") { lib.coffees.last().purchase!!.shop == "North Pier" }; see("Harvest"); c.picture("app/44b-website"); press("Open northpier.example"); assertEquals("https://northpier.example/kenya-gakuyuini", org.robolectric.Shadows.shadowOf(c.activity).nextStartedActivity.dataString)
         val id = lib.coffees.last().coffee.id; fun site() = lib.coffee(id)!!.purchase!!.website
         val f = c.onNodeWithContentDescription("Website"); f.assertTextContains("northpier.example"); f.performTextReplacement("https://northpier.example/harvest-2"); until("a newer page") { site().endsWith("harvest-2") }; c.picture("app/44c-edit-website"); f.performTextReplacement(""); until("taken out") { site().isEmpty() }; c.onNodeWithContentDescription("Open northpier.example").assertDoesNotExist()
     } }
@@ -290,7 +290,7 @@ class ShellTest {
         runBlocking { repo.purchase(3) { it.copy(bags = 2) }; repo.count(3, 1); repo.count(3, -1) }; until("one more, one less") { lib.coffee(2)!!.bags.size == 1 }; runBlocking { repo.count(3, 1) }; until("two") { lib.coffee(2)!!.bags.size == 2 }; val b = lib.coffee(2)!!.bags.maxOf { it.id }; nav.go(Page.Bag(b)); see("Purchase"); runBlocking { repo.count(3, -1) }; until("back") { nav.page == Page.Edit(1) }
     }
     @Test fun `what the coffee costs, and decaf`() {
-        open(Page.One(1)); tap("Details"); see("288 zł/kg"); touch("Bought 14 Dec"); see("Purchase date"); c.onNodeWithContentDescription("Price").performTextReplacement("80,5"); until("the new price") { lib.paid(1).price?.text == "80.50 PLN" }; backKey(); see("322 zł/kg"); tap("Edit"); see("Taste")
+        open(Page.One(1)); tap("Details"); see("288 zł/kg"); touch("14 Dec"); see("Purchase date"); c.onNodeWithContentDescription("Price").performTextReplacement("80,5"); until("the new price") { lib.paid(1).price?.text == "80.50 PLN" }; backKey(); see("322 zł/kg"); tap("Edit"); see("Taste")
         fun box() = c.onNode(hasText("Decaf") and hasClickAction())
         box().performScrollTo().assertIsOff().performClick(); until("decaf") { lib.coffee(1)!!.coffee.decaf }; box().assertIsOn(); c.picture("app/10c-decaf"); backKey(); see("Decaf")
         // the small bags were bought with the large one
@@ -319,7 +319,7 @@ class ShellTest {
         // one step back, and the first one again
         backKey(); until("the first") { c.onAllNodesWithContentDescription("Bag 1 of 3").fetchSemanticsNodes().isNotEmpty() }; scan("PERUAAAA"); tap("No tag"); until("the last") { c.onAllNodesWithContentDescription("Bag 3 of 3").fetchSemanticsNodes().isNotEmpty() }; c.onNodeWithText("Skip the rest").assertDoesNotExist(); c.picture("app/73-last-tag"); scan("PERUCCCC")
         until("its page") { nav.page is Page.One }; val v = lib.coffees.last(); assertEquals(listOf("PERUAAAA", null, "PERUCCCC"), v.bags.sortedBy { it.id }.map { it.tag }); v.purchases.single().run { assertEquals(3, bags); assertEquals("72 PLN", price!!.text); assertEquals("Coffee and Tea Warehouse Kraków", shop) }; c.picture("app/74-with-three")
-        tap("Details"); see("3 × 250 g from"); c.picture("app/75-one-purchase"); touch("3 × 250 g from"); see("Price per bag"); c.picture("app/76-purchase"); tap("Bag weight"); tap("200 g"); until("weighed again") { lib.coffees.last().bags.all { it.startTenths == 2000 } }
+        tap("Details"); see("3 × 250 g"); c.picture("app/75-one-purchase"); touch("3 × 250 g"); see("Price per bag"); c.picture("app/76-purchase"); tap("Bag weight"); tap("200 g"); until("weighed again") { lib.coffees.last().bags.all { it.startTenths == 2000 } }
         // the rest without
         nav.go(Page.New("PERUDDDD")); name().performTextInput("Bolivia Caranavi"); tap("No date on the bag"); tap("Bag weight"); tap("250 g"); press("Bags up"); press("Bags up"); tap("Save"); until("the second") { c.onAllNodesWithContentDescription("Bag 2 of 3").fetchSemanticsNodes().isNotEmpty() }; tap("Skip the rest"); until("its page") { nav.page is Page.One }; assertEquals(listOf("PERUDDDD", null, null), lib.coffees.last().bags.sortedBy { it.id }.map { it.tag })
     }
@@ -333,12 +333,12 @@ class ShellTest {
         nav.go(Page.Bought(p().coffeeId, p().id)); tap("Roast date"); see("Clear"); c.onNodeWithText("Clear").performClick(); until("no date") { p().roasted == null }; assertEquals("the bags know", null, lib.coffees.last().large!!.roasted)
     }
     @Test fun `a purchase and a coffee added by mistake`() {
-        open(Page.One(1)); tap("Details"); touch("Bought 19 Nov"); val v = lib.coffee(1)!!; val old = v.purchases.first { it.id == 2L }; val its = lib.brewsOf(old); val mine = lib.brewsOf(v.purchases.first { it.id == 1L }); assertTrue(mine.isNotEmpty())
+        open(Page.One(1)); tap("Details"); touch("19 Nov"); val v = lib.coffee(1)!!; val old = v.purchases.first { it.id == 2L }; val its = lib.brewsOf(old); val mine = lib.brewsOf(v.purchases.first { it.id == 1L }); assertTrue(mine.isNotEmpty())
         tap("Delete purchase"); see("Delete this purchase?"); c.picture("app/80a-delete-purchase"); tap("Cancel"); assertEquals(2, lib.coffee(1)!!.purchases.size)
         tap("Delete purchase"); tap(if (its.isEmpty()) "Delete" else if (its.size == 1) "Keep its brew" else "Keep its ${its.size} brews"); until("one left") { lib.coffee(1)!!.purchases.map { it.id } == listOf(1L) }; assertEquals("the brews stay", v.brews.size, lib.coffee(1)!!.brews.size); assertTrue(nav.page is Page.Details)
         assertTrue(lib.coffee(1)!!.bags.all { it.purchase == 1L })
         // the only one left is the coffee itself
-        touch("Bought 14 Dec"); tap("Delete coffee"); see("Delete this coffee?"); see("1 purchase and"); c.picture("app/80b-delete-coffee"); tap("Delete"); until("gone") { lib.coffee(1) == null }; assertEquals(Page.Coffees, nav.page); assertTrue(lib.brews.none { it.coffeeId == 1L }); see("Coffees")
+        touch("14 Dec"); tap("Delete coffee"); see("Delete this coffee?"); see("1 purchase and"); c.picture("app/80b-delete-coffee"); tap("Delete"); until("gone") { lib.coffee(1) == null }; assertEquals(Page.Coffees, nav.page); assertTrue(lib.brews.none { it.coffeeId == 1L }); see("Coffees")
         // from Edit
         nav.go(Page.Edit(3)); tap("Delete coffee"); see("Delete this coffee?"); c.picture("app/80c-delete-in-edit"); tap("Cancel"); assertTrue(lib.coffee(3) != null); tap("Delete coffee"); tap("Delete"); until("gone too") { lib.coffee(3) == null }; assertEquals(Page.Coffees, nav.page)
     }
@@ -350,7 +350,7 @@ class ShellTest {
         holder.stop(false); until("no brew") { holder.brew.value == null }; see("Delete purchase"); nav.go(Page.Bag(1)); see("Empty")
     }
     @Test fun `one bag more or less`() {
-        open(Page.One(1)); tap("Details"); touch("Bought 14 Dec"); fun p() = lib.coffee(1)!!.purchases.first { it.id == 1L }
+        open(Page.One(1)); tap("Details"); touch("14 Dec"); fun p() = lib.coffee(1)!!.purchases.first { it.id == 1L }
         val had = lib.coffee(1)!!.bags.size; val large = lib.coffee(1)!!.large!!.id; c.onNodeWithContentDescription("Bags down").assertIsNotEnabled()
         press("Bags up"); until("two") { p().bags == 2 && lib.coffee(1)!!.bags.size == had + 1 }; assertEquals("still the one in use", large, lib.coffee(1)!!.large!!.id); see("Price per bag"); c.picture("app/76b-two-bags"); press("Bags down"); until("one") { p().bags == 1 && lib.coffee(1)!!.bags.size == had }; assertEquals(large, lib.coffee(1)!!.large!!.id)
         c.onNodeWithContentDescription("Bags down").assertIsNotEnabled()
@@ -553,6 +553,13 @@ class ShellTest {
         backKey(); assertEquals(Page.Bought(2, 3), nav.page); backKey(); assertEquals(Page.Purchases, nav.page); backKey(); assertEquals(Page.Coffees, nav.page)
         // from its coffee there's no need for the way there
         nav.go(Page.Details(2)); nav.go(Page.Bought(2, 3)); see("Purchase date"); c.onNodeWithText("Ethiopia Guji Shakiso Natural Anaerobic").assertDoesNotExist()
+    }
+    @Test fun `a receipt with several coffees has a total`() {
+        open(Page.Purchases); see("Kofio"); c.onNodeWithText("Total").assertDoesNotExist(); val both = java.time.LocalDate.of(2026, 12, 14)
+        // on the same day in the same shop, but the euros aren't converted: a total would be too low
+        runBlocking { repo.purchase(3) { it.on(both).copy(shop = "Kofio") } }; until("one receipt") { c.onAllNodesWithText("Kofio").fetchSemanticsNodes().size == 1 && lib.purchases.first { it.id == 3L }.shop == "Kofio" }; c.waitForIdle(); c.onNodeWithText("Total").assertDoesNotExist()
+        runBlocking { repo.purchase(3) { it.copy(price = Price(8000, "PLN", both.toEpochDay())) } }; see("Total"); assertEquals("in the order and in the month", 2, c.onAllNodesWithText("152 zł").fetchSemanticsNodes().size); c.picture("app/89-two-on-one")
+        touch("Kenya Kiambu"); see("Purchase date"); assertEquals(1L, (nav.page as Page.Bought).coffee)
     }
     @Test fun `what's bought from the purchases ends up there`() {
         nfc = null; open(Page.Purchases); press("New"); name().performTextInput("Peru Cajamarca"); tap("No date on the bag"); tap("Bag weight"); tap("250 g"); tap("Save")

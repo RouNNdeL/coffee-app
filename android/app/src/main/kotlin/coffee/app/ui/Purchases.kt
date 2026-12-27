@@ -36,7 +36,6 @@ fun Purchase.facts(today: LocalDate) = listOf("Purchase date" to bought?.short(t
 
 /** What a coffee is, and every time it was bought, the newest first. */
 @Composable fun DetailsPage(v: CoffeeView, today: LocalDate, home: String, room: Dp, back: () -> Unit, edit: () -> Unit, open: (Long) -> Unit) = Column(Modifier.fillMaxSize()) {
-    val now = v.purchase
     val facts = (Info.BEANS.map { it.title to Facts.shown(it, v.coffee.fact(it)) } +
         listOf("Decaf" to if (v.coffee.decaf) "Yes" else "", "In all" to if (v.count > 1) "${v.totalG} g in ${v.count} bags" else "")).filter { it.second.isNotBlank() }
     BackBar(back, "Edit", edit)
@@ -44,24 +43,9 @@ fun Purchase.facts(today: LocalDate) = listOf("Purchase date" to bought?.short(t
         Title(v.coffee.name, below = 4.dp); val taste = v.coffee.fact(Info.Taste); if (taste.isNotEmpty()) T(taste, 17, C.soft, height = 1.3)
         Shown(facts, Modifier.padding(2.dp, 18.dp, 2.dp, 0.dp))
         if (v.purchases.isNotEmpty()) T(if (v.purchases.size > 1) "Purchases" else "Purchase", 22, weight = W6, modifier = Modifier.padding(top = 30.dp, bottom = 4.dp).asTitle())
-        v.purchases.forEachIndexed { i, p -> Bought(p, p == now, i == 0, i == v.purchases.lastIndex, today, home) { open(p.id) } }
+        if (v.purchases.isNotEmpty()) ReceiptOf(v.purchases, today, home, Modifier.padding(top = 6.dp)) { open(it.id) }
     }
 }
-/** One purchase on the timeline. [now]: the bag in use is from it. */
-@Composable private fun Bought(p: Purchase, now: Boolean, first: Boolean, last: Boolean, today: LocalDate, home: String, open: () -> Unit) = Row(Modifier.fillMaxWidth().drawBehind {
-    val x = 13.5.dp.toPx(); val y = 28.5.dp.toPx(); drawLine(C.edge, Offset(x, if (first) y else 0f), Offset(x, if (last) y else size.height), 2.dp.toPx())
-}.tap(onClick = open).padding(vertical = 15.dp), Arrangement.spacedBy(14.dp)) {
-    Box(Modifier.size(27.dp).background(if (now) C.ink else C.black, CircleShape).border(2.5.dp, if (now) C.ink else C.bad, CircleShape))
-    Column(Modifier.weight(1f)) {
-        T(p.dated(today) ?: "No date", 18, weight = W6)
-        // its date never breaks inside
-        T(listOfNotNull(p.size + if (p.shop.isEmpty()) "" else " from ${p.shop}", p.roasted?.takeIf { p.bought != null }?.let { "roasted ${it.short(today)}".replace(' ', '\u00a0') }).joinToString(), 15, C.mut, height = 1.3, modifier = Modifier.padding(top = 3.dp))
-    }
-    // "288 zł/kg"
-    p.price?.takeIf { p.tenths > 0 }?.perKg(p.tenths, home)?.let { T(unit(it.substringBeforeLast(' '), it.substringAfterLast(' '), 14.sp), 19, weight = W5, font = Mono, spacing = -.05, lines = 1) }
-    Ic(R.drawable.ic_right, 20, C.mut, Modifier.padding(top = 3.dp))
-}
-
 /** One purchase, to correct. Everything counts at once. */
 @Composable fun PurchasePage(p: Purchase, lib: Library, today: LocalDate, /** To its coffee, where that isn't the page before. */ to: (() -> Unit)?, back: () -> Unit, /** Whether one of its bags is still closed. */ spare: Boolean, set: ((Purchase) -> Purchase) -> Unit, weigh: (Int) -> Unit, count: (Int) -> Unit, /** With these brews, or null for the whole coffee. No function: not now, a brew is running. */ delete: ((List<BrewRow>?) -> Unit)?) {
     var ask by remember { mutableStateOf(false) }; val focus = LocalFocusManager.current; val v = lib.coffee(p.coffeeId); val only = v?.purchases?.size == 1

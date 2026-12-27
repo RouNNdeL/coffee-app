@@ -187,8 +187,7 @@ fun lines(brews: List<BrewRow>, names: Map<Long, String>, today: LocalDate, own:
         r.brews.forEachIndexed { i, b -> if (b.brewer != gear) { gear = b.brewer; add(Line.Gear(gear, b.id, false)) }; add(Line.One(b, i == r.brews.lastIndex)) }
     }
 }
-/** The line of a timeline. [at]: how far down this row's circle is, if it isn't in the middle. */
-fun Modifier.thread(up: Boolean, down: Boolean, at: Dp? = null) = drawBehind { val x = 13.5.dp.toPx(); val y = at?.toPx() ?: (size.height / 2); drawLine(C.edge, Offset(x, if (up) 0f else y), Offset(x, if (down) size.height else y), 2.dp.toPx()) }
+private fun Modifier.thread(up: Boolean, down: Boolean) = drawBehind { val x = 13.5.dp.toPx(); drawLine(C.edge, Offset(x, if (up) 0f else size.height / 2), Offset(x, if (down) size.height else size.height / 2), 2.dp.toPx()) }
 /** [what]: what [cost] is, for who has it read out. */
 @Composable fun MonthLine(title: String, cost: String, sign: String, what: String) = Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 4.dp), Arrangement.SpaceBetween) { T(title, 17, C.mut, W5, Modifier.alignByBaseline(), Mono)
     if (cost.isNotEmpty()) T(unit(cost, sign, 15.sp), 19, weight = W5, modifier = Modifier.alignByBaseline().semantics { contentDescription = "$what $cost $sign" }, font = Mono, lines = 1) }
