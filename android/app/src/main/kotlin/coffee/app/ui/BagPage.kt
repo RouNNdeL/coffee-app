@@ -2,7 +2,6 @@ package coffee.app.ui
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
@@ -29,13 +28,13 @@ class BagActions(val back: () -> Unit, val empty: (() -> Unit)?, val undo: () ->
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) { BackBar(on.back)
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 6.dp, 18.dp, 18.dp)) {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(C.tile)) {
+                Column(Modifier.fillMaxWidth().clip(corner(20)).background(C.tile)) {
                     Box(Modifier.fillMaxWidth().height(14.dp).background(if (b.isFrozen) C.iceLid else C.bag))
                     Column(Modifier.padding(17.dp, 17.dp, 17.dp, 16.dp)) { val old = age(b.ageDays(today)); val cold = b.cold(today)
                         if (old != null) T(old, 24, weight = W6, modifier = Modifier.asTitle())
                         if (cold != null) Row(Modifier.padding(top = if (old != null) 6.dp else 0.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { Ic(R.drawable.ic_flake, 20, C.coldInk); T(cold, 17, C.coldInk, W6) }
                         Row(Modifier.fillMaxWidth().padding(top = if (old != null || cold != null) 14.dp else 0.dp).heightIn(52.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                            T(unit("${b.shownLeft}", "g", .55.em), 47, weight = W5, modifier = Modifier.weight(1f), font = Mono, height = 1.0, spacing = -.05, lines = 1)
+                            T(unit("${b.shownLeft}", "g", .55.em), 47, weight = W5, modifier = Modifier.weight(1f), font = Digits, height = 1.0, spacing = -.05, lines = 1)
                             if (b.emptied != null) Key("Not empty", tap = on.undo) else if (b.isFrozen) Key("Take it out", tap = on.takeOut)
                             else on.empty?.let { e -> Key("Empty") { if (b.leftTenths > SURE) sure = true else e() } }
                         }

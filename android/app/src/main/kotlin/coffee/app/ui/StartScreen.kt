@@ -5,7 +5,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
@@ -73,7 +72,7 @@ private const val PER_ROW = 7
                 (nearby.take(if (more) fit - 1 else fit).map { it as BrewRow? } + if (more) listOf(null) else emptyList()).chunked(PER_ROW).forEach { row ->
                     Row(Modifier.fillMaxWidth(), Arrangement.Center) { row.forEach { x ->
                         Box(Modifier.size(((w - 36) / PER_ROW).dp, 46.dp).tap(x?.let { "${it.rating?.name ?: "Not rated"}, ${it.date.dayName(today)}" } ?: "All brews", selected = x != null && x.id == sel) { if (x == null) on.all() else sel = x.id }, Alignment.Center) {
-                            if (x == null) T("+${nearby.size - fit + 1}", 17, weight = W5, font = Mono) else { if (x.id == sel) Canvas(Modifier.size(42.dp)) { drawCircle(look.dial.now, 19.75.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx())) }; Circle(x.rating, 31, color = if (x.id in old) C.off else null) }
+                            if (x == null) T("+${nearby.size - fit + 1}", 17, weight = W5, font = Digits) else { if (x.id == sel) Canvas(Modifier.size(42.dp)) { drawCircle(look.dial.now, 19.75.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx())) }; Circle(x.rating, 31, color = if (x.id in old) C.off else null) }
                         }
                     } }
                 }
@@ -90,7 +89,7 @@ private const val PER_ROW = 7
     if (x != null) Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(bottom = 5.dp).heightIn(32.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             T(x.rating?.name ?: "Not rated", 18, weight = W6)
-            Row(Modifier.weight(1f), Arrangement.spacedBy(7.dp)) { x.tastes().take(3).forEach { t -> Box(Modifier.background(C.ink.copy(alpha = .2f), RoundedCornerShape(10.dp)).padding(10.dp, 3.dp)) { T(t, 16, weight = W5, lines = 1) } } }
+            Row(Modifier.weight(1f), Arrangement.spacedBy(7.dp)) { x.tastes().take(3).forEach { t -> Box(Modifier.background(C.ink.copy(alpha = .2f), corner(10)).padding(10.dp, 3.dp)) { T(t, 16, weight = W5, lines = 1) } } }
             T(x.date.dayName(today), 16, C.mut, lines = 1)
         }
         Cells(listOfNotNull(Triple(grams(x.dose), "g", "beans"), x.mixed?.let { Triple("$it", "%", "TWW") }, x.kettle?.let { Triple("$it", "°C", "temp") }, Triple(clock(x.seconds), "", "time")), 22)
@@ -101,7 +100,7 @@ private const val PER_ROW = 7
     }
 }
 @Composable private fun Gear(b: Brew, small: Boolean, pick: (Int) -> Unit) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(if (small) 6.dp else 8.dp)) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = corner(18)
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
         listOf(b.brewer.icon to b.brewer.title, b.grinder.icon to b.grinder.title).forEachIndexed { i, (icon, title) ->
             val m = Modifier.weight(1f).fillMaxHeight().background(C.raised, shape).tap("${if (i == 0) "Brewer" else "Grinder"} $title") { pick(i) }
@@ -121,14 +120,14 @@ class Picks(val brewer: (Brewer) -> Unit, val grinder: (Grinder) -> Unit, val pr
     BackBar(done); val s = lib.settings
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 16.dp), Arrangement.spacedBy(10.dp)) {
         Title(listOf("Brewer", "Grinder", "Profile")[what], below = 4.dp)
-        @Composable fun tile(icon: Int, title: String, chosen: Boolean, m: Modifier, tap: () -> Unit) = Column(m.heightIn(132.dp).background(if (chosen) C.button else C.tile, RoundedCornerShape(20.dp)).tap(selected = chosen) { tap(); done() }.padding(14.dp), Arrangement.SpaceBetween) { val c = if (chosen) C.dark else C.ink; Ic(icon, 68, c); T(title, 17, c, W5, Modifier.padding(top = 14.dp), height = 1.2) }
+        @Composable fun tile(icon: Int, title: String, chosen: Boolean, m: Modifier, tap: () -> Unit) = Column(m.heightIn(132.dp).background(if (chosen) C.button else C.tile, corner(20)).tap(selected = chosen) { tap(); done() }.padding(14.dp), Arrangement.SpaceBetween) { val c = if (chosen) C.dark else C.ink; Ic(icon, 68, c); T(title, 17, c, W5, Modifier.padding(top = 14.dp), height = 1.2) }
         when (what) {
             0 -> Pairs((s.brewers + brewer).distinct()) { x, m -> tile(x.icon, x.title, x == brewer, m) { on.brewer(x) } }
             1 -> Pairs((s.grinders + grinder).distinct()) { x, m -> tile(x.icon, x.title, x == grinder, m) { on.grinder(x) } }
             else -> {
                 (if (lib.profiles.any { it.id == profile.id }) lib.profiles else lib.profiles + profile).filter { it.fits(brewer) }.forEach { p -> val chosen = p.id == profile.id; val c = if (chosen) C.dark else C.ink
-                    Row(Modifier.fillMaxWidth().heightIn(76.dp).background(if (chosen) C.button else C.tile, RoundedCornerShape(20.dp)).tap(selected = chosen) { on.profile(p); done() }.padding(16.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
-                        ProfilePicture(p, 58, 44, c); T(p.name, 17, c, W5, Modifier.weight(1f)); if (!p.free) T(clock(p.ends().last()), 17, if (chosen) C.edge else C.mut, W5, font = Mono)
+                    Row(Modifier.fillMaxWidth().heightIn(76.dp).background(if (chosen) C.button else C.tile, corner(20)).tap(selected = chosen) { on.profile(p); done() }.padding(16.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
+                        ProfilePicture(p, 58, 44, c); T(p.name, 17, c, W5, Modifier.weight(1f)); if (!p.free) T(clock(p.ends().last()), 17, if (chosen) C.darkSoft else C.mut, W5, font = Digits)
                     } }
                 on.edit?.takeIf { !profile.free }?.let { e -> Small("Edit ${profile.name}", Modifier.fillMaxWidth().padding(top = 4.dp), size = 17, height = 54.dp) { e(profile) } }
             }

@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import java.time.*
 
-@Composable @ReadOnlyComposable private fun scheme() = darkColorScheme(primary = C.button, onPrimary = C.dark, surfaceContainerHigh = C.tile, onSurface = C.ink, onSurfaceVariant = C.mut, outlineVariant = C.line, surface = C.tile, secondaryContainer = C.chosen, onSecondaryContainer = C.ink)
+@Composable @ReadOnlyComposable private fun scheme() = (if (C.light) lightColorScheme() else darkColorScheme()).copy(primary = C.button, surfaceTint = C.button, onPrimary = C.dark, surfaceContainerHigh = C.tile, onSurface = C.ink, onSurfaceVariant = C.mut, outlineVariant = C.line, surface = C.tile, secondaryContainer = C.chosen, onSecondaryContainer = C.ink)
 private fun LocalDate.utc() = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 
 /** Google's calendar, the one other apps have too: the dialog that comes with the phone is drawn wrongly on Samsung's. Days up to [today]. [clear]: there needn't be a day. */

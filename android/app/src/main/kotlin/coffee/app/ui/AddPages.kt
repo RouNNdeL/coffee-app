@@ -70,10 +70,10 @@ data class Reading(val on: Boolean = false, val trouble: String = "")
 /** How much is in a bag: the common sizes, or any other. */
 @Composable fun Weights(set: (Int) -> Unit) = Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp), Arrangement.spacedBy(10.dp)) {
     Title("Bag weight"); var t by remember { mutableStateOf("") }
-    Pairs(WEIGHTS) { x, m -> Box(m.height(78.dp).background(C.tile, RoundedCornerShape(18.dp)).tap { set(x) }, Alignment.Center) { T(unit("$x", "g", 18.sp), 32, weight = W5, font = Mono, spacing = -.05) } }
+    Pairs(WEIGHTS) { x, m -> Box(m.height(78.dp).background(C.tile, corner(18)).tap { set(x) }, Alignment.Center) { T(unit("$x", "g", 18.sp), 32, weight = W5, font = Digits, spacing = -.05) } }
     val done = { t.toIntOrNull()?.takeIf { it > 0 }?.let { set(it) }; Unit }
-    BasicTextField(t, { x -> t = x.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth().semantics { contentDescription = "Other weight in grams" }, textStyle = TextStyle(C.ink, 30.sp, W5, fontFamily = Mono), cursorBrush = SolidColor(C.ink), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = androidx.compose.ui.text.input.ImeAction.Done), keyboardActions = KeyboardActions { done() }) { inner ->
-        Row(Modifier.fillMaxWidth().height(78.dp).background(C.tile, RoundedCornerShape(18.dp)).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f), Alignment.CenterStart) { if (t.isEmpty()) T("Other", 21, C.mut, W5); inner() }; if (t.isEmpty()) T("g", 18, C.mut) else Small("Done", chosen = true, onClick = done) }
+    BasicTextField(t, { x -> t = x.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth().semantics { contentDescription = "Other weight in grams" }, textStyle = TextStyle(C.ink, 30.sp, W5, fontFamily = Digits), cursorBrush = SolidColor(C.ink), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = androidx.compose.ui.text.input.ImeAction.Done), keyboardActions = KeyboardActions { done() }) { inner ->
+        Row(Modifier.fillMaxWidth().height(78.dp).background(C.tile, corner(18)).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f), Alignment.CenterStart) { if (t.isEmpty()) T("Other", 21, C.mut, W5); inner() }; if (t.isEmpty()) T("g", 18, C.mut) else Small("Done", chosen = true, onClick = done) }
     }
 }
 
@@ -126,7 +126,7 @@ interface NewActions { fun link(); fun back(); /** For the next bag, null for no
 }
 @Composable fun NotEmpty(b: Bag, name: String, reuse: (Boolean) -> Unit) = Column(Modifier.fillMaxSize().padding(18.dp)) {
     Title("This bag isn't empty yet", modifier = Modifier.padding(top = 40.dp))
-    Column(Modifier.fillMaxWidth().background(C.tile, RoundedCornerShape(22.dp)).padding(18.dp)) { T(name, 23, weight = W6, height = 1.18); Row(Modifier.padding(top = 16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { MiniBag(b.shownLeft, b.isFrozen, large = true); T("${b.shownLeft} g left", 17, C.mut) } }
+    Column(Modifier.fillMaxWidth().background(C.tile, corner(22)).padding(18.dp)) { T(name, 23, weight = W6, height = 1.18); Row(Modifier.padding(top = 16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { MiniBag(b.shownLeft, b.isFrozen, large = true); T("${b.shownLeft} g left", 17, C.mut) } }
     Spacer(Modifier.weight(1f)); Big("It's empty, use it again", Modifier.fillMaxWidth()) { reuse(true) }; Spacer(Modifier.height(10.dp)); Big("Use another bag", Modifier.fillMaxWidth(), false) { reuse(false) }
 }
 
@@ -143,13 +143,13 @@ private val SPLIT_ICONS = listOf(R.drawable.ic_split_bag, R.drawable.ic_step_bea
             val n = if (empty) 0 else if (s.phase == Fill.Fill) 1 else 2
             StepRing(n, listOf("Empty bag", "Fill", if (s.phase == Fill.Saved) "Saved" else "Scan tag")[n], if (s.phase == Fill.Saved) SPLIT_ICONS.dropLast(1) + R.drawable.ic_split_saved else SPLIT_ICONS, C.split, w, top, Modifier.fillMaxWidth().height(120.dp))
             Column(Modifier.fillMaxSize().padding(18.dp, 90.dp, 18.dp, 16.dp)) {
-                Spacer(Modifier.weight(1f)); val mono = LocalContext.current; val p = remember { Paint().apply { typeface = androidx.core.content.res.ResourcesCompat.getFont(mono, R.font.mono_medium); textSize = 100f } }
-                T(unit(if (linked) grams(s.now) else if (s.shown > 0) grams(s.shown) else "–", "g", .36.em), minOf(104f, (w - 80) / ((if (s.off) 6 else 4) * p.measureText("0") + 60) * 100), if (linked && !s.off) C.ink else C.dim, W5, Modifier.fillMaxWidth(), Mono, TextAlign.Center, 1.0, -.06, 1)
+                Spacer(Modifier.weight(1f)); val mono = LocalContext.current; val type = LocalLook.current.type; val p = remember(type) { Paint().apply { typeface = androidx.core.content.res.ResourcesCompat.getFont(mono, type.digitsMedium); textSize = 100f } }
+                T(unit(if (linked) grams(s.now) else if (s.shown > 0) grams(s.shown) else "–", "g", .36.em), minOf(104f, (w - 80) / ((if (s.off) 6 else 4) * p.measureText("0") + 60) * 100), if (linked && !s.off) C.ink else C.dim, W5, Modifier.fillMaxWidth(), Digits, TextAlign.Center, 1.0, -.06, 1)
                 Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(0.dp), Alignment.TopCenter) { if (linked && s.off) Kept(grams(s.shown), 0) }
                 Spacer(Modifier.weight(1f))
                 Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), Arrangement.spacedBy(10.dp), Alignment.Bottom) {
                 @OptIn(ExperimentalLayoutApi::class) FlowRow(Modifier.weight(1f), Arrangement.spacedBy(9.dp), Arrangement.spacedBy(9.dp), itemVerticalAlignment = Alignment.Bottom) {
-                    val left = wholeGrams(s.left); Box(Modifier.size(74.dp, 80.dp), Alignment.Center) { Pouch(left.coerceAtLeast(0) / wholeGrams(s.bag.startTenths).coerceAtLeast(1).toFloat(), Modifier.fillMaxSize()); T(if (left < 0) "+${-left}" else "$left", 20, weight = W5, font = Mono, modifier = Modifier.padding(top = 20.dp)) }
+                    val left = wholeGrams(s.left); Box(Modifier.size(74.dp, 80.dp), Alignment.Center) { Pouch(left.coerceAtLeast(0) / wholeGrams(s.bag.startTenths).coerceAtLeast(1).toFloat(), Modifier.fillMaxSize()); T(if (left < 0) "+${-left}" else "$left", 20, weight = W5, font = Digits, modifier = Modifier.padding(top = 20.dp)) }
                     s.made.forEach { MiniBag(wholeGrams(it), true) }
                 }
                 if (linked && s.phase != Fill.Saved) Small("Tare", Modifier.width(88.dp), color = C.inner, size = 17, height = 54.dp, onClick = on::tare)
@@ -164,7 +164,7 @@ private val SPLIT_ICONS = listOf(R.drawable.ic_split_bag, R.drawable.ic_step_bea
     }
 }
 @Composable fun SplitDone(s: SplitState, name: String, today: LocalDate, on: SplitActions) = Column(Modifier.fillMaxSize()) {
-    val left = wholeGrams(s.rest); @Composable fun kv(k: String, v: String, u: String) { Rule(); Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), Arrangement.SpaceBetween) { T(k, 18, modifier = Modifier.alignByBaseline()); T(unit(v, u, 17.sp), 25, weight = W5, font = Mono, modifier = Modifier.alignByBaseline()) } }
+    val left = wholeGrams(s.rest); @Composable fun kv(k: String, v: String, u: String) { Rule(); Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), Arrangement.SpaceBetween) { T(k, 18, modifier = Modifier.alignByBaseline()); T(unit(v, u, 17.sp), 25, weight = W5, font = Digits, modifier = Modifier.alignByBaseline()) } }
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(18.dp, 22.dp, 18.dp, 0.dp)) {
         Title(name); @OptIn(ExperimentalLayoutApi::class) FlowRow(Modifier.padding(top = 8.dp, bottom = 26.dp), Arrangement.spacedBy(12.dp), Arrangement.spacedBy(12.dp)) { s.made.forEach { MiniBag(wholeGrams(it), true, large = true) } }
         kv("Into the freezer", "${wholeGrams(s.made.sum())}", "g"); if (left < 0) kv("More than expected", "${-left}", "g") else kv("Left in the big bag", "$left", "g"); s.bag.ageDays(today)?.let { kv("Age when frozen", "$it", if (it == 1) "day" else "days") }

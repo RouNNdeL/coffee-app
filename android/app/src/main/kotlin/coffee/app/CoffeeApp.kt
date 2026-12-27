@@ -21,10 +21,11 @@ class CoffeeApp : Application() {
     lateinit var splitter: Splitter; private set
     lateinit var server: Server; private set
     lateinit var tea: TeaHolder; private set
+    lateinit var looks: Looks; private set
 
     override fun onCreate() {
         super.onCreate()
-        Channels.create(this)
+        Channels.create(this); looks = Looks(getSharedPreferences("look", MODE_PRIVATE))
         val kept = getSharedPreferences("server", MODE_PRIVATE)
         val db = Repo.open(this); repo = Repo(db, scope); reminder = Reminder(this)
         val charges = Charges(getSharedPreferences("devices", MODE_PRIVATE))

@@ -5,7 +5,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
@@ -45,7 +44,7 @@ fun BrewHolder.actions(leave: () -> Unit) = object : BrewActions {
 }
 
 /** Every step from the beans to the summary: a dial on top, one large number, and at most two buttons. */
-@Composable fun BrewScreen(b: Brew, link: Link, bags: List<Bag>, askEmpty: Bag?, now: () -> Long, on: BrewActions) = FixedText {
+@Composable fun BrewScreen(b: Brew, link: Link, bags: List<Bag>, askEmpty: Bag?, now: () -> Long, on: BrewActions, /** What the coffee tastes of. */ tastes: List<String> = emptyList()) = FixedText {
     val at = clockFor(b, now); val f = b.face(at, link == Link.On, link == Link.Connecting); val low = b.step == Step.Done
     BoxWithConstraints(Modifier.fillMaxSize(), Alignment.TopCenter) {
         val w = min(maxWidth.value, 430f); val h = maxHeight.value; val q = dialScale(h); val top = if (low || h < 640) 72f else 88f; val small = h < 730
@@ -77,7 +76,7 @@ fun BrewHolder.actions(leave: () -> Unit) = object : BrewActions {
                 if (!low) Spacer(Modifier.weight(1f))
                 BigNumber(f, w, h, b.step)
                 Box(Modifier.fillMaxWidth().padding(top = if (small) 7.dp else 10.dp).then((if (small) 26.dp else 30.dp).let { if (f.kept != null) Modifier.height(it) else Modifier.heightIn(it) }), Alignment.TopCenter) { f.kept?.let { Kept(it, b.step.place()) } ?: T(stars(f.sub), if (small) 20 else 23, C.quiet, height = 1.3) }
-                if (!low) Spacer(Modifier.weight(1f))
+                if (!low) pictures?.let { p -> b.scene(f, tastes)?.let { p.Live(it, Modifier.fillMaxWidth().weight(5f).heightIn(max = 210.dp).padding(vertical = 6.dp)) } }; if (!low) Spacer(Modifier.weight(1f))
                 f.second?.let { SecondLine(it, w, h, f.dimSecond); Spacer(Modifier.weight(1f)) }
                     // its room is there before the first pour too, or the large number would jump up just then
                     ?: if (b.step == Step.Pour) { Box(Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics { }) { SecondLine("*0*s", w, h, false) }; Spacer(Modifier.weight(1f)) } else Unit
@@ -99,17 +98,18 @@ fun BrewHolder.actions(leave: () -> Unit) = object : BrewActions {
     }
 }
 
+@Composable private fun StepPicture(step: Int, size: Int) = pictures?.let { androidx.compose.foundation.Image(it.steps(Step.Beans)[step], null, Modifier.size(size.dp)) } ?: Ic(STEP_ICONS[step], size, C.steps[step])
 /** What was weighed, below the scale's own number while it's lifted off. It takes no room, so nothing moves when it comes and goes. */
 @Composable fun Kept(text: String, step: Int, modifier: Modifier = Modifier) = Row(modifier.wrapContentHeight(Alignment.Top, unbounded = true).clearAndSetSemantics { contentDescription = "Weighed $text g" }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-    Ic(STEP_ICONS[step], 24, C.steps[step]); T(unit(text, "g", 18.sp), 33, weight = W5, font = Mono, height = 1.1, spacing = -.05, lines = 1)
+    StepPicture(step, 24); T(unit(text, "g", 18.sp), 33, weight = W5, font = Digits, height = 1.1, spacing = -.05, lines = 1)
 }
 
 @Composable fun Corner(icon: Int, label: String, modifier: Modifier, onClick: () -> Unit) =
     Box(modifier.padding(2.dp).size(50.dp).tap(label, onClick = onClick), Alignment.Center) { Ic(icon, 23, C.arrow) }
 
 /** How large three, four and five digits can be, so that number and unit always fit. In dp. */
-private class Sizes(w: Float, h: Float, step: Step, mono: Paint, sans: Paint) {
-    private val digit = mono.measureText("0") - 5; private val room = w - 70
+private class Sizes(w: Float, h: Float, step: Step, mono: Paint, sans: Paint, tight: Float) {
+    private val digit = mono.measureText("0") - 5 * tight; private val room = w - 70
     private val part = when { step == Step.Heat && h < 790 -> if (h < 640) .108f else if (h < 730) .117f else .127f; step in listOf(Step.Heat, Step.Done, Step.Concentrate, Step.Pour) -> if (h < 730) .125f else .15f; else -> .21f }
     private val unit = { u: String -> sans.textSize = 34f; 10.2f + sans.measureText(u) }
     private val k = { n: Int, u: String -> min(room / (n * digit + unit(u)), h * part / 86) }
@@ -117,15 +117,15 @@ private class Sizes(w: Float, h: Float, step: Step, mono: Paint, sans: Paint) {
     val height = three * .86f
     fun of(f: Face) = when { f.unit == "min" -> minutes; max(f.digits, f.number.length) > 5 -> more(max(f.digits, f.number.length)); f.digits == 5 -> five; f.digits == 4 -> four; else -> three }
 }
-@Composable private fun paints(): Pair<Paint, Paint> { val c = LocalContext.current; return remember { paint(c, R.font.mono_medium) to paint(c, R.font.geist_medium) } }
+@Composable private fun paints(): Pair<Paint, Paint> { val c = LocalContext.current; val type = LocalLook.current.type; return remember(type) { paint(c, type.digitsMedium) to paint(c, type.medium) } }
 private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = ResourcesCompat.getFont(c, id); textSize = 100f }
 
 @Composable fun BigNumber(f: Face, w: Float, h: Float, step: Step) {
-    val (mono, sans) = paints(); val s = remember(w, h, step) { mono.textSize = 100f; Sizes(w, h, step, mono, sans) }; val look = C
+    val (mono, sans) = paints(); val tight = LocalLook.current.type.tight.toFloat(); val s = remember(w, h, step, mono) { mono.textSize = 100f; Sizes(w, h, step, mono, sans, tight) }; val look = C
     Canvas(Modifier.fillMaxWidth().height(s.height.dp).semantics { text = AnnotatedString("${f.number} ${f.unit}") }) {
         inDp { c ->
             val z = s.of(f); val gap = f.digits - f.number.length; val ghost = if (gap > 0 && f.number.first() != '−') (if (f.number.first().isDigit()) "0" else " ").repeat(gap) else ""
-            mono.textSize = z; mono.letterSpacing = -.05f; sans.textSize = z * .34f
+            mono.textSize = z; mono.letterSpacing = -.05f * tight; sans.textSize = z * .34f
             val a = mono.measureText(ghost); val b = mono.measureText(f.number); val u = sans.measureText(f.unit) + z * .102f; var x = (size.width / density - a - b - u) / 2
             val y = s.height - .86f * z + (.86f * z - (mono.descent() - mono.ascent())) / 2 - mono.ascent()
             mono.color = look.ghost.toArgb(); c.drawText(ghost, x, y, mono); x += a
@@ -136,28 +136,28 @@ private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_
     }
 }
 @Composable private fun SecondLine(s: String, w: Float, h: Float, dim: Boolean) {
-    val (mono, sans) = paints(); val size = remember(w, h) { mono.textSize = 100f; Sizes(w, h, Step.Pour, mono, sans).three * .56f }
+    val (mono, sans) = paints(); val tight = LocalLook.current.type.tight.toFloat(); val size = remember(w, h, mono) { mono.textSize = 100f; Sizes(w, h, Step.Pour, mono, sans, tight).three * .56f }
     val (_, value, rest) = s.split('*')
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
-        T(if (':' in value) value else value.padStart(3), size, if (dim) C.dim else C.ink, W5, Modifier.alignByBaseline(), Mono, height = 1.05)
+        T(if (':' in value) value else value.padStart(3), size, if (dim) C.dim else C.ink, W5, Modifier.alignByBaseline(), Digits, height = 1.05)
         T(rest, 18, C.quiet, modifier = Modifier.alignByBaseline(), lines = 1)
     }
 }
 @Composable private fun Kettle(w: Warm, small: Boolean) = Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "Water ${w.degrees} °C, ${w.word.replace("*", "")}" }, horizontalAlignment = Alignment.CenterHorizontally) {
     Row(horizontalArrangement = Arrangement.spacedBy(if (small) 11.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Ic(STEP_ICONS[Step.Heat.place()], if (small) 34 else 42, C.steps[Step.Heat.place()])
-        T(unit("${w.degrees}", "°C", (if (small) 19 else 23).sp), if (small) 52 else 66, if (w.ready) C.ready else C.ink, W5, font = Mono, height = 1.0, spacing = -.05, lines = 1)
+        StepPicture(Step.Heat.place(), if (small) 34 else 42)
+        T(unit("${w.degrees}", "°C", (if (small) 19 else 23).sp), if (small) 52 else 66, if (w.ready) C.ready else C.ink, W5, font = Digits, height = 1.0, spacing = -.05, lines = 1)
     }
     T(stars(w.word), if (small) 18 else 21, C.quiet, height = 1.3)
 }
 @Composable private fun Fields(l: List<Field>, room: Float) {
-    val m = rememberTextMeasurer(); val d = LocalDensity.current
-    val size = remember(l.map { it.label to it.value.length }, room) {
-        (34 downTo 14 step 2).first { z -> z == 14 || l.sumOf { f -> (m.measure(f.value, TextStyle(fontFamily = Mono, fontWeight = W5, fontSize = z.sp)).size.width + m.measure(f.label, TextStyle(fontFamily = Geist, fontSize = 16.sp)).size.width) / d.density.toDouble() + 7 } + 16 * (l.size - 1) <= room }
+    val m = rememberTextMeasurer(); val d = LocalDensity.current; val digits = Digits; val letters = Letters
+    val size = remember(l.map { it.label to it.value.length }, room, digits) {
+        (34 downTo 14 step 2).first { z -> z == 14 || l.sumOf { f -> (m.measure(f.value, TextStyle(fontFamily = digits, fontWeight = W5, fontSize = z.sp)).size.width + m.measure(f.label, TextStyle(fontFamily = letters, fontSize = 16.sp)).size.width) / d.density.toDouble() + 7 } + 16 * (l.size - 1) <= room }
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), if (l.size == 1 && l[0].unitAfter) Arrangement.End else Arrangement.SpaceBetween) {
         l.forEach { f -> Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            val value = @Composable { T(f.value, size, if (f.dim) C.off else C.ink, W5, Modifier.alignByBaseline(), Mono, height = 1.1, spacing = 0.0, lines = 1) }
+            val value = @Composable { T(f.value, size, if (f.dim) C.off else C.ink, W5, Modifier.alignByBaseline(), Digits, height = 1.1, spacing = 0.0, lines = 1) }
             if (f.unitAfter) value(); T(f.label, 16, if (f.dim) C.off else C.quiet, modifier = Modifier.alignByBaseline(), lines = 1); if (!f.unitAfter) value()
         } }
     }
@@ -165,7 +165,7 @@ private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_
 
 @Composable fun Stepper(label: String, sub: String, value: String, small: Boolean, by: (Int) -> Unit) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) { T(label, 16, height = 1.2); if (sub.isNotEmpty()) T(sub, 14, C.quiet, height = 1.2, lines = 1) }
-    if (value.isNotEmpty()) T(value, 27, C.ink, W5, font = Mono, spacing = 0.0, lines = 1)
+    if (value.isNotEmpty()) T(value, 27, C.ink, W5, font = Digits, spacing = 0.0, lines = 1)
     Bits(label, if (small) 42.dp else 46.dp, by = by)
 }
 
@@ -191,7 +191,7 @@ private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_
 }
 
 @Composable fun Cells(l: List<Triple<String, String, String>>, size: Number) = Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-    l.forEach { (v, u, label) -> Column { T(unit(v, u), size, C.ink, W5, font = Mono, height = 1.15, lines = 1); T(label, 14, C.quiet, height = 1.3, lines = 1) } }
+    l.forEach { (v, u, label) -> Column { T(unit(v, u), size, C.ink, W5, font = Digits, height = 1.15, lines = 1); T(label, 14, C.quiet, height = 1.3, lines = 1) } }
 }
 
 @Composable private fun Summary(b: Brew, askEmpty: Bag?, small: Boolean, on: BrewActions) {
@@ -212,7 +212,7 @@ private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_
     row({ T("Time", 14, C.quiet) }, { T("Poured", 14, C.quiet) }, { T("Flow", 14, C.quiet) }, 2.dp)
     lines.forEach { l ->
         Rule(C.ink.copy(alpha = .18f))
-        row({ T(if (l.until) buildAnnotatedString { withStyle(SpanStyle(C.quiet, 13.sp, fontFamily = Geist)) { append("to ") }; append(l.time) } else unit(l.time, "s"), 21, weight = W5, font = Mono) },
-            { T(unit("${l.grams}", "g"), 21, weight = W5, font = Mono) }, { T(unit(l.flow, "g/s"), 21, weight = W5, font = Mono) }, pad)
+        row({ T(if (l.until) buildAnnotatedString { withStyle(SpanStyle(C.quiet, 13.sp, fontFamily = Letters)) { append("to ") }; append(l.time) } else unit(l.time, "s"), 21, weight = W5, font = Digits) },
+            { T(unit("${l.grams}", "g"), 21, weight = W5, font = Digits) }, { T(unit(l.flow, "g/s"), 21, weight = W5, font = Digits) }, pad)
     }
 }

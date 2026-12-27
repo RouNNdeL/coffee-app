@@ -98,7 +98,7 @@ private fun some(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s
     Website(n.page) { x -> set("page") { it.copy(page = x) } }
 }
 /** How many equal ones. [less]: whether one can go. */
-@Composable fun HowMany(n: Int, less: Boolean, by: (Int) -> Unit) = Row(Modifier.fillMaxWidth().padding(top = 10.dp).background(C.tile, RoundedCornerShape(20.dp)).padding(14.dp, 8.dp, 8.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
+@Composable fun HowMany(n: Int, less: Boolean, by: (Int) -> Unit) = Row(Modifier.fillMaxWidth().padding(top = 10.dp).background(C.tile, corner(20)).padding(14.dp, 8.dp, 8.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
     T("Bags", 15, C.mut, modifier = Modifier.weight(1f)); T("$n", 20, weight = W6, modifier = Modifier.padding(end = 18.dp).semantics { contentDescription = "Bags $n" }); Bits("Bags", less = less, more = n < NewBag.MOST, by = by)
 }
 
@@ -124,7 +124,7 @@ private fun some(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s
     Column(Modifier.padding(18.dp, 10.dp, 18.dp, 18.dp), Arrangement.spacedBy(10.dp)) { Big("Bought again", Modifier.fillMaxWidth()) { l.getOrNull(at)?.let(same) }; Big("It's a different coffee", Modifier.fillMaxWidth(), false, onClick = other) }
 }
 /** A coffee to tell apart from another one that's much alike. */
-@Composable private fun CoffeeBox(v: CoffeeView, today: LocalDate, chosen: Boolean, tap: (() -> Unit)?) = Column(Modifier.fillMaxWidth().background(if (chosen) C.chosen else C.tile, RoundedCornerShape(22.dp)).then(if (tap != null) Modifier.tap(selected = chosen, onClick = tap) else Modifier).padding(18.dp)) {
+@Composable private fun CoffeeBox(v: CoffeeView, today: LocalDate, chosen: Boolean, tap: (() -> Unit)?) = Column(Modifier.fillMaxWidth().background(if (chosen) C.chosen else C.tile, corner(22)).then(if (tap != null) Modifier.tap(selected = chosen, onClick = tap) else Modifier).padding(18.dp)) {
     val quiet = if (chosen) C.ink else C.mut
     T(v.coffee.name, 21, weight = W6, height = 1.18); val about = listOf(v.coffee.roaster, v.coffee.process).filter { it.isNotEmpty() }.joinToString(); if (about.isNotEmpty()) T(about, 16, quiet, modifier = Modifier.padding(top = 5.dp))
     v.purchases.firstOrNull()?.dated(today)?.let { T(it, 16, quiet, modifier = Modifier.padding(top = 3.dp)) }
@@ -138,7 +138,7 @@ private fun some(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s
         Column(Modifier.fillMaxSize()) { BackBar(back); Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 24.dp)) {
             Title("Same as", below = 4.dp); T(v.coffee.name, 17, C.mut, height = 1.25, modifier = Modifier.padding(bottom = 16.dp))
             listOf("Much alike" to like, "Others" to rest).filter { it.second.isNotEmpty() }.forEach { (t, l) -> if (like.isNotEmpty()) T(t, 21, weight = W6, modifier = Modifier.padding(bottom = 10.dp).asTitle())
-                Column(Modifier.fillMaxWidth().padding(bottom = 26.dp).background(C.tile, RoundedCornerShape(18.dp)).padding(15.dp, 3.dp)) { l.forEachIndexed { i, x -> if (i > 0) Rule()
+                Column(Modifier.fillMaxWidth().padding(bottom = 26.dp).background(C.tile, corner(18)).padding(15.dp, 3.dp)) { l.forEachIndexed { i, x -> if (i > 0) Rule()
                     Column(Modifier.fillMaxWidth().heightIn(58.dp).tap { with = x.coffee.id }.padding(vertical = 9.dp), Arrangement.Center) { T(x.coffee.name, 17, weight = W5, height = 1.18); if (x.coffee.roaster.isNotEmpty()) T(x.coffee.roaster, 14, C.mut, modifier = Modifier.padding(top = 2.dp)) } } } }
         } }
     } else { val no = { with = null; stays = v.coffee.id }; BackHandler(onBack = no)

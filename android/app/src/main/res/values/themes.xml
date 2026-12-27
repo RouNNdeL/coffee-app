@@ -4,4 +4,11 @@
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:windowSplashScreenBackground">@android:color/black</item>
     </style>
+    <!-- Only while the app starts, for the look with the mug. -->
+    <style name="App.Mug">
+        <item name="android:windowBackground">@color/mug</item>
+        <item name="android:windowSplashScreenBackground">@color/mug</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <color name="mug">#FFD6E4</color>
 </resources>

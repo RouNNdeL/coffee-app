@@ -1,6 +1,7 @@
 package coffee.app
 
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.nativeCanvas
@@ -30,6 +31,7 @@ import java.io.File
 @Config(qualifiers = "w412dp-h850dp-xhdpi")
 class ShellTest {
     @get:Rule(order = 0) val dir = TemporaryFolder()
+    @get:Rule(order = 0) val longer = LongerScreen()
     @get:Rule(order = 1) val c = createAndroidComposeRule<androidx.activity.ComponentActivity>()
     // one thing at a time, like the app's main thread: otherwise a reading can undo a tare that comes with it
     @OptIn(ExperimentalCoroutinesApi::class) private val scope = CoroutineScope(Dispatchers.Default.limitedParallelism(1) + SupervisorJob()); private val start = System.currentTimeMillis(); private val now = { Sample.now + System.currentTimeMillis() - start }
@@ -42,7 +44,7 @@ class ShellTest {
     private fun open(vararg p: Page, sample: Boolean = true) {
         runBlocking { repo.prepare(); if (sample) Sample.fill(db); repo.library.first { it.loaded && (!sample || it.brews.size > 20 && it.coffees.size == 5) } }
         holder = BrewHolder(repo, scale, thermo, File(dir.root, "b.json"), scope, now, { }, { })
-        k = Kitchen(repo, holder, scale, thermo, Splitter(repo, scale, scope), tea, server, scope, now, nfc = { nfc }, camera = { eye }, page = { u, f -> opened = u; shop = f; FakeBag(SHOP) }); nav = Nav(listOf(Page.Coffees) + p); c.setContent { Shell(k, nav) }
+        k = Kitchen(repo, holder, scale, thermo, Splitter(repo, scale, scope), tea, server, scope, now, looks = Looks(first = testLook), nfc = { nfc }, camera = { eye }, page = { u, f -> opened = u; shop = f; FakeBag(SHOP) }); nav = Nav(listOf(Page.Coffees) + p); c.setContent { Shell(k, nav) }
     }
     private val lib get() = repo.library.value
     private fun until(what: String, f: () -> Boolean) { try { c.waitUntil(4000) { c.waitForIdle(); f() } } catch (e: ComposeTimeoutException) { throw AssertionError("never: $what; now ${nav.page}", e) } }
@@ -363,11 +365,17 @@ class ShellTest {
             backKey(); see("Is it this one?"); tap("Bought again"); tap("No date on the bag"); tap("Bag weight"); tap("250 g"); tap("Save"); tap("No tag"); until("added") { lib.coffee(3)!!.count == 2 }; lib.coffee(3)!!.run { assertEquals("Colombia Huila", coffee.name); assertEquals("only what was missing", "Huila", coffee.region); purchases.first().run { assertEquals("Fall 2026", harvest) } }; assertEquals(5, lib.coffees.size)
         }
     }
+    @Test fun `the look is this phone's own`() {
+        open(Page.Settings); val before = runBlocking { db.copy() }; c.onNodeWithText("Look").performScrollTo(); tap("Look"); c.picture("app/90-looks")
+        val other = coffee.app.ui.Look.entries.first { it != testLook }; c.onNodeWithText(other.title).performScrollTo().performClick(); until("the other look") { k.looks.look.value == other }; c.picture("app/91-other-look"); see("Gear")
+        // nothing that's shared with the server or another phone knows about it
+        assertEquals(before, runBlocking { db.copy() }); c.onAllNodesWithText(testLook.title).onFirst().performScrollTo().performClick(); until("back") { k.looks.look.value == testLook }
+    }
     @Test fun `two entries become one`() {
         open(Page.One(3)); val n = lib.coffee(3)!!.brews.size + lib.coffee(2)!!.brews.size; tap("Edit"); tap("Merge"); see("Same as"); c.picture("app/79-same-as"); touch("Ethiopia Guji"); see("Which one stays?"); c.picture("app/80-which-stays"); backKey(); see("Same as"); touch("Ethiopia Guji"); touch("Ethiopia Guji"); see("1 purchase and"); tap("Make them one")
         until("one") { lib.coffee(3) == null && nav.page == Page.One(2) }; lib.coffee(2)!!.run { assertEquals(n, brews.size); assertEquals(2, purchases.size); assertEquals("Anaerobic natural", coffee.process) }; backKey(); assertEquals(Page.Coffees, nav.page)
     }
-    @Test fun `the coffee brewed last is large and brews with one tap`() {
+    @Longer @Test fun `the coffee brewed last is large and brews with one tap`() {
         open(); see("Kenya"); assertEquals(1L, lib.latest!!.coffee.id); c.onAllNodesWithText("Brew").assertCountEquals(1); c.onNodeWithText("Freezer").assertDoesNotExist(); see("Only in the freezer")
         tap("Brew"); see("Weigh beans"); assertEquals(Page.Flow, nav.page); assertEquals(1L, holder.brew.value!!.coffeeId)
         // while that brew runs, its button leads back to it
@@ -468,7 +476,7 @@ class ShellTest {
         c.runOnUiThread { nav.go(Page.Brew(5)) }; tap("Edit"); tap("Delete brew"); see("Cancel"); c.onAllNodesWithText("Beans used").assertCountEquals(0); tap("Delete"); until("gone too") { lib.brews.none { it.id == 5L } }
     }
 
-    @Test fun `from tab to tab is over in a fifth of a second`() {
+    @Longer @Test fun `from tab to tab is over in a fifth of a second`() {
         open(); fun at(t: String) = c.onNodeWithText(t).fetchSemanticsNode().positionInRoot.x
         fun quick(p: Page, old: String, new: String) { see(old); c.mainClock.autoAdvance = false; c.runOnUiThread { nav.tab(p) }; repeat(14) { c.mainClock.advanceTimeByFrame(); c.waitForIdle() }
             c.onAllNodesWithText(old).fetchSemanticsNodes().forEach { assertTrue(it.boundsInRoot.isEmpty) }; val x = at(new); c.mainClock.autoAdvance = true; c.waitForIdle(); assertEquals(at(new), x, .5f) }
@@ -477,10 +485,10 @@ class ShellTest {
 
     private fun way(name: String, start: () -> Unit) {
         c.waitForIdle(); c.mainClock.autoAdvance = false; start(); var at = 0L
-        listOf(32L, 80L, 144L, 208L, 288L).forEach { t -> c.mainClock.advanceTimeBy(t - at); at = t; val f = File("build/pictures/way/$name-$t.png"); f.parentFile!!.mkdirs(); f.outputStream().use { c.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+        listOf(32L, 80L, 144L, 208L, 288L).forEach { t -> c.mainClock.advanceTimeBy(t - at); at = t; val f = File("$pictureFolder/way/$name-$t.png"); f.parentFile!!.mkdirs(); f.outputStream().use { c.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
         c.mainClock.autoAdvance = true; c.waitForIdle()
     }
-    @Test fun `a card grows into its page and back`() {
+    @Longer @Test fun `a card grows into its page and back`() {
         open(); see("Coffees"); val bean = lib.open.first { it.coffee.id != 1L }.coffee
         way("large-open") { c.runOnUiThread { nav.go(Page.One(1)) } }; see("Split"); c.onAllNodesWithText("Only in the freezer").assertCountEquals(0); c.onAllNodesWithText("Brew").assertCountEquals(1)
         way("large-back") { c.runOnUiThread { nav.back() } }; see("Only in the freezer"); c.onAllNodesWithText("Split").assertCountEquals(0)
@@ -491,21 +499,24 @@ class ShellTest {
         c.mainClock.autoAdvance = false; c.runOnUiThread { nav.back() }; c.mainClock.advanceTimeBy(100); c.runOnUiThread { nav.go(Page.One(5)) }; c.mainClock.advanceTimeBy(60); c.runOnUiThread { nav.back() }; c.mainClock.autoAdvance = true; c.waitForIdle(); c.onAllNodesWithText("Archive").assertCountEquals(1)
     }
     /** How much of a colour, or of its dimmed version behind a popup, is seen in every single frame of a change, in the upper part of the page. */
-    private fun seen(color: Long, start: () -> Unit): List<Pair<Int, Int>> { c.waitForIdle(); c.mainClock.autoAdvance = false; start(); val full = (color and 0xFFFFFF).toInt()
+    private fun card(g: TasteGroup) = testLook.colors.tastes.getValue(g).toArgb() and 0xFFFFFF
+    private fun seen(full: Int, start: () -> Unit): List<Pair<Int, Int>> { val dimmer = testLook.colors.dimmer.toArgb(); val a = (dimmer ushr 24) / 255f
+        fun dimmed(s: Int) = ((full shr s and 255) * (1 - a) + ((dimmer shr s) and 255) * a).toInt()
+        c.waitForIdle(); c.mainClock.autoAdvance = false; start()
         val l = List(34) { c.mainClock.advanceTimeByFrame(); c.waitForIdle(); val p = c.onRoot().captureToImage().asAndroidBitmap(); var bright = 0; var dim = 0
-            for (y in 0 until p.height / 2 step 6) for (x in 0 until p.width step 6) { val q = p.getPixel(x, y) and 0xFFFFFF; if (q == full) bright++ else if (listOf(16, 8, 0).all { s -> kotlin.math.abs((q shr s and 255) - (full shr s and 255) / 3) <= 3 } && q != 0) dim++ }; bright to dim }
+            for (y in 0 until p.height / 2 step 6) for (x in 0 until p.width step 6) { val q = p.getPixel(x, y) and 0xFFFFFF; if (q == full) bright++ else if (listOf(16, 8, 0).all { s -> kotlin.math.abs((q shr s and 255) - dimmed(s)) <= 3 } && q != 0) dim++ }; bright to dim }
         c.mainClock.autoAdvance = true; c.waitForIdle(); return l }
     @Test fun `the page below never shines through one that grows over it`() {
         fun ok(name: String, l: List<Pair<Int, Int>>) { val b = l.map { it.first }; assertTrue("$name $l", b.first() + l.first().second > 100 && b.last() == 0 && b.dropWhile { it == 0 }.zipWithNext().all { (x, y) -> y <= x + 2 } && (l.first().second == 0 || b.all { it < 50 })) }
-        open(); see("Coffees"); c.runOnUiThread { nav.go(Page.One(2)) }; see("Split"); ok("split", seen(0xFF9C1F36) { c.onNodeWithText("Split").performClick() }); backKey(); see("Details")
-        ok("brew", seen(0xFF9C1F36) { c.onNodeWithText("Brew").performClick() }); see("Weigh beans"); holder.leave(); c.runOnUiThread { nav.tab(Page.Coffees); nav.go(Page.One(1)) }; see("Split"); tap("Split")
+        open(); see("Coffees"); c.runOnUiThread { nav.go(Page.One(2)) }; see("Split"); ok("split", seen(card(TasteGroup.RedFruit)) { c.onNodeWithText("Split").performClick() }); backKey(); see("Details")
+        ok("brew", seen(card(TasteGroup.RedFruit)) { c.onNodeWithText("Brew").performClick() }); see("Weigh beans"); holder.leave(); c.runOnUiThread { nav.tab(Page.Coffees); nav.go(Page.One(1)) }; see("Split"); tap("Split")
         // it's still open once it has been drawn
         repeat(3) { c.onRoot().captureToImage(); c.mainClock.advanceTimeBy(200); c.waitForIdle() }; c.onNodeWithContentDescription("Split the bag with 148 g").assertIsDisplayed()
-        ok("one of two bags", seen(0xFF5B2E6E) { c.onNodeWithContentDescription("Split the bag with 148 g").performClick() }); assertEquals(Page.Split, nav.page)
+        ok("one of two bags", seen(card(TasteGroup.DarkFruit)) { c.onNodeWithContentDescription("Split the bag with 148 g").performClick() }); assertEquals(Page.Split, nav.page)
     }
     /** Every frame of a change as a picture, only on demand: FRAMES=1. */
     private fun frames(name: String, start: () -> Unit) { c.waitForIdle(); c.mainClock.autoAdvance = false; start()
-        for (i in 0 until 26) { c.mainClock.advanceTimeByFrame(); c.waitForIdle(); val f = File("build/pictures/frames/$name-%02d.png".format(i)); f.parentFile!!.mkdirs(); f.outputStream().use { c.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+        for (i in 0 until 26) { c.mainClock.advanceTimeByFrame(); c.waitForIdle(); val f = File("$pictureFolder/frames/$name-%02d.png".format(i)); f.parentFile!!.mkdirs(); f.outputStream().use { c.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
         c.mainClock.autoAdvance = true; c.waitForIdle() }
     @Test fun `card frames`() {
         org.junit.Assume.assumeTrue(System.getenv("FRAMES") != null); open(); see("Coffees")
@@ -521,8 +532,8 @@ class ShellTest {
     }
     @Test fun `a brew closes without any gray, and nothing on it jumps`() {
         open(); see("Coffees"); c.runOnUiThread { nav.go(Page.One(2)) }; see("Split")
-        /** What isn't black at the edge, where nothing is ever written, and where the coffee's name ends on the brew's page. */
-        fun edge() = c.onRoot().captureToImage().asAndroidBitmap().let { p -> (0 until p.height).count { y -> p.getPixel(12, y) and 0xFFFFFF != 0 } }
+        /** What isn't the page's own colour at the edge, give or take what fading rounds off, where nothing is ever written, and where the coffee's name ends on the brew's page. */
+        fun edge() = c.onRoot().captureToImage().asAndroidBitmap().let { p -> (0 until p.height).count { y -> val q = p.getPixel(12, y); val back = testLook.colors.black.toArgb(); listOf(16, 8, 0).any { kotlin.math.abs((q shr it and 255) - (back shr it and 255)) > if (back and 0xFFFFFF == 0) 0 else 2 } } }
         fun way(start: () -> Unit) { c.waitForIdle(); c.mainClock.autoAdvance = false; c.runOnUiThread { start() }; val l = List(26) { c.mainClock.advanceTimeByFrame(); c.waitForIdle(); edge() }; c.mainClock.autoAdvance = true; c.waitForIdle(); assertTrue("$l", l.all { it == 0 }) }
         val id = lib.coffee(2)!!.brews.first().id; way { nav.go(Page.Brew(id)) }; see("beans"); c.onAllNodesWithContentDescription("Coffee").assertCountEquals(0)
         fun top() = c.onAllNodesWithText("beans").onFirst().fetchSemanticsNode().size.height to c.onAllNodesWithText("Timemore C3 ESP").onFirst().fetchSemanticsNode().positionInRoot.y
@@ -531,12 +542,12 @@ class ShellTest {
         way { nav.go(Page.Brew(id)) }; way { nav.back() }
     }
     @Test fun `the weight and the name are there all the way`() {
-        open(); see("Coffees"); val red = 0x9C1F36
+        open(); see("Coffees"); val red = card(TasteGroup.RedFruit)
         /** Bright pixels in the top and in the bottom left part of the red card. */
         fun look(): Pair<Int, Int> { val p = c.onRoot().captureToImage().asAndroidBitmap(); val x0 = 56
             fun at(x: Int, y: Int) = p.getPixel(x, y) and 0xFFFFFF
             val ys = (0 until p.height).filter { at(x0, it) == red }; if (ys.isEmpty()) return 0 to 0; val a = ys.first(); val h = ys.last() - a
-            fun bright(from: Int, to: Int) = (from until to).sumOf { y -> (x0 until 260).count { x -> val q = at(x, y); listOf(16, 8, 0).all { s -> (q shr s and 255) > 215 } } }
+            fun bright(from: Int, to: Int) = (from until to).sumOf { y -> (x0 until 260).count { x -> val q = at(x, y); if (testLook.colors.light) q shr 16 < 150 else listOf(16, 8, 0).all { s -> (q shr s and 255) > 215 } } }
             return bright(a, a + h * 3 / 10) to bright(a + h * 7 / 10, a + h) }
         fun way(name: String, start: () -> Unit) { c.waitForIdle(); val before = look(); c.mainClock.autoAdvance = false; c.runOnUiThread { start() }; val l = List(26) { c.mainClock.advanceTimeByFrame(); c.waitForIdle(); look() }; c.mainClock.autoAdvance = true; c.waitForIdle(); val after = look()
             assertTrue("$name name $before $l $after", l.all { it.first > minOf(before.first, after.first) / 2 }); assertTrue("$name weight $before $l $after", before.second > 100 && l.all { it.second > minOf(before.second, after.second) / 2 }) }
@@ -551,7 +562,7 @@ class ShellTest {
             assertTrue("$name $before $l $after", before > 1000 && l.all { it < maxOf(before, after) * 1.02 && it > minOf(before, after) * .9 }) }
         way("open") { nav.go(Page.One(1)) }; way("back") { nav.back() }
     }
-    @Test fun `other pages move too, and back is the same spot`() {
+    @Longer @Test fun `other pages move too, and back is the same spot`() {
         open(); see("Coffees"); c.onNode(hasScrollToIndexAction()).performScrollToIndex(4); c.waitForIdle(); val y = { c.onNodeWithText("Archive").fetchSemanticsNode().boundsInRoot.top }; val was = y()
         c.runOnUiThread { nav.go(Page.One(4)) }; see("Take it out"); backKey(); see("Archive"); assertEquals(was, y())
         c.runOnUiThread { nav.go(Page.One(1)) }; see("Split"); tap("Split"); c.picture("app/06b-popup"); way("popup") { c.onNodeWithContentDescription("Split the bag with 148 g").performClick() }; backKey(); see("Split"); way("edit-open") { c.runOnUiThread { nav.go(Page.Edit(1)) } }; way("edit-back") { c.runOnUiThread { nav.back() } }; way("details") { c.onNodeWithText("Details").performClick() }; see("Gititu factory"); way("details-back") { c.runOnUiThread { nav.back() } }; see("Split")
@@ -561,7 +572,7 @@ class ShellTest {
         c.runOnUiThread { nav.tab(Page.Coffees) }; c.waitForIdle(); way("new") { c.onNodeWithContentDescription("New").performClick() }; see("Roast date"); backKey(); c.onNode(hasScrollToIndexAction()).performScrollToIndex(4); way("archive") { c.onNodeWithText("Archive").performClick() }; way("archive-back") { c.runOnUiThread { nav.back() } }
         way("tab") { c.runOnUiThread { nav.tab(Page.Brews) } }; see("December")
     }
-    @Test fun `without animations everything is there at once`() {
+    @Longer @Test fun `without animations everything is there at once`() {
         open(Page.Settings); see("Gear"); assertTrue(lib.settings.motion); c.onNodeWithText("Animations").performScrollTo(); c.picture("app/17b-animations"); val y = { c.onNodeWithText("Animations").fetchSemanticsNode().boundsInRoot.top }; val was = y(); tap("Animations"); until("off") { !lib.settings.motion }; c.waitForIdle(); assertEquals(was, y()); c.picture("app/17c-animations-off")
         c.mainClock.autoAdvance = false; fun soon(f: () -> Unit) { c.runOnUiThread(f); repeat(4) { c.mainClock.advanceTimeByFrame(); c.waitForIdle() } }
         soon { nav.tab(Page.Coffees) }; c.onAllNodesWithText("Gear").assertCountEquals(0); c.onNodeWithText("Only in the freezer").assertExists(); soon { nav.go(Page.One(1)) }; c.onAllNodesWithText("Only in the freezer").assertCountEquals(0); c.onNodeWithText("Split").assertIsDisplayed(); c.onAllNodesWithText("Settings").assertCountEquals(0)

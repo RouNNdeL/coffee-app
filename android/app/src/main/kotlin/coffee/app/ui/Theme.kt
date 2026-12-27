@@ -5,7 +5,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.interaction.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -21,25 +20,23 @@ import androidx.compose.ui.unit.*
 import coffee.app.R
 import coffee.core.*
 
-val Geist = FontFamily(Font(R.font.geist_regular), Font(R.font.geist_medium, FontWeight.Medium), Font(R.font.geist_semibold, FontWeight.SemiBold))
-val Mono = FontFamily(Font(R.font.mono_regular), Font(R.font.mono_medium, FontWeight.Medium), Font(R.font.mono_semibold, FontWeight.SemiBold))
 val W5 = FontWeight.Medium; val W6 = FontWeight.SemiBold
 
 @Composable fun T(
-    text: AnnotatedString, size: Number = 17, color: Color = C.ink, weight: FontWeight = FontWeight.Normal, modifier: Modifier = Modifier, font: FontFamily = Geist,
-    align: TextAlign = TextAlign.Unspecified, height: Double = 1.25, spacing: Double = if (font === Mono) -.04 else 0.0, lines: Int = Int.MAX_VALUE,
-) = BasicText(text, modifier, TextStyle(color = color, fontSize = size.toFloat().sp, fontWeight = weight, fontFamily = font, textAlign = align, lineHeight = height.em, letterSpacing = spacing.em), maxLines = lines, overflow = TextOverflow.Ellipsis)
+    text: AnnotatedString, size: Number = 17, color: Color = C.ink, weight: FontWeight = FontWeight.Normal, modifier: Modifier = Modifier, font: FontFamily = Letters,
+    align: TextAlign = TextAlign.Unspecified, height: Double = 1.25, spacing: Double = if (font === Digits) -.04 else 0.0, lines: Int = Int.MAX_VALUE,
+) = BasicText(text, modifier, TextStyle(color = color, fontSize = size.toFloat().sp, fontWeight = weight, fontFamily = font, textAlign = align, lineHeight = height.em, letterSpacing = (if (font === Digits) spacing * LocalLook.current.type.tight else spacing).em), maxLines = lines, overflow = TextOverflow.Ellipsis)
 @Composable fun T(
-    text: String, size: Number = 17, color: Color = C.ink, weight: FontWeight = FontWeight.Normal, modifier: Modifier = Modifier, font: FontFamily = Geist,
-    align: TextAlign = TextAlign.Unspecified, height: Double = 1.25, spacing: Double = if (font === Mono) -.04 else 0.0, lines: Int = Int.MAX_VALUE,
+    text: String, size: Number = 17, color: Color = C.ink, weight: FontWeight = FontWeight.Normal, modifier: Modifier = Modifier, font: FontFamily = Letters,
+    align: TextAlign = TextAlign.Unspecified, height: Double = 1.25, spacing: Double = if (font === Digits) -.04 else 0.0, lines: Int = Int.MAX_VALUE,
 ) = T(AnnotatedString(text), size, color, weight, modifier, font, align, height, spacing, lines)
 
 /** "of *245* g": the starred part in the bright, even-width font. */
-@Composable fun stars(s: String, bright: SpanStyle = SpanStyle(C.ink, fontFamily = Mono, fontWeight = W5)) = buildAnnotatedString {
+@Composable fun stars(s: String, bright: SpanStyle = SpanStyle(C.ink, fontFamily = Digits, fontWeight = W5)) = buildAnnotatedString {
     s.split('*').forEachIndexed { i, p -> if (i % 2 == 1) withStyle(bright) { append(p) } else append(p) }
 }
 /** A number with its small unit. */
-@Composable fun unit(value: String, unit: String, small: TextUnit = .62.em, color: Color = C.mut, font: FontFamily = Geist) = buildAnnotatedString {
+@Composable fun unit(value: String, unit: String, small: TextUnit = .62.em, color: Color = C.mut, font: FontFamily = Letters) = buildAnnotatedString {
     append(value); if (unit.isNotEmpty()) withStyle(SpanStyle(color, small, fontFamily = font, letterSpacing = 0.sp)) { append(if (unit.startsWith("%")) unit else " $unit") }
 }
 
@@ -54,7 +51,7 @@ val W5 = FontWeight.Medium; val W6 = FontWeight.SemiBold
 
 /** The main buttons. Loud is the bright one, quiet only an outline. */
 @Composable fun Big(text: String, modifier: Modifier = Modifier, loud: Boolean = true, enabled: Boolean = true, size: Number = 19, height: Dp = 58.dp, icon: Int? = null, tint: Color = C.ink, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = corner(14)
     Box(modifier.alpha(if (enabled) 1f else .4f).height(height).then(if (loud) Modifier.background(C.button, shape) else Modifier.border(2.dp, C.ink.copy(alpha = .55f), shape)).tap(enabled = enabled, onClick = onClick).padding(horizontal = 10.dp), Alignment.Center) {
         val say = @Composable { T(text, size, if (loud) C.dark else C.ink, W6, align = TextAlign.Center, height = 1.15) }
         if (icon == null) say() else Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) { Ic(icon, 24, tint); say() }
@@ -62,7 +59,7 @@ val W5 = FontWeight.Medium; val W6 = FontWeight.SemiBold
 }
 /** The smaller grey button. */
 @Composable fun Small(text: String, modifier: Modifier = Modifier, chosen: Boolean = false, enabled: Boolean = true, color: Color = C.press, size: Number = 16, height: Dp = 46.dp, label: String? = null, /** One of several, or on and off. */ selected: Boolean? = null, onClick: () -> Unit) =
-    Box(modifier.heightIn(height).background(if (chosen || selected == true) C.button else color, RoundedCornerShape(12.dp)).tap(label, enabled, selected, onClick).padding(horizontal = 12.dp, vertical = 4.dp), Alignment.Center) {
+    Box(modifier.heightIn(height).background(if (chosen || selected == true) C.button else color, corner(12)).tap(label, enabled, selected, onClick).padding(horizontal = 12.dp, vertical = 4.dp), Alignment.Center) {
         T(text, size, if (chosen || selected == true) C.dark else if (enabled) C.ink else C.off, W5, align = TextAlign.Center)
     }
 
@@ -88,7 +85,7 @@ fun Modifier.asTitle() = semantics { heading() }
 private val BagShape = androidx.compose.ui.graphics.vector.PathParser().parsePathString("M16 32H134L143 146a8 8 0 0 1-8 8H15a8 8 0 0 1-8-8z").toPath()
 
 /** A rating: full is great, half is OK, empty and grey is bad, dashed isn't rated yet. The same circle everywhere. */
-@Composable fun Circle(r: Rating?, size: Number, modifier: Modifier = Modifier, /** One colour for all, on a coloured card. */ color: Color? = null) { val look = C; Canvas(modifier.size(size.toFloat().dp).semantics { contentDescription = r?.name ?: "Not rated" }) { circle(r, center.x, center.y, this.size.minDimension, color = color, look = look) } }
+@Composable fun Circle(r: Rating?, size: Number, modifier: Modifier = Modifier, /** One colour for all, on a coloured card. */ color: Color? = null) { pictures?.let { return it.Rating(r, (size.toFloat() * 1.15f).dp, if (color == C.off) color else C.rate, modifier.semantics { contentDescription = r?.name ?: "Not rated" }) }; val look = C; Canvas(modifier.size(size.toFloat().dp).semantics { contentDescription = r?.name ?: "Not rated" }) { circle(r, center.x, center.y, this.size.minDimension, color = color, look = look) } }
 
 fun androidx.compose.ui.graphics.drawscope.DrawScope.circle(r: Rating?, x: Float, y: Float, d: Float, alpha: Float = 1f, line: Float = d * 3 / 31, color: Color? = null, look: Palette) {
     val c = color ?: when (r) { Rating.Bad -> look.bad; null -> look.rate; else -> look.brew }; val at = androidx.compose.ui.geometry.Offset(x, y); val q = d / 2 - line / 2

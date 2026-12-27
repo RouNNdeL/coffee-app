@@ -4,7 +4,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
@@ -37,7 +36,7 @@ private class Word(val id: Long, saved: String?, hint: String) { constructor(w: 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 18.dp), Arrangement.spacedBy(8.dp)) {
         Title("Taste words", modifier = Modifier.padding(bottom = 0.dp))
         rows.forEach { r -> key(r) { val on = open === r; val held = sort.held === r
-            Column(Modifier.fillMaxWidth().showsAll(on).sorted(sort, r, held).clip(RoundedCornerShape(18.dp)).background(if (held) C.held else C.tile)) {
+            Column(Modifier.fillMaxWidth().showsAll(on).sorted(sort, r, held).clip(corner(18)).background(if (held) C.held else C.tile)) {
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
                     Grip(sort, r, r.word, Modifier.width(46.dp).fillMaxHeight(), ::save)
                     Row(Modifier.weight(1f).heightIn(64.dp).tap { if (on) close() else { close(); open = r } }.semantics { stateDescription = if (on) "Open" else "Closed" }.padding(0.dp, 9.dp, 16.dp, 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
@@ -55,9 +54,9 @@ private class Word(val id: Long, saved: String?, hint: String) { constructor(w: 
                 } }
             }
         } }
-        Row(Modifier.fillMaxWidth().heightIn(58.dp).border(1.5.dp, C.edge, RoundedCornerShape(18.dp)).tap { close(); Word(Ids.next(System.currentTimeMillis()), null, "").let { rows.add(it); open = it } }, Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { Ic(R.drawable.ic_plus, 18); T("New word", 17, weight = W6) }
+        Row(Modifier.fillMaxWidth().heightIn(58.dp).border(1.5.dp, C.edge, corner(18)).tap { close(); Word(Ids.next(System.currentTimeMillis()), null, "").let { rows.add(it); open = it } }, Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { Ic(R.drawable.ic_plus, 18); T("New word", 17, weight = W6) }
         if (away.isNotEmpty()) T("Archive", 20, weight = W6, modifier = Modifier.padding(top = 18.dp, bottom = 2.dp).asTitle())
-        away.forEach { r -> key(r) { Row(Modifier.fillMaxWidth().heightIn(64.dp).background(C.tile, RoundedCornerShape(18.dp)).padding(18.dp, 9.dp, 9.dp, 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        away.forEach { r -> key(r) { Row(Modifier.fillMaxWidth().heightIn(64.dp).background(C.tile, corner(18)).padding(18.dp, 9.dp, 9.dp, 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { T(r.word, 18, C.mut, W6, height = 1.2); if (r.hint.isNotEmpty()) T(r.hint, 15, C.faint, height = 1.25, modifier = Modifier.padding(top = 3.dp)) }
             Small("Bring back", label = "Bring back ${r.word}") { close(); away.remove(r); rows.add(r); save() }
         } } }

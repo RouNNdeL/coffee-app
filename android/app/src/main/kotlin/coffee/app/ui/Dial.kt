@@ -30,7 +30,7 @@ fun GrindScale.degrees() = when (this) { GrindScale.C3Esp -> 13.0; GrindScale.KU
 
 /** Draws the rings in dp, as in the mockup's dial(). */
 class DialPainter(private val medium: Typeface, private val bold: Typeface, look: DialColors) {
-    private val face = look.face.toArgb(); private val fade = look.fade.toArgb(); private val rim = look.rim.toArgb(); private val rest = look.rest.toArgb(); private val major = look.major.toArgb(); private val minor = look.minor.toArgb(); private val number = look.number.toArgb(); private val now = look.now.toArgb(); private val tones = Tone.entries.associateWith { look.tones.getValue(it).toArgb() }
+    private val face = look.face.toArgb(); private val core = look.core.toArgb(); private val fade = look.fade.toArgb(); private val rim = look.rim.toArgb(); private val rest = look.rest.toArgb(); private val major = look.major.toArgb(); private val minor = look.minor.toArgb(); private val number = look.number.toArgb(); private val now = look.now.toArgb(); private val tones = Tone.entries.associateWith { look.tones.getValue(it).toArgb() }
     /** Halfway to what it lies on. */
     private fun dimmed(c: Int): Int { fun at(s: Int): Int { return ((c shr s and 255) + (fade shr s and 255)) / 2 shl s }; return 0xFF shl 24 or at(16) or at(8) or at(0) }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG); private val oval = RectF()
@@ -41,6 +41,7 @@ class DialPainter(private val medium: Typeface, private val bold: Typeface, look
         // Only the upper half of a ring is ever seen. From its middle down the sides go straight, or its lower end would show on a tall, narrow screen.
         fun dome(r: Float) { val t = Path(); t.moveTo(cx - r, max(cy, bottom) + 9); t.lineTo(cx - r, cy); t.arcTo(RectF(cx - r, cy - r, cx + r, cy + r), 180f, 180f); t.lineTo(cx + r, max(cy, bottom) + 9); c.drawPath(t, p) }
         fill(face); dome(r0 + 12); line(rim, 1.5f); dome(r0 + 12)
+        if (core != face && rings.isNotEmpty()) { val n = rings.lastIndex; fill(core); dome(r0 + EDGE - n * BETWEEN * q - 102 * q * (if (n > 0) .84f else 1f) - if (start) 34 else 0) }
         rings.forEachIndexed { ix, o ->
             val v = if (ix == 0) first else o.value; val r = r0 + EDGE - ix * BETWEEN * q; val z = q * if (ix > 0) .84f else 1f
             val lim = asin(min(.985f, (w / 2 + 45) / (r - 90 * z)).toDouble()); val k = o.per * PI / 180 * if (ix > 0) INNER else 1.0
@@ -83,7 +84,7 @@ class DialPainter(private val medium: Typeface, private val bold: Typeface, look
     private fun fill(color: Int) { p.style = Paint.Style.FILL; p.color = color }
     private fun line(color: Int, width: Float) { p.style = Paint.Style.STROKE; p.color = color; p.strokeWidth = width }
 }
-@Composable fun rememberDial(): DialPainter { val c = LocalContext.current; val look = C.dial; return remember(look) { DialPainter(ResourcesCompat.getFont(c, R.font.mono_medium)!!, ResourcesCompat.getFont(c, R.font.mono_semibold)!!, look) } }
+@Composable fun rememberDial(): DialPainter { val c = LocalContext.current; val look = C.dial; val type = LocalLook.current.type; return remember(look) { DialPainter(ResourcesCompat.getFont(c, type.digitsMedium)!!, ResourcesCompat.getFont(c, type.digitsBold)!!, look) } }
 
 /** Draw in dp on Android's own canvas. */
 fun DrawScope.inDp(f: (Canvas) -> Unit) { val c = drawContext.canvas.nativeCanvas; c.save(); c.scale(density, density); f(c); c.restore() }
@@ -109,10 +110,10 @@ fun Step.place() = when (this) { Step.Purge -> 0; Step.Distilled -> 1; else -> S
 val STEP_ICONS = listOf(R.drawable.ic_step_bean, R.drawable.ic_step_water, R.drawable.ic_step_heat, R.drawable.ic_step_ground, R.drawable.ic_step_pour)
 
 /** The five steps on the outside of the dial: the current one named above the pointer, done ones coloured on the left, later ones grey on the right. */
-@Composable fun StepRing(step: Step, w: Float, top: Float, modifier: Modifier) = StepRing(step.place(), step.title, STEP_ICONS, C.steps, w, top, modifier)
-@Composable fun StepRing(n: Int, name: String, ids: List<Int>, colors: List<androidx.compose.ui.graphics.Color>, w: Float, top: Float, modifier: Modifier) {
-    val context = LocalContext.current; val icons = ids.map { painterResource(it) }; val look = C
-    val paint = remember(look) { Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = ResourcesCompat.getFont(context, R.font.geist_semibold); color = look.ink.toArgb(); textAlign = Align.CENTER } }
+@Composable fun StepRing(step: Step, w: Float, top: Float, modifier: Modifier) = StepRing(step.place(), step.title, STEP_ICONS, C.steps, w, top, modifier, pictures?.steps(step))
+@Composable fun StepRing(n: Int, name: String, ids: List<Int>, colors: List<androidx.compose.ui.graphics.Color>, w: Float, top: Float, modifier: Modifier, /** Instead of the icons. */ drawn: List<androidx.compose.ui.graphics.painter.Painter>? = null) {
+    val context = LocalContext.current; val icons = drawn ?: ids.map { painterResource(it) }; val look = C; val type = LocalLook.current.type
+    val paint = remember(look) { Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = ResourcesCompat.getFont(context, type.bold); color = look.ink.toArgb(); textAlign = Align.CENTER } }
     val turn = remember { Animatable(0f) }; val was = remember { intArrayOf(n) }
     LaunchedEffect(name) { val from = if (n == was[0]) 0f else if (n > was[0]) 14f else -14f; was[0] = n; if (from != 0f) { turn.snapTo(from); turn.animateTo(0f, tween(450, easing = CubicBezierEasing(.25f, .8f, .35f, 1f))) } }
     Canvas(modifier.semantics { contentDescription = "Step ${n + 1} of ${ids.size}: $name" }) {
@@ -121,7 +122,7 @@ val STEP_ICONS = listOf(R.drawable.ic_step_bean, R.drawable.ic_step_water, R.dra
         fun room(c: Int) = if (c > 1) min(if (sm) 38f else 42f, (w / 2 - (if (sm) 13 else 16) - first) / (c - 1)) else 0f
         fun icon(x: Float, z: Float, j: Int, color: androidx.compose.ui.graphics.Color) = withTransform({
             rotate(Math.toDegrees((x / r).toDouble()).toFloat(), androidx.compose.ui.geometry.Offset(cx * den, cy * den)); translate((cx - z / 2) * den, (cy - r - z / 2 - fs * .34f) * den)
-        }) { with(icons[j]) { draw(androidx.compose.ui.geometry.Size(z * density, z * density), colorFilter = ColorFilter.tint(color)) } }
+        }) { with(icons[j]) { draw(androidx.compose.ui.geometry.Size(z * density, z * density), if (drawn != null && color == look.off) .35f else 1f, if (drawn != null) null else ColorFilter.tint(color)) } }
         rotate(turn.value, androidx.compose.ui.geometry.Offset(cx * density, cy * density)) {
             icon(-half + fs / 2, fs, n, colors[n])
             inDp { c -> val arc = Path(); arc.addArc(RectF(cx - r, cy - r, cx + r, cy + r), 180f, 180f); c.drawTextOnPath(name, arc, (fs + 9) / 2, 0f, paint) }

@@ -11,6 +11,7 @@ import androidx.activity.*
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.*
 import coffee.app.brew.*
 import coffee.app.ble.BleWire
@@ -27,13 +28,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
-        enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
-        val k = Kitchen(app.repo, app.holder, app.scale, app.thermometer, app.splitter, app.tea, app.server, app.scope, tags = tags, ready = ::ready, nfc = { adapter?.isEnabled }, turnOnNfc = { startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) }, camera = { camera() }, rated = { app.reminder.cancel(it) })
+        dress(app.looks.look.value); lifecycleScope.launch { app.looks.look.drop(1).collect { dress(it); splashScreen.setSplashScreenTheme(it.start) } }
+        val k = Kitchen(app.repo, app.holder, app.scale, app.thermometer, app.splitter, app.tea, app.server, app.scope, tags = tags, looks = app.looks, ready = ::ready, nfc = { adapter?.isEnabled }, turnOnNfc = { startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) }, camera = { camera() }, rated = { app.reminder.cancel(it) })
         if (saved == null) read(intent)
         // a pour that ended while the app wasn't on the screen
         lifecycleScope.launch { app.tea.tea.map { it?.pouring == true }.distinctUntilChanged().drop(1).collect { if (!it && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) rest() } }
         setContent { val n = rememberSaveable(saver = Nav.Saver) { Nav() }; nav = n; androidx.compose.runtime.LaunchedEffect(n) { waiting.forEach(n::go); waiting.clear() }; Shell(k, n) }
     }
+    /** What's around the pages: the signs in the phone's bars, and what's seen before the first page is there. */
+    private fun dress(l: Look) { val c = l.colors; val bar = if (c.light) SystemBarStyle.light(0, 0) else SystemBarStyle.dark(0); enableEdgeToEdge(bar, bar); window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(c.black.toArgb())) }
     /** Asks for the camera when a coffee is added. Without it, the coffee is typed in. */
     @androidx.compose.runtime.Composable private fun camera(): (@androidx.compose.runtime.Composable ((List<coffee.core.Seen>, String?) -> Unit) -> Unit)? {
         val here = androidx.compose.runtime.remember { packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }

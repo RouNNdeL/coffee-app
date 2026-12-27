@@ -47,7 +47,7 @@ val CoffeeView.last get() = brews.firstOrNull()
     if (frozen) Pouch(1f, Modifier.fillMaxSize(), C.frozen, C.iceBag, C.frozenTop, C.frozenEdge)
     else Pouch(if (start > 0) left.toFloat() / start else 0f, Modifier.fillMaxSize(), back = C.bagBack, top = C.bagTop, edge = C.rim)
     val big = left > 999
-    T(unit("$left", "g", if (big) 11.sp else 13.sp, C.ink, Mono), if (big) 19 else 22, C.ink, W5, Modifier.align(Alignment.TopCenter).padding(top = if (big) 40.dp else 38.dp), Mono, height = 1.0, spacing = -.05, lines = 1)
+    T(unit("$left", "g", if (big) 11.sp else 13.sp, C.ink, Digits), if (big) 19 else 22, C.ink, W5, Modifier.align(Alignment.TopCenter).padding(top = if (big) 40.dp else 38.dp), Digits, height = 1.0, spacing = -.05, lines = 1)
 } }
 /** A small bag, as wide as its number needs. */
 @Composable fun MiniBag(left: Int, frozen: Boolean = false, large: Boolean = false, card: Boolean = false, modifier: Modifier = Modifier) {
@@ -61,7 +61,7 @@ val CoffeeView.last get() = brews.firstOrNull()
                 drawRect(lid, Offset(7f, 3f), Size(v - 14, 6f))
             }
         }
-        T("$left", if (large) 25 else if (card) 15 else 17, if (frozen) C.iceNumber else C.ink, W5, Modifier.align(Alignment.Center).padding(top = if (large) 15.dp else if (card) 8.dp else 10.dp), Mono, lines = 1)
+        T("$left", if (large) 25 else if (card) 15 else 17, if (frozen) C.iceNumber else C.ink, W5, Modifier.align(Alignment.Center).padding(top = if (large) 15.dp else if (card) 8.dp else 10.dp), Digits, lines = 1)
     } }
 }
 fun List<Bag>.inOrder() = sortedWith(compareByDescending<Bag> { it.startTenths }.thenByDescending { it.leftTenths }.thenBy { it.id })
@@ -81,13 +81,18 @@ fun List<Bag>.inOrder() = sortedWith(compareByDescending<Bag> { it.startTenths }
 /** What a page is about, as large everywhere. */
 @Composable fun Title(s: String, modifier: Modifier = Modifier, below: Dp = 14.dp) = T(s, TITLE, weight = W6, height = 1.14, modifier = modifier.padding(top = 2.dp, bottom = below).asTitle())
 const val TITLE = 27
+/** Where there's nothing to show. */
+@Composable fun None(text: String, top: Dp) { val p = pictures
+    if (p == null) T(text, 19, C.mut, align = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = top))
+    else Column(Modifier.fillMaxWidth().padding(top = top * .6f), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) { p.Empty(false, Modifier.size(113.dp, 120.dp)); T(text, 19, C.mut) }
+}
 /** A button in the title bar. */
 @Composable fun Chip(text: String?, icon: Int?, label: String? = null, color: Color = C.tile, tint: Color = C.ink, outline: Boolean = false, onClick: () -> Unit) =
-    Row(Modifier.height(44.dp).then(if (outline) Modifier.border(1.5.dp, C.edge, RoundedCornerShape(14.dp)) else Modifier.background(color, RoundedCornerShape(14.dp))).tap(label, onClick = onClick).padding(horizontal = 13.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    Row(Modifier.height(44.dp).then(if (outline) Modifier.border(1.5.dp, C.edge, corner(14)) else Modifier.background(color, corner(14))).tap(label, onClick = onClick).padding(horizontal = 13.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         if (icon != null) Ic(icon, if (icon == R.drawable.ic_plus) 18 else 21, tint); if (text != null) T(text, 17, tint, W5)
     }
 @Composable fun Tile(modifier: Modifier = Modifier, color: Color = C.tile, height: Dp = 50.dp, enabled: Boolean = true, label: String? = null, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) =
-    Row(modifier.heightIn(height).background(color, RoundedCornerShape(15.dp)).tap(label, enabled, onClick = onClick).padding(horizontal = 6.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically, content)
+    Row(modifier.heightIn(height).background(color, corner(15)).tap(label, enabled, onClick = onClick).padding(horizontal = 6.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically, content)
 /** Quiet, underlined, for what's rare. */
 @Composable fun Rare(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(modifier.fillMaxWidth(), Alignment.Center) {
     Box(Modifier.heightIn(46.dp).tap(onClick = onClick).padding(18.dp, 12.dp), Alignment.Center) { T(buildAnnotatedString { withStyle(SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)) { append(text) } }, 16, C.soft) }
@@ -96,15 +101,15 @@ const val TITLE = 27
 @Composable fun Delete(text: String, modifier: Modifier = Modifier, gap: Dp = 26.dp, onClick: () -> Unit) = Last(text, modifier.padding(top = gap).fillMaxWidth(), C.goneTile, C.gone, onClick = onClick) { Ic(R.drawable.ic_bin, 24, C.gone) }
 /** A button for something rare, at the end of a page. */
 @Composable fun Last(text: String, modifier: Modifier = Modifier, color: Color = C.tile, ink: Color = C.ink, label: String? = null, onClick: () -> Unit, picture: @Composable () -> Unit) =
-    Row(modifier.heightIn(58.dp).background(color, RoundedCornerShape(16.dp)).tap(label, onClick = onClick).padding(horizontal = 8.dp), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { picture(); T(text, 18, ink, W6) }
+    Row(modifier.heightIn(58.dp).background(color, corner(16)).tap(label, onClick = onClick).padding(horizontal = 8.dp), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { picture(); T(text, 18, ink, W6) }
 /** The three ratings as a filter; the ones not picked fade. */
-@Composable fun Ratings(on: Set<Rating>, tap: (Rating) -> Unit) = Row(Modifier.background(C.tile, RoundedCornerShape(14.dp)).padding(3.dp)) {
+@Composable fun Ratings(on: Set<Rating>, tap: (Rating) -> Unit) = Row(Modifier.background(C.tile, corner(14)).padding(3.dp)) {
     listOf(Rating.Great, Rating.OK, Rating.Bad).forEach { r -> Box(Modifier.size(42.dp, 38.dp).tap("Only ${r.name}", selected = r in on) { tap(r) }, Alignment.Center) { Circle(r, 20, Modifier.alpha(if (on.isEmpty() || r in on) 1f else .25f)) } }
 }
 
 /** A line of text to fill in. What's typed counts at once. */
 @Composable fun Field(label: String, value: String, modifier: Modifier = Modifier, big: Boolean = false, single: Boolean = true, /** For numbers: what's left of what was typed. */ keep: ((String) -> String)? = null, most: Int = 2000, /** Nothing comes after it. */ last: Boolean = false, /** Behind a number. */ unit: String = "", /** And in front of it. */ before: String = "", /** What it says while nothing is typed. */ quiet: ((String) -> String)? = null, focus: FocusRequester? = null, /** At the right, to tap. */ end: (@Composable () -> Unit)? = null, onChange: (String) -> Unit) = Column(modifier.padding(top = 9.dp)) {
-    T(label, 14, C.mut); val style = TextStyle(C.ink, (if (big) 26 else 18).sp, W6, fontFamily = Geist, lineHeight = 1.2.em)
+    T(label, 14, C.mut); val style = TextStyle(C.ink, (if (big) 26 else 18).sp, W6, fontFamily = Letters, lineHeight = 1.2.em)
     // once typed in, the field keeps its own text, so a slow save can't make letters jump
     var own by remember { mutableStateOf<String?>(null) }; val t = own ?: value; var typing by remember { mutableStateOf(false) }
     Row { BasicTextField(t, { x -> val t = (keep?.invoke(x) ?: if (single) x.replace('\n', ' ') else x).take(most); if (own != null || t != value) { own = t; onChange(t.trim()) } }, Modifier.weight(1f).alignByBaseline().then(if (focus != null) Modifier.focusRequester(focus) else Modifier).then(if (quiet != null) Modifier.onFocusChanged { typing = it.isFocused } else Modifier).padding(top = 2.dp, bottom = 9.dp).semantics { contentDescription = label }, visualTransformation = if (quiet == null || typing) VisualTransformation.None else short(quiet), textStyle = style, cursorBrush = SolidColor(C.ink), singleLine = false,
@@ -122,7 +127,7 @@ private fun short(say: (String) -> String) = VisualTransformation { x -> val s =
 /** Yes or no, in line with the fields beside it. */
 @Composable fun Check(label: String, on: Boolean, modifier: Modifier = Modifier, tap: () -> Unit) = Column(modifier.semantics { role = Role.Checkbox; toggleableState = ToggleableState(on) }.tap(onClick = tap)) { val mark = C.dark
     Row(Modifier.weight(1f).heightIn(60.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        Box(Modifier.size(26.dp).then(if (on) Modifier.background(C.button, RoundedCornerShape(8.dp)) else Modifier.border(2.dp, C.off, RoundedCornerShape(8.dp))).drawBehind { if (on) tick(mark) }); T(label, 18, weight = W6, lines = 1)
+        Box(Modifier.size(26.dp).then(if (on) Modifier.background(C.button, corner(8)) else Modifier.border(2.dp, C.off, corner(8))).drawBehind { if (on) tick(mark) }); T(label, 18, weight = W6, lines = 1)
     }
     Rule()
 }
@@ -131,15 +136,15 @@ private fun short(say: (String) -> String) = VisualTransformation { x -> val s =
 fun DrawScope.tick(color: Color) = drawPath(Path().apply { moveTo(size.width * .28f, size.height * .52f); lineTo(size.width * .44f, size.height * .68f); lineTo(size.width * .73f, size.height * .35f) }, color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
 /** A box to type one line into. */
 @Composable fun Entry(t: String, hint: String, modifier: Modifier, keys: KeyboardOptions, label: String = hint, go: () -> Unit, change: (String) -> Unit) =
-    BasicTextField(t, change, modifier.semantics { contentDescription = label }, textStyle = TextStyle(C.ink, 17.sp, W5, fontFamily = Geist), cursorBrush = SolidColor(C.ink), singleLine = true, keyboardOptions = keys, keyboardActions = KeyboardActions { go() }) { inner ->
-        Box(Modifier.height(52.dp).background(C.black, RoundedCornerShape(14.dp)).border(1.dp, C.hair, RoundedCornerShape(14.dp)).padding(horizontal = 15.dp), Alignment.CenterStart) { if (t.isEmpty()) T(hint, 17, C.off, W5); inner() }
+    BasicTextField(t, change, modifier.semantics { contentDescription = label }, textStyle = TextStyle(C.ink, 17.sp, W5, fontFamily = Letters), cursorBrush = SolidColor(C.ink), singleLine = true, keyboardOptions = keys, keyboardActions = KeyboardActions { go() }) { inner ->
+        Box(Modifier.height(52.dp).background(C.black, corner(14)).border(1.dp, C.hair, corner(14)).padding(horizontal = 15.dp), Alignment.CenterStart) { if (t.isEmpty()) T(hint, 17, C.off, W5); inner() }
     }
 /** An own word or a new one: a box with a plus. */
 @Composable fun WordInput(hint: String, most: Int = 24, /** An address: no capitals, and only added when it's a real one. */ address: ((String) -> String?)? = null, onAdd: (String) -> Unit) {
     var t by remember { mutableStateOf("") }; val add = { if (address != null) { if (address(t) != null) onAdd(t) } else { if (t.isNotBlank()) onAdd(t.trim()); t = "" } }
     Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(8.dp)) {
         Entry(t, hint, Modifier.weight(1f), if (address != null) KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done) else KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), go = add) { t = it.take(most) }
-        Box(Modifier.size(52.dp).background(C.strip, RoundedCornerShape(14.dp)).tap("Add", onClick = add), Alignment.Center) { Ic(R.drawable.ic_plus, 20) }
+        Box(Modifier.size(52.dp).background(C.strip, corner(14)).tap("Add", onClick = add), Alignment.Center) { Ic(R.drawable.ic_plus, 20) }
     }
 }
 /** Like a [Field], but it's picked somewhere else. */
@@ -149,7 +154,7 @@ fun DrawScope.tick(color: Color) = drawPath(Path().apply { moveTo(size.width * .
 /** − and +, the same everywhere. With [hold] they go on by themselves while held down. */
 @Composable fun Bits(label: String, high: Dp = 46.dp, hold: Boolean = false, /** Whether there's less, and more. */ less: Boolean = true, more: Boolean = true, by: (Int) -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Bit("−", "$label down", high, hold, less) { by(-1) }; Bit("+", "$label up", high, hold, more) { by(1) } }
 @Composable private fun Bit(sign: String, label: String, high: Dp, hold: Boolean, can: Boolean, tap: () -> Unit) { val act by rememberUpdatedState(tap); var down by remember { mutableStateOf(false) }
-    Box(Modifier.size(48.dp, high).graphicsLayer { alpha = if (!can) .4f else if (down) .65f else 1f }.background(C.key, RoundedCornerShape(12.dp)).semantics { contentDescription = label; role = Role.Button; if (can) onClick { act(); true } else disabled() }.pointerInput(hold, can) { if (!can) return@pointerInput
+    Box(Modifier.size(48.dp, high).graphicsLayer { alpha = if (!can) .4f else if (down) .65f else 1f }.background(C.key, corner(12)).semantics { contentDescription = label; role = Role.Button; if (can) onClick { act(); true } else disabled() }.pointerInput(hold, can) { if (!can) return@pointerInput
         coroutineScope { detectTapGestures(onPress = { down = true; var held = false
             val go = launch { if (!hold) return@launch; delay(450); held = true; while (true) { act(); delay(90) } }
             val up = tryAwaitRelease(); go.cancel(); down = false; if (up && !held) act()
@@ -158,7 +163,7 @@ fun DrawScope.tick(color: Color) = drawPath(Path().apply { moveTo(size.width * .
 }
 /** A label and value box, two next to each other. */
 @Composable fun Box2(label: String, value: AnnotatedString, missing: Boolean, modifier: Modifier, onClick: () -> Unit) =
-    Column(modifier.heightIn(84.dp).background(C.tile, RoundedCornerShape(20.dp)).then(if (missing) Modifier.border(2.dp, C.rate, RoundedCornerShape(20.dp)) else Modifier).tap(onClick = onClick).padding(14.dp)) {
+    Column(modifier.heightIn(84.dp).background(C.tile, corner(20)).then(if (missing) Modifier.border(2.dp, C.rate, corner(20)) else Modifier).tap(onClick = onClick).padding(14.dp)) {
         T(label, 15, C.mut); T(value, 20, if (missing) C.rate else C.ink, W6, Modifier.padding(top = 9.dp))
     }
 
@@ -194,8 +199,8 @@ fun lines(brews: List<BrewRow>, names: Map<Long, String>, today: LocalDate, own:
 }
 @Composable private fun Modifier.thread(up: Boolean, down: Boolean): Modifier { val line = C.edge; return drawBehind { val x = 13.5.dp.toPx(); drawLine(line, Offset(x, if (up) 0f else size.height / 2), Offset(x, if (down) size.height else size.height / 2), 2.dp.toPx()) } }
 /** [what]: what [cost] is, for who has it read out. */
-@Composable fun MonthLine(title: String, cost: String, sign: String, what: String) = Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 4.dp), Arrangement.SpaceBetween) { T(title, 17, C.mut, W5, Modifier.alignByBaseline(), Mono)
-    if (cost.isNotEmpty()) T(unit(cost, sign, 15.sp), 19, weight = W5, modifier = Modifier.alignByBaseline().semantics { contentDescription = "$what $cost $sign" }, font = Mono, lines = 1) }
+@Composable fun MonthLine(title: String, cost: String, sign: String, what: String) = Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 4.dp), Arrangement.SpaceBetween) { T(title, 17, C.mut, W5, Modifier.alignByBaseline(), Digits)
+    if (cost.isNotEmpty()) T(unit(cost, sign, 15.sp), 19, weight = W5, modifier = Modifier.alignByBaseline().semantics { contentDescription = "$what $cost $sign" }, font = Digits, lines = 1) }
 @Composable fun LineView(l: Line, today: LocalDate, openCoffee: (Long) -> Unit, openBrew: (Long) -> Unit) = when (l) {
     is Line.Month -> MonthLine(l.title, l.cost, l.sign, "Coffee for")
     is Line.Name -> Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(46.dp).thread(false, true).tap(onClick = { openCoffee(l.coffee) }), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
@@ -212,7 +217,7 @@ fun lines(brews: List<BrewRow>, names: Map<Long, String>, today: LocalDate, own:
                 T(b.date.near(today), 14, C.faint)
             }
             Ic(b.grinder.icon, 38, C.soft)
-            Column(Modifier.widthIn(58.dp).semantics(true) { contentDescription = "${b.grinder.title}, grind ${b.grindText}, ${grams(b.dose)} g" }, horizontalAlignment = Alignment.End) { T(b.grindText, 19, weight = W5, font = Mono, lines = 1); T("${grams(b.dose)} g", 14, C.faint, lines = 1) }
+            Column(Modifier.widthIn(58.dp).semantics(true) { contentDescription = "${b.grinder.title}, grind ${b.grindText}, ${grams(b.dose)} g" }, horizontalAlignment = Alignment.End) { T(b.grindText, 19, weight = W5, font = Digits, lines = 1); T("${grams(b.dose)} g", 14, C.faint, lines = 1) }
         } } }
     }
 }

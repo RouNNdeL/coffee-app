@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
 }
 /** One number, or two for a range. */
 @Composable private fun Metres(value: String, modifier: Modifier, set: (String) -> Unit) = Column(modifier.padding(top = 9.dp)) {
-    var own by remember { mutableStateOf<String?>(null) }; val v = own ?: value; val a = v.substringBefore('-'); val z = v.substringAfter('-', ""); val style = TextStyle(C.ink, 18.sp, W6, fontFamily = Geist, lineHeight = 21.6.sp)
+    var own by remember { mutableStateOf<String?>(null) }; val v = own ?: value; val a = v.substringBefore('-'); val z = v.substringAfter('-', ""); val style = TextStyle(C.ink, 18.sp, W6, fontFamily = Letters, lineHeight = 21.6.sp)
     @Composable fun one(t: String, name: String, hint: String, put: (String) -> Unit) = BasicTextField(t, { x -> put(x.filter(Char::isDigit).take(4)) }, Modifier.width(IntrinsicSize.Min).semantics { contentDescription = name }, textStyle = style, cursorBrush = SolidColor(C.ink), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next)) { inner -> Box(Modifier.heightIn(23.dp).widthIn(30.dp)) { if (t.isEmpty()) BasicText(hint, style = style.copy(C.off)); inner() } }
     fun change(x: String, y: String) { val n = if (y.isEmpty()) x else "$x-$y"; if (n != v) { own = n; set(n) } }
     T("Altitude", 14, C.mut)
@@ -79,8 +79,8 @@ import kotlinx.coroutines.launch
 /** Instead of the list, when nothing on it fits. */
 @Composable fun Nothing() = T("Not on the list", 17, C.mut, modifier = Modifier.padding(vertical = 18.dp))
 /** Above a long list: only what fits is left of it while something is typed. */
-@Composable fun Search(typed: String, set: (String) -> Unit) = BasicTextField(typed, { set(it.take(40)) }, Modifier.fillMaxWidth().padding(bottom = 14.dp).semantics { contentDescription = "Search" }, textStyle = TextStyle(C.ink, 18.sp, W5, fontFamily = Geist), cursorBrush = SolidColor(C.ink), singleLine = true, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Done)) { inner ->
-    Box(Modifier.fillMaxWidth().height(52.dp).background(C.tile, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp), Alignment.CenterStart) { if (typed.isEmpty()) T("Search", 18, C.off, W5); inner() } }
+@Composable fun Search(typed: String, set: (String) -> Unit) = BasicTextField(typed, { set(it.take(40)) }, Modifier.fillMaxWidth().padding(bottom = 14.dp).semantics { contentDescription = "Search" }, textStyle = TextStyle(C.ink, 18.sp, W5, fontFamily = Letters), cursorBrush = SolidColor(C.ink), singleLine = true, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Done)) { inner ->
+    Box(Modifier.fillMaxWidth().height(52.dp).background(C.tile, corner(14)).padding(horizontal = 16.dp), Alignment.CenterStart) { if (typed.isEmpty()) T("Search", 18, C.off, W5); inner() } }
 /** Where it was bought. [had]: every shop that's on a purchase. [page]: whose website was read, that needn't be where it's from. */
 @Composable fun PickShop(value: String, had: List<String>, page: String, set: (String) -> Unit, back: () -> Unit) = Column(Modifier.fillMaxSize().imePadding()) {
     BackHandler(onBack = back); val all = (listOf(value).filter { it.isNotEmpty() } + had).distinct() - page; fun pick(x: String) { set(x); back() }
@@ -93,11 +93,11 @@ import kotlinx.coroutines.launch
 }
 /** Fewer than this are seen without jumping. */
 private const val RAIL = 20
-@Composable private fun Rows(l: List<String>, chosen: List<String>, tap: (String) -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = 22.dp).background(C.tile, RoundedCornerShape(18.dp)).padding(horizontal = 15.dp, vertical = 3.dp)) { l.forEachIndexed { k, x -> if (k > 0) Rule(); PickRow(x, "", x in chosen, 54) { tap(x) } } }
+@Composable private fun Rows(l: List<String>, chosen: List<String>, tap: (String) -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = 22.dp).background(C.tile, corner(18)).padding(horizontal = 15.dp, vertical = 3.dp)) { l.forEachIndexed { k, x -> if (k > 0) Rule(); PickRow(x, "", x in chosen, 54) { tap(x) } } }
 @Composable private fun Boxed(name: String, l: List<String>, i: Info, chosen: List<String>, tap: (String) -> Unit) {
     if (name.isNotEmpty()) T(name, 21, weight = W6, modifier = Modifier.padding(bottom = 10.dp).semantics { heading() })
     val wide = l.any { it.length > 16 && i != Info.Country } || l.size < 4 && i != Info.Country && i != Info.Variety
-    Column(Modifier.fillMaxWidth().padding(bottom = 26.dp).background(C.tile, RoundedCornerShape(18.dp)).padding(horizontal = 15.dp, vertical = 4.dp)) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 26.dp).background(C.tile, corner(18)).padding(horizontal = 15.dp, vertical = 4.dp)) {
         l.chunked(if (wide) 1 else 2).forEachIndexed { k, two -> Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(16.dp)) { two.forEach { x -> Column(Modifier.weight(1f).fillMaxHeight()) { if (k > 0) Rule(); PickRow(x, if (i == Info.Country) Facts.flag(x) else "", x in chosen, 52) { tap(x) } } }; if (two.size == 1 && !wide) Spacer(Modifier.weight(1f)) } }
     }
 }

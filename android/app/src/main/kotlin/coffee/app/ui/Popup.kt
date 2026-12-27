@@ -3,7 +3,6 @@ package coffee.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
@@ -18,7 +17,7 @@ import androidx.compose.ui.unit.*
     Box(Modifier.fillMaxSize(), Alignment.Center) {
         Box(Modifier.matchParentSize().background(C.dimmer).tap("Close", onClick = close))
         // a tap beside its buttons doesn't close it
-        Box(Modifier.padding(18.dp, 12.dp).widthIn(max = 420.dp).then(if (wide) Modifier.fillMaxWidth() else Modifier).clip(RoundedCornerShape(20.dp)).background(C.popup).semantics { dialog() }.clickable(null, null, onClick = {}).verticalScroll(rememberScrollState())) { content() }
+        Box(Modifier.padding(18.dp, 12.dp).widthIn(max = 420.dp).then(if (wide) Modifier.fillMaxWidth() else Modifier).clip(corner(20)).background(C.popup).semantics { dialog() }.clickable(null, null, onClick = {}).verticalScroll(rememberScrollState())) { content() }
     }
 }
 /** Asks before something that takes away more than a tap should. The answers are [Answer]s. */
@@ -27,9 +26,9 @@ import androidx.compose.ui.unit.*
 }
 /** With only one [answer] it's next to Cancel. */
 @Composable fun Sure(title: String, about: String, close: () -> Unit, answer: String, tap: () -> Unit) = Asks(title, about, close, 14.dp) { Row(Modifier.padding(top = 8.dp).fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-    listOf(Triple("Cancel", C.key, close), Triple(answer, C.chosen, tap)).forEach { (t, c, go) -> Box(Modifier.weight(1f).heightIn(60.dp).background(c, RoundedCornerShape(15.dp)).tap(onClick = go).padding(8.dp), Alignment.Center) { T(t, 17, weight = W6, align = TextAlign.Center) } }
+    listOf(Triple("Cancel", C.key, close), Triple(answer, C.chosen, tap)).forEach { (t, c, go) -> Box(Modifier.weight(1f).heightIn(60.dp).background(c, corner(15)).tap(onClick = go).padding(8.dp), Alignment.Center) { T(t, 17, weight = W6, align = TextAlign.Center) } }
 } }
 @Composable private fun Asks(title: String, about: String, close: () -> Unit, below: Dp, answers: @Composable ColumnScope.() -> Unit) = Popup(close, wide = true) { Column(Modifier.padding(14.dp, 20.dp, 14.dp, below)) {
     T(title, 22, weight = W6, modifier = Modifier.padding(horizontal = 6.dp)); T(about, 16, C.mut, modifier = Modifier.padding(6.dp, 3.dp, 6.dp, 10.dp)); answers()
 } }
-@Composable fun Answer(text: String, right: String? = null, tap: () -> Unit) = Row(Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(60.dp).background(C.chosen, RoundedCornerShape(15.dp)).tap(onClick = tap).padding(16.dp, 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { T(text, 17, weight = W6); if (right != null) T(right, 20, weight = W5, font = Mono, lines = 1) }
+@Composable fun Answer(text: String, right: String? = null, tap: () -> Unit) = Row(Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(60.dp).background(C.chosen, corner(15)).tap(onClick = tap).padding(16.dp, 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { T(text, 17, weight = W6); if (right != null) T(right, 20, weight = W5, font = Digits, lines = 1) }

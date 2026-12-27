@@ -9,7 +9,6 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
@@ -70,7 +69,7 @@ fun link(s: String?): String? = Regex("(?i)\\b(?:https?://)?((?:[a-z0-9-]+\\.)+[
     Column(Modifier.height(210.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
         ReadingLine(reading, again = again); val name = found[Info.Name]; T(name ?: "Name", 21, if (name == null) C.off else C.ink, W6, height = 1.18)
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) { listOf(Info.Date, Info.Weight).forEach { i -> val v = found[i]
-            Column(Modifier.weight(1f).background(C.tile, RoundedCornerShape(14.dp)).padding(13.dp, 9.dp)) { T(i.title, 14, C.mut); T(v?.let { shown(i, it, today) } ?: "–", 21, if (v == null) C.off else C.ink, W5, lines = 1) } } }
+            Column(Modifier.weight(1f).background(C.tile, corner(14)).padding(13.dp, 9.dp)) { T(i.title, 14, C.mut); T(v?.let { shown(i, it, today) } ?: "–", 21, if (v == null) C.off else C.ink, W5, lines = 1) } } }
         val rest = found.toSortedMap().filterKeys { it != Info.Name && it != Info.Date && it != Info.Weight }
         if (rest.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { rest.forEach { (i, v) -> Column { if (i != Info.Decaf) T(i.title, 14, C.mut); T(shown(i, v, today), 17) } } }
     }

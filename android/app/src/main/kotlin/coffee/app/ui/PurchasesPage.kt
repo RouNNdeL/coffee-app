@@ -28,7 +28,8 @@ import kotlin.math.roundToInt
     BoxWithConstraints(Modifier.weight(1f)) {
         // as large as every title, unless large letters on a small phone don't fit
         val m = rememberTextMeasurer(); val d = LocalDensity.current; val room = with(d) { (maxWidth - gap).toPx() }
-        val size = remember(room, d) { TITLE * minOf(1f, room / all.sumOf { (_, s) -> m.measure(s, TextStyle(fontSize = TITLE.sp, fontWeight = W6, fontFamily = Geist, letterSpacing = (-.01).em)).size.width + 1 }) }
+        val letters = Letters
+        val size = remember(room, d, letters) { TITLE * minOf(1f, room / all.sumOf { (_, s) -> m.measure(s, TextStyle(fontSize = TITLE.sp, fontWeight = W6, fontFamily = letters, letterSpacing = (-.01).em)).size.width + 1 }) }
         Row(horizontalArrangement = Arrangement.spacedBy(gap)) { all.forEach { (p, s) -> val on = p == now
             Box(Modifier.height(50.dp).tap(selected = on) { go(p) }, Alignment.CenterStart) { T(s, size, if (on) C.ink else C.off, W6, if (on) Modifier.asTitle() else Modifier, height = 1.2, spacing = -.01, lines = 1) } } }
     }
@@ -52,13 +53,13 @@ private fun bills(l: List<Purchase>, home: String, today: LocalDate): List<Bill>
     // the total is above them. A new one is mostly at the very top.
     LaunchedEffect(added, l) { val at = l.indexOfFirst { b -> b is Bill.Shop && b.o.items.any { it.id == added } }; if (at >= 0) { list.scrollToItem(if (at == 1) 0 else at + 1); seen() } }
     LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(18.dp, 0.dp, 18.dp, 18.dp + room)) {
-        if (all.isEmpty()) { if (lib.loaded) item { T("No purchases", 19, C.mut, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 90.dp)) } }
+        if (all.isEmpty()) { if (lib.loaded) item { None("No purchases", 90.dp) } }
         else item("total") { Total(all, home) }
         items(l, { it.key }, { it::class }) { b -> when (b) {
             is Bill.Month -> MonthLine(b.title, b.cost, Money.sign(home), "Spent")
             is Bill.Shop -> Receipt(Modifier.padding(top = 4.dp, bottom = 5.dp)) { ReceiptHead(b.o.shop, b.o.day?.short(today)); Dashes(Modifier.padding(top = 10.dp, bottom = 5.dp))
                 b.o.items.forEach { p -> Paid(p, lib.coffee(p.coffeeId)?.coffee?.name.orEmpty(), home) { open(p) } }
-                b.total?.let { x -> Dashes(Modifier.padding(top = 6.dp, bottom = 11.dp)); Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) { T("Total", 15, C.soft, modifier = Modifier.alignByBaseline()); T(unit(x, Money.sign(home), 14.sp), 19, weight = W5, modifier = Modifier.alignByBaseline(), font = Mono, spacing = -.05, lines = 1) } }
+                b.total?.let { x -> Dashes(Modifier.padding(top = 6.dp, bottom = 11.dp)); Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) { T("Total", 15, C.soft, modifier = Modifier.alignByBaseline()); T(unit(x, Money.sign(home), 14.sp), 19, weight = W5, modifier = Modifier.alignByBaseline(), font = Digits, spacing = -.05, lines = 1) } }
             }
         } }
     }
@@ -66,13 +67,13 @@ private fun bills(l: List<Purchase>, home: String, today: LocalDate): List<Bill>
 /** The lines beside the large number end where it ends. */
 @Composable private fun Total(all: List<Purchase>, home: String) = Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(12.dp)) {
     val paid = all.paid(home); val n = all.sumOf { it.bags }; val bags = if (n == 1) "1 bag" else "$n bags"; val kg = weight(all.tenths)
-    T(if (paid != null) unit(money(paid), Money.sign(home), .72.em) else unit(kg.substringBefore(' '), kg.substringAfter(' '), .72.em), 47, weight = W5, modifier = Modifier.alignBy(FirstBaseline), font = Mono, height = 1.0, spacing = -.05, lines = 1)
+    T(if (paid != null) unit(money(paid), Money.sign(home), .72.em) else unit(kg.substringBefore(' '), kg.substringAfter(' '), .72.em), 47, weight = W5, modifier = Modifier.alignBy(FirstBaseline), font = Digits, height = 1.0, spacing = -.05, lines = 1)
     T(listOfNotNull(if (paid != null) "$kg in $bags" else "in $bags", all.perKg(home)?.let { "${money(it)} ${Money.sign(home)}/kg" }).joinToString("\n"), 15, C.mut, modifier = Modifier.weight(1f).alignBy(LastBaseline), align = TextAlign.End, height = 23 / 15.0)
 }
 @Composable private fun Paid(p: Purchase, name: String, home: String, open: () -> Unit) = Row(Modifier.fillMaxWidth().tap(onClick = open).padding(vertical = 7.dp), Arrangement.spacedBy(14.dp)) {
     Column(Modifier.weight(1f).alignBy(FirstBaseline)) { T(name, 18, weight = W6, height = 22 / 18.0); T(p.size, 15, C.mut, height = 20 / 15.0) }
     p.price?.let { x -> val a = x.inside(home); val sign = Money.sign(if (a == null) x.currency else home)
-        Column(Modifier.alignBy(FirstBaseline), horizontalAlignment = Alignment.End) { T(unit(money((a ?: (x.cents / 100.0)) * p.bags), sign, 14.sp), 19, weight = W5, font = Mono, height = 22 / 19.0, spacing = -.05, lines = 1); if (p.tenths > 0) T(x.perKg(p.tenths, home), 15, C.mut, height = 20 / 15.0, lines = 1) } }
+        Column(Modifier.alignBy(FirstBaseline), horizontalAlignment = Alignment.End) { T(unit(money((a ?: (x.cents / 100.0)) * p.bags), sign, 14.sp), 19, weight = W5, font = Digits, height = 22 / 19.0, spacing = -.05, lines = 1); if (p.tenths > 0) T(x.perKg(p.tenths, home), 15, C.mut, height = 20 / 15.0, lines = 1) } }
 }
 
 // what a receipt is made of
@@ -84,7 +85,7 @@ private fun bills(l: List<Purchase>, home: String, today: LocalDate): List<Bill>
         ReceiptHead(p.shop, p.bought?.short(today) ?: if (p.roasted == null) "No date" else null, true)
         Row(Modifier.fillMaxWidth().padding(top = 9.dp), Arrangement.spacedBy(14.dp)) {
             Column(Modifier.weight(1f).alignBy(FirstBaseline)) { T(p.size, 18, weight = W6, height = 22 / 18.0); p.roasted?.let { T("Roasted ${it.short(today)}", 15, C.mut, height = 20 / 15.0) } }
-            p.price?.takeIf { p.tenths > 0 }?.perKg(p.tenths, home)?.let { T(unit(it.substringBeforeLast(' '), it.substringAfterLast(' '), 14.sp), 19, weight = W5, modifier = Modifier.alignBy(FirstBaseline), font = Mono, height = 22 / 19.0, spacing = -.05, lines = 1) }
+            p.price?.takeIf { p.tenths > 0 }?.perKg(p.tenths, home)?.let { T(unit(it.substringBeforeLast(' '), it.substringAfterLast(' '), 14.sp), 19, weight = W5, modifier = Modifier.alignBy(FirstBaseline), font = Digits, height = 22 / 19.0, spacing = -.05, lines = 1) }
         }
     }
 } }
