@@ -80,7 +80,7 @@ Track how good or bad a coffee was when brewed a certain way, with as little eff
 **Splitting for the freezer**
 
 1. Open the coffee and tap "Split for freezer".
-2. Put an empty small bag on the scale, usually in a bowl or something else that holds it (decided 26 Dec). (proposed) What's put down first is tared by itself, whatever it weighs: it arrives in one jump, while coffee trickles in and is never tared away. The bowl can stay for the next bag. A quiet Tare button is there as well.
+2. Put an empty small bag on the scale, usually in a bowl or something else that holds it (decided 26 Dec). (proposed) What's put down first is tared by itself, whatever it weighs: it arrives in one jump, while coffee trickles in and is never tared away. The bowl can stay for the next bag. A quiet Tare button is there as well. Its weight shows until then (27 Dec, the user).
 3. Fill it with any amount.
 4. Tap its tag. The coffee, weight and freezing date are saved to that bag. The tag can also be tapped at the beginning, before filling.
 5. Repeat with the next bag, then Finish. The result shows the new bags, the grams frozen, what's left in the big bag and the age when frozen.

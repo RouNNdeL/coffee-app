@@ -16,8 +16,8 @@ class Filling {
     private var bowl = false
     /** What's in the bag, in tenths. A bag lifted off to reach its tag keeps its weight. */
     val shown get() = when (phase) { Fill.Fill, Fill.Scan -> maxOf(0, hold.shown); Fill.Saved -> saved; else -> 0 }
-    /** What the scale says this moment. */
-    val now get() = if (phase == Fill.Fill || phase == Fill.Scan) buf.lastOrNull() ?: 0 else shown
+    /** What the scale says this moment, also for an empty bag that isn't tared yet. */
+    val now get() = if (phase == Fill.Saved) saved else buf.lastOrNull() ?: 0
     /** The bag was lifted off with its coffee. */
     val off get() = (phase == Fill.Fill || phase == Fill.Scan) && now < 10 && hold.held >= 50
     val canSave get() = (phase == Fill.Fill || phase == Fill.Scan) && shown >= 10

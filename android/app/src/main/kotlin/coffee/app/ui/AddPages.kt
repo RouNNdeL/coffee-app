@@ -130,10 +130,10 @@ private val SPLIT_ICONS = listOf(R.drawable.ic_split_bag, R.drawable.ic_step_bea
 @Composable fun SplitPage(s: SplitState, link: Link, failed: Boolean, other: Bag?, otherName: String, reuse: (Boolean) -> Unit, on: SplitActions) = FixedText {
     if (other != null) return@FixedText NotEmpty(other, otherName, reuse)
     BoxWithConstraints(Modifier.fillMaxSize(), Alignment.TopCenter) {
-        val w = minOf(maxWidth.value, 430f); val h = maxHeight.value; val top = if (h < 700) 72f else 88f; val paint = rememberDial(); val linked = link == Link.On; val soft by soften((if (s.off) s.now.coerceAtLeast(0) else s.shown) / 10.0, s.made.size)
+        val w = minOf(maxWidth.value, 430f); val h = maxHeight.value; val top = if (h < 700) 72f else 88f; val paint = rememberDial(); val linked = link == Link.On; val empty = s.phase == Fill.Wait || s.phase == Fill.Taring; val soft by soften((if (s.off || empty) s.now.coerceAtLeast(0) else s.shown) / 10.0, s.made.size, 60.0)
         Box(Modifier.width(w.dp).fillMaxHeight()) {
-            val ring = Ring(0.0, 30 / 45.0, 1.0, 10.0, bands = listOf(1e4 to Tone.Beans)).let { if (s.off) it.copy(next = s.shown / 10.0, marks = listOf(s.shown / 10.0), keep = Tone.Beans) else it }; Canvas(Modifier.fillMaxSize()) { inDp { c -> paint.draw(c, w, top, dialScale(h), size.height / density, listOf(ring), soft); paint.pointer(c, w, top) } }
-            val n = when (s.phase) { Fill.Wait, Fill.Taring -> 0; Fill.Fill -> 1; else -> 2 }
+            val ring = Ring(0.0, 30 / 45.0, 1.0, 10.0, bands = if (empty) emptyList() else listOf(1e4 to Tone.Beans)).let { if (s.off) it.copy(next = s.shown / 10.0, marks = listOf(s.shown / 10.0), keep = Tone.Beans) else it }; Canvas(Modifier.fillMaxSize()) { inDp { c -> paint.draw(c, w, top, dialScale(h), size.height / density, listOf(ring), soft); paint.pointer(c, w, top) } }
+            val n = if (empty) 0 else if (s.phase == Fill.Fill) 1 else 2
             StepRing(n, listOf("Empty bag", "Fill", if (s.phase == Fill.Saved) "Saved" else "Scan tag")[n], if (s.phase == Fill.Saved) SPLIT_ICONS.dropLast(1) + R.drawable.ic_split_saved else SPLIT_ICONS, SPLIT_COLORS, w, top, Modifier.fillMaxWidth().height(120.dp))
             Column(Modifier.fillMaxSize().padding(18.dp, 90.dp, 18.dp, 16.dp)) {
                 Spacer(Modifier.weight(1f)); val mono = LocalContext.current; val p = remember { Paint().apply { typeface = androidx.core.content.res.ResourcesCompat.getFont(mono, R.font.mono_medium); textSize = 100f } }

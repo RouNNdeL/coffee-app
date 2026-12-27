@@ -26,6 +26,11 @@ class FillingTest {
         pour(0.0, 50.0); on(50.3); assertEquals(Fill.Scan, f.phase); assertEquals(503, f.shown); assertEquals(1, tares)
         pour(50.3, 55.0); assertEquals(Fill.Fill, f.phase); on(55.0); assertEquals(Fill.Scan, f.phase)
     }
+    @Test fun `an empty bag shows its weight until it's tared, but it isn't coffee`() {
+        on(0.0); on(1.4, .1); assertEquals(14, f.now); on(3.6, .6); assertEquals(Fill.Wait, f.phase); assertEquals(36, f.now); assertEquals(0, f.shown); assertFalse(f.canSave)
+        repeat(3) { if (f.phase == Fill.Wait) f.read(36) }; assertEquals(Fill.Taring, f.phase); assertEquals(36, f.now); f.tared(true); assertEquals(0, f.now); assertEquals(Fill.Fill, f.phase)
+    }
+    @Test fun `coffee shows from the first gram in a bag too light to be noticed`() { on(0.0); on(.4); assertEquals(4, f.now); pour(.4, 4.5); assertEquals(Fill.Wait, f.phase); assertTrue("${f.now}", f.now >= 35); pour(4.5, 30.0); on(30.0); assertEquals(0, tares); assertEquals(300, f.shown) }
     @Test fun `lifted to reach the tag, the weight stays, and then the next bag`() {
         on(3.6, .8); pour(0.0, 50.0); on(50.0); on(20.0, .1); assertEquals(200, f.now); assertFalse(f.off); on(-3.6); assertEquals(500, f.shown); assertEquals(-36, f.now); assertTrue(f.off); assertTrue(f.canSave)
         assertEquals(500, f.saved()); assertFalse(f.canSave); on(-3.6, .5); assertEquals(Fill.Wait, f.phase); assertEquals(2, tares); on(0.0); on(3.5, .8); assertEquals(3, tares); assertEquals(Fill.Fill, f.phase)
