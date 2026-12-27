@@ -66,7 +66,7 @@ class Kitchen(val repo: Repo, val holder: BrewHolder, val scale: Scale, val ther
     /** Asks for what Bluetooth needs, if it's missing. */ val ready: () -> Unit = {}, /** Null: this phone has no NFC. */ val nfc: () -> Boolean? = { true }, val turnOnNfc: () -> Unit = {}, /** The camera, reading. Null: there's none, or it's not allowed. */ val camera: @Composable () -> (@Composable ((List<Seen>, String?) -> Unit) -> Unit)? = { null }, val page: @Composable (String, (Site) -> Unit) -> Unit = { u, see -> Browser(u, see) }, val rated: (Long) -> Unit = {})
 private class Notice(val text: String, val action: String, val run: () -> Unit)
 
-private val TAB_BAR = 66.dp; private val TAB_OFF = androidx.compose.ui.graphics.Color(0xFF8B898D)
+private val TAB_BAR = 66.dp
 private enum class Bar { Notice, Stop, Brew, Tea, Rate }
 /** [x], or once it's null what it was before. */
 @Composable private fun <X : Any> lately(x: X?): X? { val k = remember { arrayOfNulls<Any>(1) }; if (x != null) k[0] = x; @Suppress("UNCHECKED_CAST") return k[0] as X? }
@@ -167,7 +167,7 @@ private fun place(depth: Int, p: Page) = "$depth $p"
                 Bar.Rate -> if (l != null) HowWasIt(l, lib.coffee(l.coffeeId)?.coffee?.name.orEmpty(), { rate(l.id, it) }, { k.holder.last.value = null; nav.go(Page.Brew(l.id, true)) }) { k.holder.last.value = null }
             } } }
             val tab = lately(page.takeIf { tabs })
-            Rising(tabs, Modifier.align(Alignment.BottomCenter)) { Row(Modifier.fillMaxWidth().height(TAB_BAR).background(C.black)) { listOf(Triple(Page.Coffees, "Coffees", R.drawable.ic_step_bean), Triple(Page.Brews, "Brews", R.drawable.ic_nav_brews), Triple(Page.Scale, "Scale", R.drawable.ic_nav_scale), Triple(Page.Settings, "Settings", R.drawable.ic_nav_settings)).forEach { (p, t, i) -> val on = p == if (tab == Page.Purchases) Page.Coffees else tab; val c = if (on) C.ink else TAB_OFF; Column(Modifier.weight(1f).fillMaxHeight().tap(selected = on) { nav.tab(p) }, Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { Ic(i, 24, c); T(t, 14, c, W5) } } } }
+            Rising(tabs, Modifier.align(Alignment.BottomCenter)) { Row(Modifier.fillMaxWidth().height(TAB_BAR).background(C.black)) { listOf(Triple(Page.Coffees, "Coffees", R.drawable.ic_step_bean), Triple(Page.Brews, "Brews", R.drawable.ic_nav_brews), Triple(Page.Scale, "Scale", R.drawable.ic_nav_scale), Triple(Page.Settings, "Settings", R.drawable.ic_nav_settings)).forEach { (p, t, i) -> val on = p == if (tab == Page.Purchases) Page.Coffees else tab; val c = if (on) C.ink else C.tabOff; Column(Modifier.weight(1f).fillMaxHeight().tap(selected = on) { nav.tab(p) }, Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { Ic(i, 24, c); T(t, 14, c, W5) } } } }
             val sync by k.server.state.collectAsState()
             if (lib.loaded && lib.nobody && tabs && !running && sync is Sync.Done) Box(Modifier.fillMaxSize().background(C.black).pointerInput(Unit) {}) { WhosePage(lib, null, { launch { k.repo.belongsTo(it) } }, { launch { k.repo.belongsTo(it) } }) {} }
     } } }
@@ -178,7 +178,7 @@ private fun place(depth: Int, p: Page) = "$depth $p"
 @Composable private fun Close(label: String, tap: () -> Unit) = Box(Modifier.size(44.dp, 52.dp).tap(label, onClick = tap), Alignment.Center) { Ic(R.drawable.ic_cross, 19, C.stripText) }
 @Composable private fun Running(b: Brew, link: Link, now: () -> Long, open: () -> Unit, ask: () -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
     val t = clockFor(b, now, 250); val n = maxOf(0, b.step.place()); val f = b.face(t, link == Link.On, link == Link.Connecting)
-    Row(Modifier.weight(1f).origin(C.strip).heightIn(56.dp).tap(onClick = open).padding(start = 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Ic(STEP_ICONS[n], 26, STEP_COLORS[n]); Column(Modifier.weight(1f)) { T(if (b.step == Step.Heat) b.step.title else b.label(t), 17, weight = W6, height = 1.2, lines = 1); T(b.coffee, 14, C.stripText, height = 1.2, lines = 1) }
+    Row(Modifier.weight(1f).origin(C.strip).heightIn(56.dp).tap(onClick = open).padding(start = 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Ic(STEP_ICONS[n], 26, C.steps[n]); Column(Modifier.weight(1f)) { T(if (b.step == Step.Heat) b.step.title else b.label(t), 17, weight = W6, height = 1.2, lines = 1); T(b.coffee, 14, C.stripText, height = 1.2, lines = 1) }
         // the same number as on the brew screen; while heating the kettle's, but without a thermometer that's only the target
         if (f.unit == "g" || b.step == Step.Heat && b.probe && b.kettle.now != null) T(unit(f.number, f.unit, 15.sp), 24, if ((link == Link.On || b.step == Step.Heat) && !f.dimNumber) C.ink else C.stripText, W5, font = Mono, spacing = -.05, lines = 1) }
     Close("Stop this brew", ask)
@@ -195,7 +195,7 @@ private fun place(depth: Int, p: Page) = "$depth $p"
 }
 
 @Composable private fun TeaBar(t: Tea?, now: () -> Long, open: () -> Unit, finish: () -> Unit) { if (t != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-    Row(Modifier.weight(1f).heightIn(56.dp).tap(onClick = open).padding(start = 9.dp, end = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Ic(R.drawable.ic_clock, 26, TEA); T(if (t.due) "Tea is ready" else "Tea", 17, weight = W6, modifier = Modifier.weight(1f), height = 1.2, lines = 1); T(teaClock(teaLeft(t, now)), 24, weight = W5, font = Mono, spacing = -.05, lines = 1) }
+    Row(Modifier.weight(1f).heightIn(56.dp).tap(onClick = open).padding(start = 9.dp, end = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Ic(R.drawable.ic_clock, 26, C.tea); T(if (t.due) "Tea is ready" else "Tea", 17, weight = W6, modifier = Modifier.weight(1f), height = 1.2, lines = 1); T(teaClock(teaLeft(t, now)), 24, weight = W5, font = Mono, spacing = -.05, lines = 1) }
     Small("Finish", Modifier.padding(end = 4.dp), color = C.stripKey, onClick = finish)
 } }
 

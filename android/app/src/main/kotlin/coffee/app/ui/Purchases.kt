@@ -107,8 +107,8 @@ private fun some(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s
 @Composable fun ColumnScope.TagPage(done: List<Boolean>, all: Int, trouble: String?, nfc: Boolean?, turnOn: () -> Unit, /** Goes on without one. */ none: (() -> Unit)?) {
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp), Arrangement.spacedBy(26.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         Image(painterResource(R.drawable.ic_scan), null, Modifier.size(250.dp, if (all > 1) 200.dp else 230.dp)); T("Scan tag", 30, weight = W6)
-        if (all > 1) FlowRow(Modifier.semantics(true) { contentDescription = "Bag ${done.size + 1} of $all" }, Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Arrangement.spacedBy(8.dp)) { repeat(all) { i -> Box(Modifier.size(44.dp, 46.dp), Alignment.Center) {
-            Ic(R.drawable.ic_bag, 44, if (i == done.size) C.ink else if (done.getOrNull(i) == true) C.good else C.edge); if (done.getOrNull(i) == true) Box(Modifier.padding(top = 10.dp).size(22.dp).drawBehind { tick(C.good) })
+        if (all > 1) FlowRow(Modifier.semantics(true) { contentDescription = "Bag ${done.size + 1} of $all" }, Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Arrangement.spacedBy(8.dp)) { repeat(all) { i -> val good = C.good; Box(Modifier.size(44.dp, 46.dp), Alignment.Center) {
+            Ic(R.drawable.ic_bag, 44, if (i == done.size) C.ink else if (done.getOrNull(i) == true) C.good else C.edge); if (done.getOrNull(i) == true) Box(Modifier.padding(top = 10.dp).size(22.dp).drawBehind { tick(good) })
         } } }
         if (trouble != null) T(trouble, 17, C.warn, align = TextAlign.Center); if (nfc == false) Small("Turn on NFC", chosen = true, onClick = turnOn)
     }

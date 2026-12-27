@@ -44,23 +44,24 @@ val CoffeeView.last get() = brews.firstOrNull()
 
 /** The large bag with what's left in it. */
 @Composable fun BagPicture(left: Int, start: Int, frozen: Boolean = false, modifier: Modifier = Modifier) = FixedText { Box(modifier.size(72.dp, 77.dp)) {
-    if (frozen) Pouch(1f, Modifier.fillMaxSize(), Color(0xFF335A80), Color(0xFF27425E), Color(0xFF6F9CC8), Color(0xFF8FB6DC))
-    else Pouch(if (start > 0) left.toFloat() / start else 0f, Modifier.fillMaxSize(), back = Color(0xFF39393F), top = Color(0xFF4B4B52), edge = C.rim)
+    if (frozen) Pouch(1f, Modifier.fillMaxSize(), C.frozen, C.iceBag, C.frozenTop, C.frozenEdge)
+    else Pouch(if (start > 0) left.toFloat() / start else 0f, Modifier.fillMaxSize(), back = C.bagBack, top = C.bagTop, edge = C.rim)
     val big = left > 999
     T(unit("$left", "g", if (big) 11.sp else 13.sp, C.ink, Mono), if (big) 19 else 22, C.ink, W5, Modifier.align(Alignment.TopCenter).padding(top = if (big) 40.dp else 38.dp), Mono, height = 1.0, spacing = -.05, lines = 1)
 } }
 /** A small bag, as wide as its number needs. */
 @Composable fun MiniBag(left: Int, frozen: Boolean = false, large: Boolean = false, card: Boolean = false, modifier: Modifier = Modifier) {
     val k = 1 + maxOf(0, "$left".length - 2) * 10f / 44; val w = (if (large) 72 else if (card) 38 else 44) * k; val h = if (large) 85 else if (card) 45 else 52
+    val body = if (frozen) C.iceBag else C.bag; val lid = if (frozen) C.iceLid else C.rim
     FixedText { Box(modifier.size(w.dp, h.dp), Alignment.TopCenter) {
         Canvas(Modifier.fillMaxSize()) {
             val v = 44 * k; val s = size.width / v
             scale(s, size.height / 52, Offset.Zero) {
-                drawPath(PathParser().parsePathString("M7 12h${v - 14}l3 34a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z").toPath(), if (frozen) C.iceBag else C.bag)
-                drawRect(if (frozen) C.iceLid else C.rim, Offset(7f, 3f), Size(v - 14, 6f))
+                drawPath(PathParser().parsePathString("M7 12h${v - 14}l3 34a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z").toPath(), body)
+                drawRect(lid, Offset(7f, 3f), Size(v - 14, 6f))
             }
         }
-        T("$left", if (large) 25 else if (card) 15 else 17, if (frozen) Color(0xFFE8F2FC) else C.ink, W5, Modifier.align(Alignment.Center).padding(top = if (large) 15.dp else if (card) 8.dp else 10.dp), Mono, lines = 1)
+        T("$left", if (large) 25 else if (card) 15 else 17, if (frozen) C.iceNumber else C.ink, W5, Modifier.align(Alignment.Center).padding(top = if (large) 15.dp else if (card) 8.dp else 10.dp), Mono, lines = 1)
     } }
 }
 fun List<Bag>.inOrder() = sortedWith(compareByDescending<Bag> { it.startTenths }.thenByDescending { it.leftTenths }.thenBy { it.id })
@@ -119,12 +120,14 @@ private fun short(say: (String) -> String) = VisualTransformation { x -> val s =
         end = { Row(Modifier.tap("Currency, ${Money.names[c] ?: c}", onClick = pick), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) { T(Money.sign(c), 16, C.soft, W5, lines = 1); Ic(R.drawable.ic_down, 16, C.mut) } }) { set(Money.read("$it $c").orEmpty(), c) }
 }
 /** Yes or no, in line with the fields beside it. */
-@Composable fun Check(label: String, on: Boolean, modifier: Modifier = Modifier, tap: () -> Unit) = Column(modifier.semantics { role = Role.Checkbox; toggleableState = ToggleableState(on) }.tap(onClick = tap)) {
+@Composable fun Check(label: String, on: Boolean, modifier: Modifier = Modifier, tap: () -> Unit) = Column(modifier.semantics { role = Role.Checkbox; toggleableState = ToggleableState(on) }.tap(onClick = tap)) { val mark = C.dark
     Row(Modifier.weight(1f).heightIn(60.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        Box(Modifier.size(26.dp).then(if (on) Modifier.background(C.ink, RoundedCornerShape(8.dp)) else Modifier.border(2.dp, C.off, RoundedCornerShape(8.dp))).drawBehind { if (on) tick(C.dark) }); T(label, 18, weight = W6, lines = 1)
+        Box(Modifier.size(26.dp).then(if (on) Modifier.background(C.button, RoundedCornerShape(8.dp)) else Modifier.border(2.dp, C.off, RoundedCornerShape(8.dp))).drawBehind { if (on) tick(mark) }); T(label, 18, weight = W6, lines = 1)
     }
     Rule()
 }
+/** What's chosen out of a list. */
+@Composable fun Modifier.ticked(on: Boolean): Modifier { val mark = C.dark; return if (on) background(C.button, CircleShape).drawBehind { tick(mark) } else this }
 fun DrawScope.tick(color: Color) = drawPath(Path().apply { moveTo(size.width * .28f, size.height * .52f); lineTo(size.width * .44f, size.height * .68f); lineTo(size.width * .73f, size.height * .35f) }, color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
 /** A box to type one line into. */
 @Composable fun Entry(t: String, hint: String, modifier: Modifier, keys: KeyboardOptions, label: String = hint, go: () -> Unit, change: (String) -> Unit) =
@@ -189,7 +192,7 @@ fun lines(brews: List<BrewRow>, names: Map<Long, String>, today: LocalDate, own:
         r.brews.forEachIndexed { i, b -> if (b.brewer != gear) { gear = b.brewer; add(Line.Gear(gear, b.id, false)) }; add(Line.One(b, i == r.brews.lastIndex)) }
     }
 }
-private fun Modifier.thread(up: Boolean, down: Boolean) = drawBehind { val x = 13.5.dp.toPx(); drawLine(C.edge, Offset(x, if (up) 0f else size.height / 2), Offset(x, if (down) size.height else size.height / 2), 2.dp.toPx()) }
+@Composable private fun Modifier.thread(up: Boolean, down: Boolean): Modifier { val line = C.edge; return drawBehind { val x = 13.5.dp.toPx(); drawLine(line, Offset(x, if (up) 0f else size.height / 2), Offset(x, if (down) size.height else size.height / 2), 2.dp.toPx()) } }
 /** [what]: what [cost] is, for who has it read out. */
 @Composable fun MonthLine(title: String, cost: String, sign: String, what: String) = Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 4.dp), Arrangement.SpaceBetween) { T(title, 17, C.mut, W5, Modifier.alignByBaseline(), Mono)
     if (cost.isNotEmpty()) T(unit(cost, sign, 15.sp), 19, weight = W5, modifier = Modifier.alignByBaseline().semantics { contentDescription = "$what $cost $sign" }, font = Mono, lines = 1) }

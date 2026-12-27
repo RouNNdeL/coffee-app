@@ -48,8 +48,8 @@ private fun change(moves: Boolean, from: Pair<Int, Page>, to: Pair<Int, Page>): 
     val moves = LocalMotion.current
     AnimatedContent(depth to page, Modifier.fillMaxSize(), { change(moves, initialState, targetState) }, contentKey = { it.toString() }) { (d, p) -> CompositionLocalProvider(LocalMorph provides if (moves) Morph(this@SharedTransitionLayout, this) else null) {
         // without animations the page before is still there for a single frame, but never seen
-        val seen = moves || d == depth && p == page; Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (seen) 1f else 0f }.background(Color.Black)) {
-            when (p) { is Page.Brew -> Opened("brew ${p.id}", Color.Black) { content(d, p) }; is Page.Archive -> Opened("archive", C.tile, 18.dp) { content(d, p) }; is Page.Pours -> Opened("profile ${p.id}", C.inner) { content(d, p) }; is Page.Words -> Opened("words", C.tile) { content(d, p) }; is Page.Currency -> Opened("currency", C.tile) { content(d, p) }; else -> content(d, p) }
+        val seen = moves || d == depth && p == page; Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (seen) 1f else 0f }.background(C.black)) {
+            when (p) { is Page.Brew -> Opened("brew ${p.id}", C.black) { content(d, p) }; is Page.Archive -> Opened("archive", C.tile, 18.dp) { content(d, p) }; is Page.Pours -> Opened("profile ${p.id}", C.inner) { content(d, p) }; is Page.Words -> Opened("words", C.tile) { content(d, p) }; is Page.Currency -> Opened("currency", C.tile) { content(d, p) }; else -> content(d, p) }
         }
     } }
 }
@@ -66,21 +66,20 @@ val LocalOrigin = staticCompositionLocalOf { Origin() }
  * The button's colour is gone while it's still small, a large white area would be a flash. The page comes in whole, as wide as what grows, never cut by its edge.
  */
 @Composable fun Arriving(on: Boolean, there: () -> Unit, content: @Composable () -> Unit) {
-    val o = LocalOrigin.current; val from = remember { o.take() }; val color = remember { o.color }; val a = remember { Animatable(if (on) 0f else 1f) }; var at by remember { mutableStateOf(Offset.Zero) }; val path = remember { Path() }
+    val black = C.black; val page = C.page; val o = LocalOrigin.current; val from = remember { o.take() }; val color = remember { o.color }; val a = remember { Animatable(if (on) 0f else 1f) }; var at by remember { mutableStateOf(Offset.Zero) }; val path = remember { Path() }
     LaunchedEffect(Unit) { a.animateTo(1f, tween(ARRIVE, easing = LinearEasing)); there() }
     fun part(from: Float, to: Float) = FastOutSlowInEasing.transform(((a.value - from) / (to - from)).coerceIn(0f, 1f))
     fun rect(size: Size) = lerp(from?.translate(-at) ?: Rect(0f, size.height, size.width, size.height * 2), Rect(Offset.Zero, size), part(0f, 1f))
     // nothing goes through to the page below
     Box(Modifier.fillMaxSize().onGloballyPositioned { at = it.positionInRoot() }.pointerInput(Unit) { }.drawWithContent {
         // the page below is still there for a moment after this one has arrived
-        if (a.value >= 1f) { drawRect(Color.Black); return@drawWithContent drawContent() }
-        drawRect(Color.Black, alpha = .7f * part(0f, .8f))
+        if (a.value >= 1f) { drawRect(black); return@drawWithContent drawContent() }
+        drawRect(black, alpha = .7f * part(0f, .8f))
         path.rewind(); path.addRoundRect(RoundRect(rect(size), CornerRadius(lerp(15.dp, 30.dp, part(0f, .5f)).toPx() * (1 - part(.75f, 1f)))))
-        clipPath(path) { drawRect(lerp(color, PAGE, part(0f, .3f))); this@drawWithContent.drawContent() }
+        clipPath(path) { drawRect(lerp(color, page, part(0f, .3f))); this@drawWithContent.drawContent() }
     }) { Box(Modifier.fillMaxSize().graphicsLayer { if (a.value < 1f) { val r = rect(size); val k = r.width / size.width; transformOrigin = TransformOrigin(0f, 0f); scaleX = k; scaleY = k; translationX = r.left; translationY = r.top; alpha = part(.22f, .75f) } }) { content() } }
 }
 private const val ARRIVE = 440
-private val PAGE = Color(0xFF151516)
 /** The page below it is back. */
 @Composable fun Returning(on: Boolean, content: @Composable () -> Unit) {
     val move = LocalMotion.current && on; val a = remember { Animatable(if (move) 0f else 1f) }; LaunchedEffect(Unit) { a.animateTo(1f, tween(260, easing = LinearOutSlowInEasing)) }
@@ -114,9 +113,9 @@ const val FOLD = 220
 /** The card of a coffee. [same]: the other page's card says the same in the same places. If not, what's only on this one waits until there's room for it. [other]: the other page's colour. */
 @Composable fun CoffeeCard(id: Long, color: Color, corner: Dp, same: Boolean, modifier: Modifier = Modifier, other: Color = color, content: @Composable ColumnScope.() -> Unit) = Sheet("coffee $id", color, corner, modifier, other, corner, same, 190, content = content)
 /** A row that a page grows out of. [ground]: what it lies on. Nothing of it shows until then. */
-@Composable fun OpensOut(key: String, ground: Color, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Sheet(key, ground, 0.dp, modifier, Color.Black, wait = 110, plain = true, content = content)
+@Composable fun OpensOut(key: String, ground: Color, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Sheet(key, ground, 0.dp, modifier, C.black, wait = 110, plain = true, content = content)
 /** The page that grows out of a row, which lies on [ground] and has round corners if it's a [corner] of its own. */
-@Composable private fun Opened(key: String, ground: Color, corner: Dp = 0.dp, content: @Composable () -> Unit) = Sheet(key, Color.Black, 0.dp, Modifier.fillMaxSize(), ground, corner, plain = true, leave = 150) { Box(Modifier.fillMaxSize()) { content() } }
+@Composable private fun Opened(key: String, ground: Color, corner: Dp = 0.dp, content: @Composable () -> Unit) = Sheet(key, C.black, 0.dp, Modifier.fillMaxSize(), ground, corner, plain = true, leave = 150) { Box(Modifier.fillMaxSize()) { content() } }
 /**
  * Something that's on two pages in different sizes, and moves from one to the other. Its colour never fades on the way, only what's written on it.
  * [same]: it says the same in the same places on both, so nothing fades at all. [other], [otherCorner]: what it looks like on the other page.

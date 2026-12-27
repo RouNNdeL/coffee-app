@@ -17,7 +17,6 @@ import java.time.LocalDate
 
 /** With more than this in it, in tenths of a gram, marking a bag as empty asks first. */
 private const val SURE = 100
-private val COLD_INK = Color(0xFFDCEBFB)
 
 /** "Frozen for 6 days", or once it's out "27 days in the freezer". */
 private fun Bag.cold(today: LocalDate): String? = coldDays(today)?.let { n -> val days = if (n == 1) "1 day" else "$n days"
@@ -34,7 +33,7 @@ class BagActions(val back: () -> Unit, val empty: (() -> Unit)?, val undo: () ->
                     Box(Modifier.fillMaxWidth().height(14.dp).background(if (b.isFrozen) C.iceLid else C.bag))
                     Column(Modifier.padding(17.dp, 17.dp, 17.dp, 16.dp)) { val old = age(b.ageDays(today)); val cold = b.cold(today)
                         if (old != null) T(old, 24, weight = W6, modifier = Modifier.asTitle())
-                        if (cold != null) Row(Modifier.padding(top = if (old != null) 6.dp else 0.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { Ic(R.drawable.ic_flake, 20, COLD_INK); T(cold, 17, COLD_INK, W6) }
+                        if (cold != null) Row(Modifier.padding(top = if (old != null) 6.dp else 0.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { Ic(R.drawable.ic_flake, 20, C.coldInk); T(cold, 17, C.coldInk, W6) }
                         Row(Modifier.fillMaxWidth().padding(top = if (old != null || cold != null) 14.dp else 0.dp).heightIn(52.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                             T(unit("${b.shownLeft}", "g", .55.em), 47, weight = W5, modifier = Modifier.weight(1f), font = Mono, height = 1.0, spacing = -.05, lines = 1)
                             if (b.emptied != null) Key("Not empty", tap = on.undo) else if (b.isFrozen) Key("Take it out", tap = on.takeOut)

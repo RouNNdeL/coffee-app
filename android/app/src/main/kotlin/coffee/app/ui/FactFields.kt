@@ -103,7 +103,7 @@ private const val RAIL = 20
 }
 @Composable private fun PickRow(x: String, flag: String, on: Boolean, high: Int, tap: () -> Unit) = Row(Modifier.fillMaxWidth().heightIn(high.dp).tap(onClick = tap).semantics { selected = on }.padding(vertical = 6.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
     if (flag.isNotEmpty()) FixedText { T(flag, 23, modifier = Modifier.clearAndSetSemantics { }) }
-    T(x, 17, weight = if (on) W6 else W5, modifier = Modifier.weight(1f), height = 1.15); if (on) Box(Modifier.size(20.dp).background(C.ink, CircleShape).drawBehind { tick(C.dark) })
+    T(x, 17, weight = if (on) W6 else W5, modifier = Modifier.weight(1f), height = 1.15); if (on) Box(Modifier.size(20.dp).ticked(true))
 }
 /** Slide or tap to jump to a letter. */
 @Composable private fun Rail(letters: List<Char>, go: (Char) -> Unit) { val to by rememberUpdatedState(go)

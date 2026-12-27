@@ -14,7 +14,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DialTest {
     /** Phones are up to 2.4 times as tall as wide. The numbers stand on one plain colour, whatever the shape. */
-    @Test fun `the lower end of a ring never shows`() { val f = ResourcesCompat.getFont(RuntimeEnvironment.getApplication(), R.font.mono_medium)!!; val paint = DialPainter(f, f)
+    @Test fun `the lower end of a ring never shows`() { val f = ResourcesCompat.getFont(RuntimeEnvironment.getApplication(), R.font.mono_medium)!!; val paint = DialPainter(f, f, coffee.app.ui.Look.Plain.colors.dial)
         for (w in listOf(320, 360, 384, 412, 430)) for (h in listOf(616, 740, 800, 860, 1030)) for (n in 1..2) { val top = if (h < 640) 72f else 88f
             val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val ring = Ring(100.0, .5, 10.0, 50.0)
             paint.draw(Canvas(b), w.toFloat(), top, dialScale(h.toFloat()), h.toFloat(), List(n) { ring }, 100.0)

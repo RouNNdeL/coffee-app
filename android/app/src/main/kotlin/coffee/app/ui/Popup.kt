@@ -12,14 +12,13 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 
-val POPUP = Color(0xFF232327)
 /** The app's one kind of popup: in the middle of the dimmed page. [wide]: as wide as the page's content. */
 @Composable fun Popup(close: () -> Unit, wide: Boolean = false, content: @Composable () -> Unit) {
     BackHandler(onBack = close)
     Box(Modifier.fillMaxSize(), Alignment.Center) {
-        Box(Modifier.matchParentSize().background(Color(0xAA000000)).tap("Close", onClick = close))
+        Box(Modifier.matchParentSize().background(C.dimmer).tap("Close", onClick = close))
         // a tap beside its buttons doesn't close it
-        Box(Modifier.padding(18.dp, 12.dp).widthIn(max = 420.dp).then(if (wide) Modifier.fillMaxWidth() else Modifier).clip(RoundedCornerShape(20.dp)).background(POPUP).semantics { dialog() }.clickable(null, null, onClick = {}).verticalScroll(rememberScrollState())) { content() }
+        Box(Modifier.padding(18.dp, 12.dp).widthIn(max = 420.dp).then(if (wide) Modifier.fillMaxWidth() else Modifier).clip(RoundedCornerShape(20.dp)).background(C.popup).semantics { dialog() }.clickable(null, null, onClick = {}).verticalScroll(rememberScrollState())) { content() }
     }
 }
 /** Asks before something that takes away more than a tap should. The answers are [Answer]s. */

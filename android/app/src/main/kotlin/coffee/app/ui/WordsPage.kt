@@ -37,7 +37,7 @@ private class Word(val id: Long, saved: String?, hint: String) { constructor(w: 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 18.dp), Arrangement.spacedBy(8.dp)) {
         Title("Taste words", modifier = Modifier.padding(bottom = 0.dp))
         rows.forEach { r -> key(r) { val on = open === r; val held = sort.held === r
-            Column(Modifier.fillMaxWidth().showsAll(on).sorted(sort, r, held).clip(RoundedCornerShape(18.dp)).background(if (held) Color(0xFF38383D) else C.tile)) {
+            Column(Modifier.fillMaxWidth().showsAll(on).sorted(sort, r, held).clip(RoundedCornerShape(18.dp)).background(if (held) C.held else C.tile)) {
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
                     Grip(sort, r, r.word, Modifier.width(46.dp).fillMaxHeight(), ::save)
                     Row(Modifier.weight(1f).heightIn(64.dp).tap { if (on) close() else { close(); open = r } }.semantics { stateDescription = if (on) "Open" else "Closed" }.padding(0.dp, 9.dp, 16.dp, 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {

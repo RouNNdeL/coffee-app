@@ -21,7 +21,6 @@ fun TeaHolder.actions(connect: () -> Unit) = object : ScaleActions {
     override fun finish() = this@actions.finish(); override fun back() = this@actions.back(); override fun time(by: Int) = this@actions.time(by); override fun connect() = connect()
 }
 
-val LEAF = Color(0xFF8FB661); val TEA = Color(0xFFC9853A)
 /** The dial: how far it turns per gram, a line every, a number every. Each step keeps its own, so it never zooms while weighing. */
 private val FINE = Triple(9.2, .2, 1.0); private val COARSE = Triple(.72, 5.0, 25.0)
 
@@ -53,7 +52,7 @@ fun teaClock(left: Double) = if (left > 0) clock(ceil(left)) else "+" + clock(-l
                 val size = if (small) 38 else 50
                 Row(Modifier.fillMaxWidth().height((size * 1.15f).dp), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
                     @Composable fun reading(v: String, u: String, color: Color = C.ink) = T(unit(v, u, .42.em), size, color, W5, font = Mono, height = 1.1, spacing = -.05, lines = 1)
-                    if (steep) Unit else if (runs) { Ic(R.drawable.ic_clock, size * .62f, TEA); reading(teaClock(left), "") }
+                    if (steep) Unit else if (runs) { Ic(R.drawable.ic_clock, size * .62f, C.tea); reading(teaClock(left), "") }
                     else if (was != null) reading(grams(was), "g")
                     else if (temp != null) { Ic(R.drawable.ic_step_heat, size * .86f, C.rate); reading("$temp", "°C", if (step == TeaStep.Water) C.rate else C.ink) }
                 }
@@ -61,7 +60,7 @@ fun teaClock(left: Double) = if (left > 0) clock(ceil(left)) else "+" + clock(-l
                 val row = if (small) 42.dp else 46.dp
                 Box(Modifier.fillMaxWidth().height(row)) { if (tea != null && !tea.due) Stepper("Time", "", clock(tea.wanted.toDouble()), small, on::time) }
                 Row(Modifier.fillMaxWidth().padding(top = if (small) 10.dp else 14.dp), Arrangement.spacedBy(8.dp)) {
-                    @Composable fun key(text: String, loud: Boolean, icon: Int? = null, tap: () -> Unit) = Big(text, Modifier.weight(1f), loud, height = if (small) 50.dp else 58.dp, icon = icon, tint = LEAF, onClick = tap)
+                    @Composable fun key(text: String, loud: Boolean, icon: Int? = null, tap: () -> Unit) = Big(text, Modifier.weight(1f), loud, height = if (small) 50.dp else 58.dp, icon = icon, tint = C.leaf, onClick = tap)
                     if (tea != null && tea.due) { key("Again", false, tap = on::again); key("Finish", true, tap = on::finish) }
                     else if (runs) key("Finish", false, tap = on::finish)
                     else if (!linked) Big(if (link == Link.Connecting) "Connecting" else "Connect scale", Modifier.weight(1f), enabled = link != Link.Connecting, height = if (small) 50.dp else 58.dp, onClick = on::connect)
@@ -80,7 +79,7 @@ fun teaClock(left: Double) = if (left > 0) clock(ceil(left)) else "+" + clock(-l
 @Composable private fun Steps(t: Tea, modifier: Modifier) {
     val name = t.step.name; val n = t.step.ordinal; val said = listOf(t.leaves?.let(::grams), "${wholeGrams(t.poured)}")
     Row(modifier.clearAndSetSemantics { contentDescription = "Step ${n + 1} of 3: $name" + listOf("leaves", "water").filterIndexed { i, _ -> i < n && said[i] != null }.withIndex().joinToString("") { ", ${said[it.index]} g ${it.value}" } }, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-        listOf(R.drawable.ic_leaf to LEAF, R.drawable.ic_step_water to STEP_COLORS[1], R.drawable.ic_clock to TEA).forEachIndexed { i, (icon, color) ->
+        listOf(R.drawable.ic_leaf to C.leaf, R.drawable.ic_step_water to C.steps[1], R.drawable.ic_clock to C.tea).forEachIndexed { i, (icon, color) ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Ic(icon, 23, if (i <= n) color else C.off)
                 if (i == n) T(name, 20, weight = W6, lines = 1) else if (i < n) said[i]?.let { T(unit(it, "g", 13.sp), 18, weight = W5, font = Mono, lines = 1) }

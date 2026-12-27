@@ -92,7 +92,7 @@ private fun bills(l: List<Purchase>, home: String, today: LocalDate): List<Bill>
 @Composable private fun ReceiptHead(shop: String, day: String?, /** To show that it can be opened. */ arrow: Boolean = false) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
     T(shop.ifEmpty { "No shop" }, 15, C.soft, W5, Modifier.weight(1f)); day?.let { T(it, 15, C.soft, lines = 1) }; if (arrow) Ic(R.drawable.ic_right, 17, C.mut)
 }
-@Composable private fun Dashes(modifier: Modifier) = Spacer(modifier.fillMaxWidth().height(2.dp).drawBehind { drawLine(C.chosen, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), size.height, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))) })
+@Composable private fun Dashes(modifier: Modifier) { val line = C.chosen; Spacer(modifier.fillMaxWidth().height(2.dp).drawBehind { drawLine(line, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), size.height, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))) }) }
 /** Round at the top, torn off at the bottom. */
 private object Torn : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) = with(density) { val r = 16.dp.toPx(); val deep = 7.dp.toPx(); val n = (size.width / 14.dp.toPx()).roundToInt().coerceAtLeast(1); val w = size.width / n; val y = size.height - deep

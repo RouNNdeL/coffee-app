@@ -32,7 +32,7 @@ private fun Library.hits(f: Filters, l: List<BrewRow> = brews) = l.filter { f.fi
     val tools: @Composable RowScope.() -> Unit = { Ratings(f.ratings) { set(f.copy(ratings = f.ratings.flip(it))) }; Chip(null, R.drawable.ic_filter, "Filter", onClick = filter) }
     if (back == null) TopBar("Brews", tools) else { Row(Modifier.fillMaxWidth().height(70.dp).padding(horizontal = 18.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { GoBack(back); Spacer(Modifier.weight(1f)); tools() }; Title(lib.name(lib.who), Modifier.padding(horizontal = 18.dp), 4.dp) }
     if (f.any) FlowRow(Modifier.fillMaxWidth().padding(18.dp, 0.dp, 18.dp, 6.dp), Arrangement.spacedBy(7.dp), Arrangement.spacedBy(7.dp)) {
-        @Composable fun one(s: String, n: Filters) = Row(Modifier.background(C.ink, RoundedCornerShape(11.dp)).tap("Without $s") { set(n) }.padding(12.dp, 7.dp, 10.dp, 7.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { T(s, 15, C.dark, W5); Ic(R.drawable.ic_cross, 13, C.dark) }
+        @Composable fun one(s: String, n: Filters) = Row(Modifier.background(C.button, RoundedCornerShape(11.dp)).tap("Without $s") { set(n) }.padding(12.dp, 7.dp, 10.dp, 7.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { T(s, 15, C.dark, W5); Ic(R.drawable.ic_cross, 13, C.dark) }
         f.brewers.forEach { one(it.title, f.copy(brewers = f.brewers - it)) }; f.grinders.forEach { one(it.title, f.copy(grinders = f.grinders - it)) }; f.countries.forEach { one(it, f.copy(countries = f.countries - it)) }
     }
     val l = remember(lib, f, today) { val own = lib.brews.associateBy { it.id }; val months = lib.hits(f, lib.all.map { own[it.id] ?: it }).groupBy { YearMonth.from(it.date) }
@@ -48,7 +48,7 @@ private fun Library.hits(f: Filters, l: List<BrewRow> = brews) = l.filter { f.fi
     BackBar(back, if (f.any) "Clear" else null) { set(Filters(f.ratings)) }; val n = lib.hits(f).size
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp), Arrangement.spacedBy(9.dp)) {
         @Composable fun head(s: String) = T(s, 21, weight = W6, modifier = Modifier.padding(top = 8.dp).asTitle())
-        @Composable fun opt(icon: Int, s: String, on: Boolean, m: Modifier, tap: () -> Unit) = Row(m.heightIn(66.dp).background(if (on) C.ink else C.tile, RoundedCornerShape(18.dp)).tap(selected = on, onClick = tap).padding(11.dp, 9.dp), Arrangement.spacedBy(11.dp), Alignment.CenterVertically) { val c = if (on) C.dark else C.ink; Ic(icon, 36, c); T(s, 16, c, W5, height = 1.18) }
+        @Composable fun opt(icon: Int, s: String, on: Boolean, m: Modifier, tap: () -> Unit) = Row(m.heightIn(66.dp).background(if (on) C.button else C.tile, RoundedCornerShape(18.dp)).tap(selected = on, onClick = tap).padding(11.dp, 9.dp), Arrangement.spacedBy(11.dp), Alignment.CenterVertically) { val c = if (on) C.dark else C.ink; Ic(icon, 36, c); T(s, 16, c, W5, height = 1.18) }
         head("Brewer"); Pairs(Brewer.entries.filter { x -> lib.brews.any { it.brewer == x } }) { x, m -> opt(x.icon, x.title, x in f.brewers, m) { set(f.copy(brewers = f.brewers.flip(x))) } }
         head("Grinder"); Pairs(Grinder.entries.filter { x -> lib.brews.any { it.grinder == x } }) { x, m -> opt(x.icon, x.title, x in f.grinders, m) { set(f.copy(grinders = f.grinders.flip(x))) } }
         val c = lib.coffees.filter { it.brews.isNotEmpty() && it.coffee.country.isNotBlank() }.map { it.coffee.country }.distinct().sorted()
@@ -128,7 +128,7 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
     // an archived one only where it's on the brew, and it stays when it's tapped off by mistake
     val had = remember(b.id) { b.words }
     Spacer(Modifier.height(12.dp)); Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Pairs(words.filter { !it.archived || it.id in b.words || it.id in had }.sortedBy { it.archived }) { w, m -> val c = w.id in b.words
-        Column(m.heightIn(50.dp).background(if (c) C.ink else C.tile, RoundedCornerShape(14.dp)).tap(selected = c) { taste(if (c) b.words - w.id else b.words + w.id, b.note) }.padding(14.dp, 9.dp), Arrangement.Center) { T(w.name, 17, if (c) C.dark else C.ink, W5, height = 1.15); if (w.hint.isNotEmpty()) T(w.hint, 14, if (c) C.edge else C.label, modifier = Modifier.padding(top = 2.dp)) } } }
+        Column(m.heightIn(50.dp).background(if (c) C.button else C.tile, RoundedCornerShape(14.dp)).tap(selected = c) { taste(if (c) b.words - w.id else b.words + w.id, b.note) }.padding(14.dp, 9.dp), Arrangement.Center) { T(w.name, 17, if (c) C.dark else C.ink, W5, height = 1.15); if (w.hint.isNotEmpty()) T(w.hint, 14, if (c) C.edge else C.label, modifier = Modifier.padding(top = 2.dp)) } } }
     WordInput("Your own word", onAdd = word)
     Field("Note", b.note, Modifier.padding(top = 4.dp), single = false) { taste(b.words, it) }
 }
@@ -150,7 +150,7 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
 @Composable private fun Facts(b: BrewRow, today: LocalDate, by: String, others: @Composable () -> Unit) {
     if (b.rating != null) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Circle(b.rating, 34); T(b.rating.name, 30, weight = W6); T(b.date.dayName(today) + by, 17, C.mut, align = TextAlign.End, modifier = Modifier.weight(1f)) }
-        val tastes = b.tastes(); if (tastes.isNotEmpty()) FlowRow(Modifier.padding(top = 14.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { tastes.forEach { Box(Modifier.background(C.ink, RoundedCornerShape(12.dp)).padding(14.dp, 6.dp)) { T(it, 18, C.dark, W6) } } }
+        val tastes = b.tastes(); if (tastes.isNotEmpty()) FlowRow(Modifier.padding(top = 14.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { tastes.forEach { Box(Modifier.background(C.button, RoundedCornerShape(12.dp)).padding(14.dp, 6.dp)) { T(it, 18, C.dark, W6) } } }
         if (b.note.isNotEmpty()) T(b.note, 19, height = 1.35, modifier = Modifier.padding(top = 13.dp))
     }
     others()

@@ -62,7 +62,7 @@ fun link(s: String?): String? = Regex("(?i)\\b(?:https?://)?((?:[a-z0-9-]+\\.)+[
 
 /** The picture above, what's known below. The picture keeps its size when the list grows. */
 @Composable private fun Looking(tall: Dp, picture: @Composable BoxScope.() -> Unit, panel: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize()) {
-    Box(Modifier.fillMaxSize().padding(bottom = tall).clipToBounds().background(Color(0xFF161617)), content = picture)
+    Box(Modifier.fillMaxSize().padding(bottom = tall).clipToBounds().background(C.camera), content = picture)
     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(min = tall).background(C.black).padding(18.dp, 12.dp, 18.dp, 18.dp), Arrangement.spacedBy(12.dp), content = panel)
 }
 @OptIn(ExperimentalLayoutApi::class)
@@ -155,7 +155,7 @@ fun site(answer: String?): Site? = runCatching {
 }
 /** Around a recognised text: thin while it's being read, bright once it counts. It glides along instead of jumping from frame to frame. */
 @Composable private fun Mark(at: Seen, sure: Boolean) {
-    val r by animateRectAsState(Rect(at.left, at.top, at.right, at.bottom), tween(120, easing = LinearEasing)); val a by animateFloatAsState(if (sure) 1f else 0f, tween(200))
+    val r by animateRectAsState(Rect(at.left, at.top, at.right, at.bottom), tween(120, easing = LinearEasing)); val a by animateFloatAsState(if (sure) 1f else 0f, tween(200)); val ink = Look.Plain.colors.ink
     Canvas(Modifier.fillMaxSize()) { val m = 5.dp.toPx(); val o = Offset(r.left - m, r.top - m); val s = Size(r.width + 2 * m, r.height + 2 * m); val c = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx())
-        drawRoundRect(Color.Black, o, s, c, blendMode = BlendMode.Clear); drawRoundRect(C.ink.copy(alpha = .55f + .45f * a), o, s, c, style = Stroke((1.5f + 1.5f * a).dp.toPx())) }
+        drawRoundRect(Color.Black, o, s, c, blendMode = BlendMode.Clear); drawRoundRect(ink.copy(alpha = .55f + .45f * a), o, s, c, style = Stroke((1.5f + 1.5f * a).dp.toPx())) }
 }

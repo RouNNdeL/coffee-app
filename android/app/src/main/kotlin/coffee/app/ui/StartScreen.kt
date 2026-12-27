@@ -43,7 +43,7 @@ private const val PER_ROW = 7
     val from = remember(lib, b.coffeeId, b.brewer, b.grinder) { lib.start(b.coffeeId, b.brewer, b.grinder) }
     val here by remember(turn, scale) { derivedStateOf { turn.value.roundToInt().coerceIn(scale.range) } }; val nearby = at[here].orEmpty(); var sel by remember(here, b.brewer, b.grinder) { mutableStateOf(nearby.firstOrNull()?.id) }
     val fade = remember { Animatable(1f) }; LaunchedEffect(here) { fade.snapTo(0f); fade.animateTo(1f, tween(180, easing = LinearEasing)) }
-    val paint = rememberDial();
+    val paint = rememberDial(); val look = C
     Box(Modifier.width(w.dp).fillMaxHeight()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = h.dp).height(IntrinsicSize.Max).drawBehind { val d = this; val ring = Ring(turn.value.toDouble(), scale.degrees(), 1.0, 1.0, min = scale.range.first.toDouble(), max = scale.range.last.toDouble(), grind = scale)
             d.inDp { c -> paint.draw(c, w, top, q, d.size.height / d.density, listOf(ring), ring.value, true); paint.pointer(c, w, top) }
@@ -52,7 +52,7 @@ private const val PER_ROW = 7
             at.forEach { (g, l) ->
                 val a = (g - turn.value) * per; val seen = ((.58 - abs(a)) / .1).coerceIn(0.0, 1.0).toFloat(); val n = min(12, l.size)
                 if (seen > 0) for (i in 0 until n) { val row = i / 6; val x = (i % 6 - (min(6, n - row * 6) - 1) / 2.0) * 10; val r = r0 + 12 - 107 * q - 3.75 - row * 10
-                    d.circle(l[i].rating, ((w / 2 + sin(a) * r + cos(a) * x) * d.density).toFloat(), ((cy - cos(a) * r + sin(a) * x) * d.density).toFloat(), 7.5f * d.density, seen, 1.5f * d.density, if (l[i].id in old) C.off else null) }
+                    d.circle(l[i].rating, ((w / 2 + sin(a) * r + cos(a) * x) * d.density).toFloat(), ((cy - cos(a) * r + sin(a) * x) * d.density).toFloat(), 7.5f * d.density, seen, 1.5f * d.density, if (l[i].id in old) look.off else null, look) }
             }
         }.padding(18.dp, 12.dp, 18.dp, 10.dp), Arrangement.spacedBy(10.dp)) {
             val density = LocalDensity.current
@@ -73,7 +73,7 @@ private const val PER_ROW = 7
                 (nearby.take(if (more) fit - 1 else fit).map { it as BrewRow? } + if (more) listOf(null) else emptyList()).chunked(PER_ROW).forEach { row ->
                     Row(Modifier.fillMaxWidth(), Arrangement.Center) { row.forEach { x ->
                         Box(Modifier.size(((w - 36) / PER_ROW).dp, 46.dp).tap(x?.let { "${it.rating?.name ?: "Not rated"}, ${it.date.dayName(today)}" } ?: "All brews", selected = x != null && x.id == sel) { if (x == null) on.all() else sel = x.id }, Alignment.Center) {
-                            if (x == null) T("+${nearby.size - fit + 1}", 17, weight = W5, font = Mono) else { if (x.id == sel) Canvas(Modifier.size(42.dp)) { drawCircle(Color.White, 19.75.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx())) }; Circle(x.rating, 31, color = if (x.id in old) C.off else null) }
+                            if (x == null) T("+${nearby.size - fit + 1}", 17, weight = W5, font = Mono) else { if (x.id == sel) Canvas(Modifier.size(42.dp)) { drawCircle(look.dial.now, 19.75.dp.toPx(), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx())) }; Circle(x.rating, 31, color = if (x.id in old) C.off else null) }
                         }
                     } }
                 }
@@ -121,13 +121,13 @@ class Picks(val brewer: (Brewer) -> Unit, val grinder: (Grinder) -> Unit, val pr
     BackBar(done); val s = lib.settings
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 16.dp), Arrangement.spacedBy(10.dp)) {
         Title(listOf("Brewer", "Grinder", "Profile")[what], below = 4.dp)
-        @Composable fun tile(icon: Int, title: String, chosen: Boolean, m: Modifier, tap: () -> Unit) = Column(m.heightIn(132.dp).background(if (chosen) C.ink else C.tile, RoundedCornerShape(20.dp)).tap(selected = chosen) { tap(); done() }.padding(14.dp), Arrangement.SpaceBetween) { val c = if (chosen) C.dark else C.ink; Ic(icon, 68, c); T(title, 17, c, W5, Modifier.padding(top = 14.dp), height = 1.2) }
+        @Composable fun tile(icon: Int, title: String, chosen: Boolean, m: Modifier, tap: () -> Unit) = Column(m.heightIn(132.dp).background(if (chosen) C.button else C.tile, RoundedCornerShape(20.dp)).tap(selected = chosen) { tap(); done() }.padding(14.dp), Arrangement.SpaceBetween) { val c = if (chosen) C.dark else C.ink; Ic(icon, 68, c); T(title, 17, c, W5, Modifier.padding(top = 14.dp), height = 1.2) }
         when (what) {
             0 -> Pairs((s.brewers + brewer).distinct()) { x, m -> tile(x.icon, x.title, x == brewer, m) { on.brewer(x) } }
             1 -> Pairs((s.grinders + grinder).distinct()) { x, m -> tile(x.icon, x.title, x == grinder, m) { on.grinder(x) } }
             else -> {
                 (if (lib.profiles.any { it.id == profile.id }) lib.profiles else lib.profiles + profile).filter { it.fits(brewer) }.forEach { p -> val chosen = p.id == profile.id; val c = if (chosen) C.dark else C.ink
-                    Row(Modifier.fillMaxWidth().heightIn(76.dp).background(if (chosen) C.ink else C.tile, RoundedCornerShape(20.dp)).tap(selected = chosen) { on.profile(p); done() }.padding(16.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().heightIn(76.dp).background(if (chosen) C.button else C.tile, RoundedCornerShape(20.dp)).tap(selected = chosen) { on.profile(p); done() }.padding(16.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
                         ProfilePicture(p, 58, 44, c); T(p.name, 17, c, W5, Modifier.weight(1f)); if (!p.free) T(clock(p.ends().last()), 17, if (chosen) C.edge else C.mut, W5, font = Mono)
                     } }
                 on.edit?.takeIf { !profile.free }?.let { e -> Small("Edit ${profile.name}", Modifier.fillMaxWidth().padding(top = 4.dp), size = 17, height = 54.dp) { e(profile) } }

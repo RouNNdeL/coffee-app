@@ -69,7 +69,7 @@ private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp t
         // what's used most here comes first, but a few that were searched for need no parts
         (if (fit.isEmpty()) emptyList() else if (find.isBlank()) listOf(Money.near, fit - Money.near.keys) else listOf(fit)).forEachIndexed { i, l -> if (i > 0) T("Others", 21, weight = W6, modifier = Modifier.padding(top = 24.dp, bottom = 10.dp).asTitle())
             Column(Modifier.fillMaxWidth().background(C.tile, RoundedCornerShape(18.dp)).padding(horizontal = 15.dp, vertical = 4.dp)) { l.entries.forEachIndexed { k, (c, name) -> if (k > 0) Rule()
-                Row(Modifier.fillMaxWidth().heightIn(54.dp).tap(selected = c == now) { set(c) }.padding(vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { T(name, 17, weight = if (c == now) W6 else W5, modifier = Modifier.weight(1f), height = 1.15); T(c, 16, C.label, font = Mono, lines = 1); Box(Modifier.size(20.dp).then(if (c == now) Modifier.background(C.ink, CircleShape).drawBehind { tick(C.dark) } else Modifier)) }
+                Row(Modifier.fillMaxWidth().heightIn(54.dp).tap(selected = c == now) { set(c) }.padding(vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { T(name, 17, weight = if (c == now) W6 else W5, modifier = Modifier.weight(1f), height = 1.15); T(c, 16, C.label, font = Mono, lines = 1); Box(Modifier.size(20.dp).ticked(c == now)) }
             } }
         }
     }
@@ -79,7 +79,7 @@ private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp t
     if (back != null) BackBar(back) else Spacer(Modifier.height(58.dp))
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 24.dp)) { Title("Whose phone is this?", below = 16.dp)
         if (l.isNotEmpty()) { Column(Modifier.fillMaxWidth().background(C.tile, RoundedCornerShape(18.dp)).padding(horizontal = 15.dp, vertical = 4.dp)) { l.forEachIndexed { i, p -> val on = back != null && p.id == lib.who; if (i > 0) Rule()
-            Row(Modifier.fillMaxWidth().heightIn(58.dp).tap(selected = on) { pick(p.id) }.padding(vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { T(p.name, 18, weight = if (on) W6 else W5, modifier = Modifier.weight(1f)); Box(Modifier.size(20.dp).then(if (on) Modifier.background(C.ink, CircleShape).drawBehind { tick(C.dark) } else Modifier)) }
+            Row(Modifier.fillMaxWidth().heightIn(58.dp).tap(selected = on) { pick(p.id) }.padding(vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { T(p.name, 18, weight = if (on) W6 else W5, modifier = Modifier.weight(1f)); Box(Modifier.size(20.dp).ticked(on)) }
         } }; T("Someone new", 21, weight = W6, modifier = Modifier.padding(top = 24.dp).asTitle()) }
         WordInput("Name", 16, onAdd = new)
         if (back != null) { T("Correct the name", 21, weight = W6, modifier = Modifier.padding(top = 24.dp).asTitle()); Field("Name", lib.name(lib.who), most = 16, last = true, onChange = rename) }
@@ -89,7 +89,7 @@ private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp t
 @Composable private fun SetRow(name: String, icon: @Composable () -> Unit, modifier: Modifier = Modifier, end: @Composable RowScope.() -> Unit) = Row(Modifier.fillMaxWidth().heightIn(56.dp).then(modifier).padding(14.dp, 8.dp), Arrangement.spacedBy(13.dp), Alignment.CenterVertically) { icon(); T(name, 17, weight = W5, modifier = Modifier.weight(1f)); end() }
 /** A line that's only on or off: a tap changes it, nothing folds out. */
 @Composable private fun Switch(name: String, icon: Int, on: Boolean, tap: () -> Unit) = SetRow(name, { Ic(icon, 27, C.soft) }, Modifier.tap(onClick = tap).semantics { stateDescription = if (on) "On" else "Off" }) {
-    Box(Modifier.size(50.dp, 30.dp).background(if (on) C.ink else C.key, RoundedCornerShape(10.dp)).padding(4.dp), if (on) Alignment.CenterEnd else Alignment.CenterStart) { Box(Modifier.size(22.dp).background(if (on) C.dark else C.label, RoundedCornerShape(7.dp))) }
+    Box(Modifier.size(50.dp, 30.dp).background(if (on) C.button else C.key, RoundedCornerShape(10.dp)).padding(4.dp), if (on) Alignment.CenterEnd else Alignment.CenterStart) { Box(Modifier.size(22.dp).background(if (on) C.dark else C.label, RoundedCornerShape(7.dp))) }
 }
 @Composable private fun Fold(name: String, icon: @Composable () -> Unit, value: @Composable () -> Unit, open: Boolean, first: Boolean, tap: () -> Unit, body: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth().showsAll(open)) {
     if (!first) Rule(C.seam)
@@ -121,7 +121,7 @@ private fun time(at: Long, today: LocalDate) = Instant.ofEpochMilli(at).atZone(Z
         if (x.coffees + x.brews > 0) one("This phone's data", x.coffees, x.brews, null, s.keepPhone)
     } }
 }
-private fun Device.color() = when (link) { Link.On -> C.good; Link.Connecting -> C.rate; Link.Off -> C.off }
+@Composable @ReadOnlyComposable private fun Device.color() = when (link) { Link.On -> C.good; Link.Connecting -> C.rate; Link.Off -> C.off }
 @Composable private fun Status(d: Device) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Lamp(d.color()); T(when (d.link) { Link.On -> d.battery?.let { "${it.percent}%" } ?: "On"; Link.Connecting -> "Looking"; Link.Off -> d.battery?.let { "Off, ${it.percent}%" } ?: "Off" }, 16, C.label) }
 @Composable private fun DeviceRow(d: Device, today: LocalDate) = Row(Modifier.fillMaxWidth().padding(5.dp, 2.dp, 4.dp, 0.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) { T(d.name, 17, weight = W5); T(when (d.link) { Link.On -> "Connected"; Link.Connecting -> "Looking"; Link.Off -> "Not connected" }, 15, C.label, modifier = Modifier.padding(top = 3.dp))
@@ -165,7 +165,7 @@ private fun Device.color() = when (link) { Link.On -> C.good; Link.Connecting ->
                 val lo = p.pours.getOrNull(i - 1)?.times?.plus(.5) ?: .5; val hi = p.pours.getOrNull(i + 1)?.times?.minus(.5) ?: 20.0
                 Step2("$n target", unit(Profile.times(x.times), "x", 17.sp), C.tile) { d -> set(i, x.copy(times = (x.times + .5 * d).coerceIn(lo, maxOf(lo, hi)))) }
                 Row(Modifier.fillMaxWidth().background(C.tile, RoundedCornerShape(15.dp)).padding(5.dp), Arrangement.spacedBy(5.dp)) {
-                    listOf("Lasts" to false, "Ends at" to true).forEach { (t, at) -> Box(Modifier.weight(1f).height(42.dp).background(if (x.endsAt == at) Color(0xFF55555E) else Color.Transparent, RoundedCornerShape(11.dp)).tap("$n $t", selected = x.endsAt == at) { if (x.endsAt != at) set(i, Pour(x.times, if (at) ends[i].toInt() else ends[i].toInt() - before, at)) }, Alignment.Center) { T(t, 16, weight = W5) } }
+                    listOf("Lasts" to false, "Ends at" to true).forEach { (t, at) -> Box(Modifier.weight(1f).height(42.dp).background(if (x.endsAt == at) C.half else Color.Transparent, RoundedCornerShape(11.dp)).tap("$n $t", selected = x.endsAt == at) { if (x.endsAt != at) set(i, Pour(x.times, if (at) ends[i].toInt() else ends[i].toInt() - before, at)) }, Alignment.Center) { T(t, 16, weight = W5) } }
                 }
                 val least = if (x.endsAt) before + 5 else 5
                 Step2("$n time", if (x.endsAt) AnnotatedString(clock(x.seconds.toDouble())) else unit("${x.seconds}", "s", 17.sp), C.tile) { d -> set(i, x.copy(seconds = (x.seconds + 5 * d).coerceIn(least, 600))) }
