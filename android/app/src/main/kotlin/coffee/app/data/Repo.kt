@@ -59,6 +59,11 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     suspend fun rate(id: Long, p: Price, to: String, rate: Double) = purchase(id) { x -> val now = x.price; if (now?.currency == p.currency && now.day == p.day) x.copy(price = now.copy(to = to, rate = rate)) else x }
     /** The weight of its bags was wrong. The small ones were split off by the scale, theirs is right. */
     suspend fun weigh(id: Long, tenths: Int) = db.withTransaction { rows.purchase(id)?.let { p -> rows.set(p.copy(tenths = tenths)); rows.bags().first().filter { it.purchaseId == id && it.frozen == null && it.startTenths == p.tenths }.forEach { rows.set(it.copy(startTenths = tenths)) } }; Unit }
+    /** It was one bag more, or one less: a closed one goes then, better one without a tag. Not [inUse]. */
+    suspend fun count(id: Long, by: Int, inUse: Long? = null) = db.withTransaction { rows.purchase(id)?.let { p ->
+        if (by > 0) { rows.set(p.copy(bags = p.bags + 1)); rows.add(BagRow(purchaseId = id, startTenths = p.tenths)) }
+        else if (p.bags > 1) rows.bags().first().filter { it.purchaseId == id && it.id != inUse && it.bag(p).untouched }.maxWithOrNull(compareBy({ it.tag == null }, { it.id }))?.let { rows.dropBag(it.id); rows.set(p.copy(bags = p.bags - 1)) }
+    }; Unit }
     /** Two that are the same: all purchases, bags and brews of [other] belong to [id] now, and what was only known there is kept. */
     suspend fun merge(id: Long, other: Long) = db.withTransaction {
         val a = rows.coffee(id); val b = rows.coffee(other); if (a == null || b == null || id == other) return@withTransaction

@@ -10,6 +10,8 @@ data class Bag(
 ) {
     val isFrozen get() = frozen != null && thawed == null
     val wasFrozen get() = frozen != null
+    /** As it was bought. */
+    val untouched get() = usedTenths == 0 && frozen == null && emptied == null
     /** Can be below zero: the roaster may have put in more, and the scale always counts. Shown as 0. */
     val leftTenths get() = startTenths - usedTenths
     val shownLeft get() = wholeGrams(leftTenths.coerceAtLeast(0))

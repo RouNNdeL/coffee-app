@@ -66,6 +66,14 @@ class RepoTest {
         repo.buy(c, Purchase(tenths = 10000, shop = "Kofio", harvest = "Oct 2026"), found = mapOf(Info.Process to "Natural", Info.Country to "Kenya", Info.Region to "Nyeri", Info.Name to "Other")); val v = lib { it.coffee(c)?.count == 2 && it.coffee(c)!!.coffee.region.isNotEmpty() }.coffee(c)!!
         assertEquals("only what was missing", Coffee(c, "Kenya", process = "Washed", country = "Kenya", region = "Nyeri", roaster = "North Pier"), v.coffee); assertEquals("the newest first", listOf("Kofio", ""), v.purchases.map { it.shop }); assertEquals(30, v.bags.minBy { it.id }.ageDays(day))
     }
+    @Test fun `the number of bags was wrong`() = run {
+        val c = repo.addCoffee(Coffee(name = "Kenya"), Purchase(tenths = 2500, bags = 3), tags = listOf("A", null, "C"))!!; val v = lib { it.coffee(c)?.count == 3 }.coffee(c)!!; val p = v.purchase!!.id; val (a, b, d) = v.bags.sortedBy { it.id }.map { it.id }
+        repo.count(p, -1); assertEquals("the one without a tag goes first", listOf(a, d), lib { it.coffee(c)!!.count == 2 }.coffee(c)!!.bags.map { it.id }.sorted()); assertEquals(null, repo.bag(b))
+        // one that's open, or being brewed from, stays
+        repo.split(a, 500, null); repo.count(p, -1, inUse = d); assertEquals(2, lib { it.coffee(c)!!.count == 3 }.coffee(c)!!.purchase!!.bags); repo.count(p, -1); assertEquals(1, lib { it.coffee(c)!!.count == 2 }.coffee(c)!!.purchase!!.bags); repo.count(p, -1); repo.count(p, 1)
+        assertEquals(2, lib { it.coffee(c)!!.count == 3 }.coffee(c)!!.purchase!!.bags)
+    }
+    @Test fun `a roaster is written like before`() = run { repo.addCoffee(Coffee(name = "Kenya", roaster = "The Naughty Dog"), Purchase(tenths = 2500)); val l = lib { it.coffees.size == 1 }; assertEquals("The Naughty Dog", l.roaster("the naughty dog ")); assertEquals("HAYB", l.roaster("HAYB")) }
     @Test fun `two entries that are one coffee`() = run {
         val a = repo.addCoffee(Coffee(name = "Colombia Pink Bourbon P02", roaster = "The Naughty Dog", process = "Washed"), 2500, day, "T1")!!; val b = repo.addCoffee(Coffee(name = "Pink Bourbon P02", roaster = "The naughty dog", process = "Natural", farm = "El Mirador", taste = listOf("plum")), 2000, day, "T2")!!
         val l = lib { it.coffees.size == 2 }; assertEquals("washed isn't natural", listOf(a), l.like(l.coffee(a)!!.look).map { it.coffee.id })

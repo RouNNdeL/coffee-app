@@ -31,7 +31,7 @@ fun Purchase.dated(today: LocalDate) = bought?.let { "Bought ${it.short(today)}"
 /** What a coffee is, and every time it was bought, the newest first. */
 @Composable fun DetailsPage(v: CoffeeView, today: LocalDate, home: String, room: Dp, back: () -> Unit, edit: () -> Unit, open: (Long) -> Unit) = Column(Modifier.fillMaxSize()) {
     val now = v.purchase
-    val facts = (listOf("Roasted" to now?.roasted?.short(today).orEmpty()) + Info.FACTS.map { it.title to if (it == Info.Harvest) now?.harvest.orEmpty() else Facts.shown(it, v.coffee.fact(it)) } +
+    val facts = (listOf("Roast date" to now?.roasted?.short(today).orEmpty()) + Info.FACTS.map { it.title to if (it == Info.Harvest) now?.harvest.orEmpty() else Facts.shown(it, v.coffee.fact(it)) } +
         listOf("Decaf" to if (v.coffee.decaf) "Yes" else "", "In all" to if (v.count > 1) "${v.totalG} g in ${v.count} bags" else "")).filter { it.second.isNotBlank() }
     BackBar(back, "Edit", edit)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 18.dp + room)) {
@@ -47,26 +47,30 @@ fun Purchase.dated(today: LocalDate) = bought?.let { "Bought ${it.short(today)}"
 }.tap(onClick = open).padding(vertical = 15.dp), Arrangement.spacedBy(14.dp)) {
     Box(Modifier.size(27.dp).background(if (now) C.ink else C.black, CircleShape).border(2.5.dp, if (now) C.ink else C.bad, CircleShape))
     Column(Modifier.weight(1f)) {
-        T(p.bought?.short(today) ?: p.dated(today) ?: "No date", 18, weight = W6)
+        T(p.dated(today) ?: "No date", 18, weight = W6)
         // its date never breaks inside
         T(listOfNotNull(p.size + if (p.shop.isEmpty()) "" else " from ${p.shop}", p.roasted?.takeIf { p.bought != null }?.let { "roasted ${it.short(today)}".replace(' ', '\u00a0') }).joinToString(), 15, C.mut, height = 1.3, modifier = Modifier.padding(top = 3.dp))
     }
     // "288 zł/kg"
     p.price?.takeIf { p.tenths > 0 }?.perKg(p.tenths, home)?.let { T(unit(it.substringBeforeLast(' '), it.substringAfterLast(' '), 14.sp), 19, weight = W5, font = Mono, spacing = -.05, lines = 1) }
+    Ic(R.drawable.ic_right, 20, C.mut, Modifier.padding(top = 3.dp))
 }
 
 /** One purchase, to correct. Everything counts at once. */
-@Composable fun PurchasePage(p: Purchase, lib: Library, today: LocalDate, back: () -> Unit, set: ((Purchase) -> Purchase) -> Unit, weigh: (Int) -> Unit) {
-    val c = LocalContext.current; val open = LocalUriHandler.current; var shop by rememberSaveable { mutableStateOf(false) }; var money by rememberSaveable { mutableStateOf(false) }; var paidIn by rememberSaveable { mutableStateOf("") }
-    if (shop) return PickShop(p.shop, lib.shops, { x -> set { it.copy(shop = x) } }) { shop = false }
+@Composable fun PurchasePage(p: Purchase, lib: Library, today: LocalDate, back: () -> Unit, /** Whether one of its bags is still closed. */ spare: Boolean, set: ((Purchase) -> Purchase) -> Unit, weigh: (Int) -> Unit, count: (Int) -> Unit) {
+    val open = LocalUriHandler.current; var shop by rememberSaveable { mutableStateOf(false) }; var money by rememberSaveable { mutableStateOf(false) }; var paidIn by rememberSaveable { mutableStateOf("") }; var weight by rememberSaveable { mutableStateOf(false) }; var bought by rememberSaveable { mutableStateOf(false) }; var roasted by rememberSaveable { mutableStateOf(false) }
+    if (shop) return PickShop(p.shop, lib.shops, lib.shop(p.website, lib.coffee(p.coffeeId)?.coffee?.roaster.orEmpty()), { x -> set { it.copy(shop = x) } }) { shop = false }
     val currency = paidIn.ifEmpty { lib.settings.currency }
     if (money) return CurrencyPage(p.price?.currency ?: currency, { money = false }) { x -> paidIn = x; set { it.priced(it.price?.text?.replaceAfter(' ', x).orEmpty(), today) }; money = false }
+    if (weight) { val shut = { weight = false }; BackHandler(onBack = shut); return Column(Modifier.fillMaxSize().imePadding()) { BackBar(shut); Weights { weigh(it * 10); shut() } } }
+    if (bought) DateDialog("Purchase date", p.bought, today, { set { it.copy(bought = null) } }, { bought = false }) { d -> set { it.on(d) } }
+    if (roasted) DateDialog("Roast date", p.roasted, today, { set { it.copy(roasted = null) } }, { roasted = false }) { d -> set { it.copy(roasted = d) } }
     Column(Modifier.fillMaxSize().imePadding()) {
         BackBar(back)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 18.dp)) {
-            Title(p.dated(today) ?: "Purchase", below = 6.dp)
-            Two({ m -> Picked("Bought", p.bought?.short(today).orEmpty(), m) { pickDate(c, p.bought, today) { d -> set { it.on(d) } } } }, { m -> Picked("Roasted", p.roasted?.short(today).orEmpty(), m) { pickDate(c, p.roasted, today) { d -> set { it.copy(roasted = d) } } } })
-            Two({ m -> Field("Bag weight", weighed(p.tenths), m, keep = { x -> x.replace(',', '.').filter { it.isDigit() || it == '.' }.take(6) }, unit = "g", before = if (p.bags > 1) "${p.bags} ×" else "") { x -> x.toDoubleOrNull()?.let { Math.round(it * 10).toInt() }?.takeIf { it > 0 }?.let(weigh) } },
+            Title("Purchase", below = 2.dp); HowMany(p.bags, spare && p.bags > 1, count)
+            Two({ m -> Picked("Purchase date", p.bought?.short(today).orEmpty(), m) { bought = true } }, { m -> Picked("Roast date", p.roasted?.short(today).orEmpty(), m) { roasted = true } })
+            Two({ m -> Picked("Bag weight", weighed(p.tenths), m, "g") { weight = true } },
                 { m -> PriceField(p.price?.text.orEmpty(), currency, p.bags, m, { money = true }) { x, c -> paidIn = c; set { it.priced(x, today) } } })
             Two({ m -> Picked("Shop", p.shop, m) { shop = true } }, { m -> Field("Harvest", p.harvest, m) { x -> set { it.harvested(x) } } })
             val url = link(p.website)
@@ -80,14 +84,14 @@ fun Purchase.dated(today: LocalDate) = bought?.let { "Bought ${it.short(today)}"
 @Composable fun Website(url: String, modifier: Modifier = Modifier, set: (String) -> Unit) = Field("Website", url, modifier, quiet = { if (link(it) != null) host(it) else it }) { set(it) }
 
 /** What's different every time, on the form for new bags. */
-@Composable fun BoughtFields(n: NewBag, lib: Library, today: LocalDate, set: (String, (NewBag) -> NewBag) -> Unit, currency: () -> Unit, shop: () -> Unit) { val c = LocalContext.current; val d = n.bought?.let(LocalDate::ofEpochDay) ?: today
-    Two({ m -> PriceField(n.price, n.currency.ifEmpty { lib.settings.currency }, n.bags, m, currency) { x, c -> set("price") { it.copy(price = x, currency = c) } } }, { m -> Picked("Bought", d.dayName(today).replaceFirstChar(Char::uppercase), m) { pickDate(c, d, today) { x -> set("bought") { it.copy(bought = x.toEpochDay()) } } } })
-    Two({ m -> Picked("Shop", n.shop, m, shop) }, { m -> Field("Harvest", n["harvest"], m) { x -> set("harvest") { it.copy(coffee = it.coffee + ("harvest" to x)) } } })
+@Composable fun BoughtFields(n: NewBag, lib: Library, today: LocalDate, set: (String, (NewBag) -> NewBag) -> Unit, day: () -> Unit, currency: () -> Unit, shop: () -> Unit) { val d = n.bought?.let(LocalDate::ofEpochDay) ?: today
+    Two({ m -> PriceField(n.price, n.currency.ifEmpty { lib.settings.currency }, n.bags, m, currency) { x, c -> set("price") { it.copy(price = x, currency = c) } } }, { m -> Picked("Purchase date", d.dayName(today).replaceFirstChar(Char::uppercase), m, tap = day) })
+    Two({ m -> Picked("Shop", n.shop, m, tap = shop) }, { m -> Field("Harvest", n["harvest"], m) { x -> set("harvest") { it.copy(coffee = it.coffee + ("harvest" to x)) } } })
     Website(n.page) { x -> set("page") { it.copy(page = x) } }
 }
-/** How many equal ones. */
-@Composable fun HowMany(n: Int, set: (Int) -> Unit) = Row(Modifier.fillMaxWidth().padding(top = 10.dp).background(C.tile, RoundedCornerShape(20.dp)).padding(14.dp, 8.dp, 8.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
-    T("Bags", 15, C.mut, modifier = Modifier.weight(1f)); T("$n", 20, weight = W6, modifier = Modifier.padding(end = 18.dp).semantics { contentDescription = "Bags $n" }); Bits("Bags") { set((n + it).coerceIn(1, NewBag.MOST)) }
+/** How many equal ones. [less]: whether one can go. */
+@Composable fun HowMany(n: Int, less: Boolean, by: (Int) -> Unit) = Row(Modifier.fillMaxWidth().padding(top = 10.dp).background(C.tile, RoundedCornerShape(20.dp)).padding(14.dp, 8.dp, 8.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    T("Bags", 15, C.mut, modifier = Modifier.weight(1f)); T("$n", 20, weight = W6, modifier = Modifier.padding(end = 18.dp).semantics { contentDescription = "Bags $n" }); Bits("Bags", less = less, more = n < NewBag.MOST, by = by)
 }
 
 /** The bags of one purchase, one after the other. [done]: whether each one so far got a tag. */

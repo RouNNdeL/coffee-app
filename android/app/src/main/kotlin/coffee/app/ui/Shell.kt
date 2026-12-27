@@ -121,7 +121,7 @@ private fun place(depth: Int, p: Page) = "$depth $p"
                     override fun takeOut(b: Bag) = launch { k.repo.takeOut(b.id) }; override fun pick(b: Bag) = launch { k.repo.pick(b.id) }; override fun openBrew(id: Long) = nav.go(Page.Brew(id))
                 }) }
                 is Page.Details -> lib.coffee(page.id)?.let { v -> DetailsPage(v, day, lib.settings.currency, room, nav::back, { nav.go(Page.Edit(page.id)) }) { nav.go(Page.Bought(page.id, it)) } }
-                is Page.Bought -> lib.coffee(page.coffee)?.purchases?.find { it.id == page.id }?.let { p -> PurchasePage(p, lib, day, nav::back, { f -> launch { k.repo.purchase(p.id, f) } }) { launch { k.repo.weigh(p.id, it) } } }
+                is Page.Bought -> lib.coffee(page.coffee)?.purchases?.find { it.id == page.id }?.let { p -> PurchasePage(p, lib, day, nav::back, lib.coffee(page.coffee)!!.bags.any { it.purchase == p.id && it.untouched && it.id != inUse }, { f -> launch { k.repo.purchase(p.id, f) } }, { launch { k.repo.weigh(p.id, it) } }) { launch { k.repo.count(p.id, it, inUse) } } }
                 is Page.Merge -> lib.coffee(page.id)?.let { v -> MergePage(v, lib, day, nav::back) { stays, goes -> launch { k.repo.merge(stays, goes); k.holder.last.value?.let { if (it.coffeeId == goes) k.holder.last.value = it.copy(coffeeId = stays) }; k.repo.library.first { it.coffee(goes) == null }; nav.tab(Page.Coffees); nav.go(Page.One(stays)) } } }
                 is Page.Edit -> lib.coffee(page.id)?.let { v -> EditCoffee(k, nav, lib, day, v, inUse) }
                 is Page.Brew -> lib.brews.find { it.id == page.id }?.let { b -> val own = nav.stack.getOrNull(nav.stack.size - 2) is Page.One
@@ -247,17 +247,16 @@ private class Reads(private val k: Kitchen, private val day: LocalDate, lib: Lib
     fun forget() { reads.stop(); reads = Reads(k, day, lib, io); web = emptyMap() }
     fun back() { forget(); step = null }
     fun fill() {
-        val found = reads.reader.over(web); val page = reads.site?.url?.let(::kept).orEmpty(); val old = c; val n = old.filled(found)
-        val new = Info.entries.filter { old.fact(it).isEmpty() && n.fact(it).isNotEmpty() }.toMutableSet(); if (n != old) save(n); val was = filled; var shop = false; var site = false
+        val found = reads.reader.over(web).let { l -> l[Info.Roaster]?.let { l + (Info.Roaster to lib.roaster(it)) } ?: l }; val page = reads.site?.url?.let(::kept).orEmpty(); val old = c; val n = old.filled(found)
+        val new = Info.entries.filter { old.fact(it).isEmpty() && n.fact(it).isNotEmpty() }.toMutableSet(); if (n != old) save(n); val was = filled; var site = false
         paid?.let { p -> fun open(i: Info, empty: Boolean) = empty && i !in was?.facts.orEmpty()
             // the shop's page says when what it sells now was roasted, that needn't be what was bought back then
             val d = found[Info.Date]?.let(LocalDate::parse)?.takeIf { reads.reader.found[Info.Date] != null || reads.site == null || p.bought != null && it <= p.bought }; val h = found[Info.Harvest]; val cost = found.priceFor(wholeGrams(p.tenths), web)
             val changes = buildList<(Purchase) -> Purchase> {
                 if (d != null && open(Info.Date, p.roasted == null)) { new += Info.Date; add { it.copy(roasted = d) } }; if (h != null && open(Info.Harvest, p.harvest.isEmpty())) { new += Info.Harvest; add { it.harvested(h) } }
                 if (cost != null && open(Info.Price, p.price == null)) { new += Info.Price; add { it.priced(cost, day) } }; if (page.isNotEmpty() && p.website.isEmpty()) { site = true; add { it.copy(website = page) } }
-                val s = lib.shop(page, n.roaster); if (s.isNotEmpty() && (p.shop.isEmpty() || was?.shop == true) && (site || was?.website == true)) { shop = true; add { it.copy(shop = s) } }
             }; if (changes.isNotEmpty()) buy { changes.fold(it) { x, f -> f(x) } } }
-        filled = Filled(was?.facts.orEmpty() + new, was?.shop == true || shop, was?.website == true || site)
+        filled = Filled(was?.facts.orEmpty() + new, was?.website == true || site)
     }
     fun ask(page: Site?) { if (page != null && reads.site.let { it != null && it.url != page.url }) web = emptyMap(); reads.ask(page) { web = web + it; if (step == null) fill() } }
     if (step == Add.Link) { BackHandler(onBack = ::back); return LinkPage(::back) { link = it; step = Add.Web } }
@@ -268,12 +267,12 @@ private class Reads(private val k: Kitchen, private val day: LocalDate, lib: Lib
     EditPage(v, c, taken, lib, day, inUse, reads.reading, filled, object : EditActions {
         override fun done() = nav.back()
         // what's changed by hand isn't undone any more
-        override fun set(n: Coffee) { val old = c; filled = filled?.let { f -> Filled(f.facts.filter { it !in Info.BEANS && it != Info.Taste || n.fact(it) == old.fact(it) }.toSet(), f.shop, f.website) }; save(n) }
-        override fun roasted(d: LocalDate) { filled = filled?.without(Info.Date); buy { it.copy(roasted = d) } }
+        override fun set(n: Coffee) { val old = c; filled = filled?.let { f -> Filled(f.facts.filter { it !in Info.BEANS && it != Info.Taste || n.fact(it) == old.fact(it) }.toSet(), f.website) }; save(n) }
+        override fun roasted(d: LocalDate?) { filled = filled?.without(Info.Date); buy { it.copy(roasted = d) } }
         override fun empty(b: Bag) { k.scope.launch { k.repo.empty(b.id) }; nav.back() }; override fun undo(b: Bag) { k.scope.launch { k.repo.undoEmpty(b.id) }; nav.back() }
         override fun scan() { scans++; step = Add.Scan }; override fun web() { val u = link(paid?.website); link = u.orEmpty(); step = if (u == null) Add.Link else Add.Web }
         override fun unfill() { val f = filled ?: return; forget(); filled = null; save(f.facts.fold(c) { x, i -> x.with(i, "") })
-            buy { p -> p.copy(roasted = p.roasted.takeIf { Info.Date !in f.facts }, price = p.price.takeIf { Info.Price !in f.facts }, harvest = if (Info.Harvest in f.facts) "" else p.harvest, shop = if (f.shop) "" else p.shop, website = if (f.website) "" else p.website) } }
+            buy { p -> p.copy(roasted = p.roasted.takeIf { Info.Date !in f.facts }, price = p.price.takeIf { Info.Price !in f.facts }, harvest = if (Info.Harvest in f.facts) "" else p.harvest, website = if (f.website) "" else p.website) } }
         override val merge = if (inUse == null) ({ nav.go(Page.Merge(v.coffee.id)) }) else null
     })
 }
@@ -287,13 +286,13 @@ private class Reads(private val k: Kitchen, private val day: LocalDate, lib: Lib
     } }
     val io = rememberCoroutineScope(); val reads = remember { Reads(k, day, lib, io) }; val reader = reads.reader; val reading = reads.reading
     /** On to the form, with all that's known by now. First, if it looks like one that was there before, whether it's that one. */
-    fun form() { val x = bag.with(reader.over(bag.web)).sold(lib); bag = x.copy(step = if (x.known(lib).first.isNotEmpty() && x["name"].isNotEmpty()) Add.Same else Add.Form) }
+    fun form() { val x = bag.with(reader.over(bag.web)).spelled(lib); bag = x.copy(step = if (x.known(lib).first.isNotEmpty() && x["name"].isNotEmpty()) Add.Same else Add.Form) }
     /** To the bag itself: the camera, or without one what's typed. */
     fun look() { if (camera != null) bag = bag.copy(step = Add.Scan) else form() }
     fun open(u: String?) { bag = (if (u != null && u != bag.link) bag.fresh() else bag).let { it.copy(step = if (u == null) Add.Link else Add.Web, link = u ?: it.link) } }
     fun ask(page: Site? = reads.site) {
         if (page != null) { if (reads.site.let { it != null && it.url != page.url }) bag = bag.fresh(); bag = bag.copy(page = kept(page.url)) }
-        reads.ask(page) { found -> if (saving) return@ask; val x = bag.copy(web = bag.web + found); bag = if (x.step in setOf(Add.Form, Add.Weight, Add.Tag) && x.same == null) x.with(reader.over(x.web)).sold(lib) else x }
+        reads.ask(page) { found -> if (saving) return@ask; val x = bag.copy(web = bag.web + found); bag = if (x.step in setOf(Add.Form, Add.Weight, Add.Tag) && x.same == null) x.with(reader.over(x.web)).spelled(lib) else x }
     }
     if (n.step == Add.Link) { BackHandler { look() }; return LinkPage(::look) { open(it) } }
     val url = n.link

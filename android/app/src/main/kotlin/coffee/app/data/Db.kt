@@ -113,6 +113,7 @@ class Converters {
     @Query("delete from BrewRow where id = :id") suspend fun dropBrew(id: Long)
     @Query("delete from BrewRow") suspend fun dropBrews()
     @Query("delete from BagRow") suspend fun dropBags()
+    @Query("delete from BagRow where id = :id") suspend fun dropBag(id: Long)
     @Query("delete from Purchase") suspend fun dropPurchases()
     @Query("delete from Coffee") suspend fun dropCoffees()
     @Query("delete from Coffee where id = :id") suspend fun dropCoffee(id: Long)

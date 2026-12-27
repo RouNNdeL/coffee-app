@@ -39,9 +39,9 @@ enum class Add { Scan, Link, Web, Form, Weight, Same, Tag }
     fun weighing(g: Int) = copy(grams = g, step = Add.Form, mine = mine + "grams", price = if ("price" in mine) price else mapOf(Info.Price to price).priceFor(g, web).orEmpty())
     fun paidIn(c: String) = if (price.isEmpty()) copy(currency = c) else copy(currency = c, price = "${price.substringBefore(' ')} $c", mine = mine + "price")
     /** For another page: only what was typed stays. */
-    fun fresh() = copy(web = emptyMap(), coffee = coffee.filterKeys { it in mine }, decaf = decaf && "decaf" in mine, price = if ("price" in mine) price else "", shop = if ("shop" in mine) shop else "")
-    /** The shop is the one whose page was opened. */
-    fun sold(lib: Library) = if ("shop" in mine || page.isEmpty()) this else copy(shop = lib.shop(page, this["roaster"]))
+    fun fresh() = copy(web = emptyMap(), coffee = coffee.filterKeys { it in mine }, decaf = decaf && "decaf" in mine, price = if ("price" in mine) price else "")
+    /** A roaster that was read is written like before. */
+    fun spelled(lib: Library) = if ("roaster" in mine || this["roaster"].isEmpty()) this else copy(coffee = coffee + ("roaster" to lib.roaster(this["roaster"])))
     fun typed(k: String, v: String) = copy(coffee = coffee + (k to v), mine = mine + k)
     operator fun get(k: String) = coffee[k].orEmpty()
     val ready get() = this["name"].isNotBlank() && (day != null || noDay) && grams > 0
@@ -67,16 +67,28 @@ data class Reading(val on: Boolean = false, val trouble: String = "")
     }
 }
 
+/** How much is in a bag: the common sizes, or any other. */
+@Composable fun Weights(set: (Int) -> Unit) = Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp), Arrangement.spacedBy(10.dp)) {
+    Title("Bag weight"); var t by remember { mutableStateOf("") }
+    Pairs(WEIGHTS) { x, m -> Box(m.height(78.dp).background(C.tile, RoundedCornerShape(18.dp)).tap { set(x) }, Alignment.Center) { T(unit("$x", "g", 18.sp), 32, weight = W5, font = Mono, spacing = -.05) } }
+    val done = { t.toIntOrNull()?.takeIf { it > 0 }?.let { set(it) }; Unit }
+    BasicTextField(t, { x -> t = x.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth().semantics { contentDescription = "Other weight in grams" }, textStyle = TextStyle(C.ink, 30.sp, W5, fontFamily = Mono), cursorBrush = SolidColor(C.ink), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = androidx.compose.ui.text.input.ImeAction.Done), keyboardActions = KeyboardActions { done() }) { inner ->
+        Row(Modifier.fillMaxWidth().height(78.dp).background(C.tile, RoundedCornerShape(18.dp)).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f), Alignment.CenterStart) { if (t.isEmpty()) T("Other", 21, C.mut, W5); inner() }; if (t.isEmpty()) T("g", 18, C.mut) else Small("Done", chosen = true, onClick = done) }
+    }
+}
+
 interface NewActions { fun link(); fun back(); /** For the next bag, null for none. */ fun tag(id: String?); fun finish(n: NewBag); fun turnOnNfc() }
 /** Adding bags: details from the camera or typed, weight, then a tag for each. [twice]: the tag is on another one of them. [other]: the scanned tag is still on a bag with coffee in it. */
 @Composable fun NewPage(n: NewBag, set: (NewBag) -> Unit, lib: Library, today: LocalDate, nfc: Boolean?, failed: Boolean, twice: Boolean, first: Int, other: Bag?, reading: Reading, reuse: (Boolean) -> Unit, on: NewActions) {
-    val c = LocalContext.current; val back = { if (other != null) reuse(false) else if (n.step == Add.Form && n.same != null) set(n.copy(same = null, step = Add.Same)) else if (n.step == Add.Form) on.back() else if (n.step == Add.Tag && n.tags.size > first) set(n.copy(tags = n.tags.dropLast(1))) else set(n.copy(step = Add.Form)) }
+    val back = { if (other != null) reuse(false) else if (n.step == Add.Form && n.same != null) set(n.copy(same = null, step = Add.Same)) else if (n.step == Add.Form) on.back() else if (n.step == Add.Tag && n.tags.size > first) set(n.copy(tags = n.tags.dropLast(1))) else set(n.copy(step = Add.Form)) }
     androidx.activity.compose.BackHandler(onBack = back)
     if (other != null) return NotEmpty(other, lib.coffee(other.coffeeId)?.coffee?.name.orEmpty(), reuse)
-    val scroll = rememberScrollState(); var pick by rememberSaveable { mutableStateOf<Info?>(null) }; var shop by rememberSaveable { mutableStateOf(false) }; var money by rememberSaveable { mutableStateOf(false) }
+    val scroll = rememberScrollState(); var pick by rememberSaveable { mutableStateOf<Info?>(null) }; var shop by rememberSaveable { mutableStateOf(false) }; var money by rememberSaveable { mutableStateOf(false) }; var roasted by rememberSaveable { mutableStateOf(false) }; var bought by rememberSaveable { mutableStateOf(false) }
     pick?.takeIf { n.step == Add.Form }?.let { i -> val k = KEYS.getValue(i); return PickFact(i, n[k], n["country"], lib.had(i, n["country"]), { set(n.typed(k, it)) }) { pick = null } }
-    if (shop) return PickShop(n.shop, lib.shops, { set(n.copy(shop = it, mine = n.mine + "shop")) }) { shop = false }
+    if (shop) return PickShop(n.shop, lib.shops, lib.shop(n.page, n["roaster"]), { set(n.copy(shop = it, mine = n.mine + "shop")) }) { shop = false }
     if (money) return CurrencyPage(n.price.substringAfter(' ', n.currency.ifEmpty { lib.settings.currency }), { money = false }) { set(n.paidIn(it)); money = false }
+    if (roasted) DateDialog("Roast date", n.day?.let(LocalDate::ofEpochDay), today, { set(n.copy(day = null, mine = n.mine + "day")) }, { roasted = false }) { set(n.copy(day = it.toEpochDay(), noDay = false, mine = n.mine + "day")) }
+    if (bought) DateDialog("Purchase date", n.bought?.let(LocalDate::ofEpochDay), today, null, { bought = false }) { set(n.copy(bought = it.toEpochDay())) }
     Column(Modifier.fillMaxSize().imePadding()) {
         val rest = n.bags - n.tags.size
         if (n.step == Add.Tag) BackBar(back, if (rest > 1) "Skip the rest" else null) { on.finish(n) } else BackBar(back, if (n.step == Add.Form && n.same == null) "Link" else null, on::link)
@@ -90,27 +102,20 @@ interface NewActions { fun link(); fun back(); /** For the next bag, null for no
                     if (n.same != null) Title(lib.coffee(n.same)?.coffee?.name.orEmpty()) else { Field("Name", n["name"], big = true) { put("name", it) }; if (n.other && lib.named(n["name"]) != null) T("Another coffee has this name", 15, C.warn, modifier = Modifier.padding(top = 5.dp)) }
                     Row(Modifier.fillMaxWidth().padding(top = 14.dp).height(IntrinsicSize.Max), Arrangement.spacedBy(10.dp)) {
                         val d = n.day?.let(LocalDate::ofEpochDay)
-                        Box2("Roast date", AnnotatedString(d?.short(today) ?: if (n.noDay) "No date" else "Add"), d == null && !n.noDay, Modifier.weight(1f).fillMaxHeight()) { pickDate(c, d, today) { set(n.copy(day = it.toEpochDay(), noDay = false, mine = n.mine + "day")) } }
+                        Box2("Roast date", AnnotatedString(d?.short(today) ?: if (n.noDay) "No date" else "Add"), d == null && !n.noDay, Modifier.weight(1f).fillMaxHeight()) { roasted = true }
                         Box2("Bag weight", if (n.grams > 0) unit("${n.grams}", "g", 15.sp) else AnnotatedString("Add"), n.grams == 0, Modifier.weight(1f).fillMaxHeight()) { set(n.copy(step = Add.Weight)) }
                     }
                     if (n.day == null && !n.noDay) Rare("No date on the bag") { set(n.copy(noDay = true, mine = n.mine + "day")) }
-                    HowMany(n.bags) { set(n.copy(bags = it)) }
+                    HowMany(n.bags, n.bags > 1) { set(n.copy(bags = n.bags + it)) }
                     @Composable fun part(s: String) = T(s, 22, weight = W6, modifier = Modifier.padding(top = 26.dp).asTitle())
-                    part("Purchase"); BoughtFields(n, lib, today, ::one, { money = true }) { shop = true }
+                    part("Purchase"); BoughtFields(n, lib, today, ::one, { bought = true }, { money = true }) { shop = true }
                     // what it is, is known already if it was there before
                     if (n.same == null) { part("Beans"); FactFields({ n[KEYS.getValue(it)] }, { i, v -> put(KEYS.getValue(i), v) }, n.decaf, { one("decaf") { it.copy(decaf = !it.decaf) } }) { pick = it } }
                     Spacer(Modifier.height(10.dp))
                 }
                 Big("Save", Modifier.fillMaxWidth().padding(18.dp, 10.dp, 18.dp, 18.dp), enabled = n.ready) { val x = n.copy(tags = n.tags.take(n.bags)); if (n.known(lib).first.isNotEmpty()) set(x.copy(step = Add.Same)) else if (x.tags.size == x.bags || nfc == null) on.finish(x) else set(x.copy(step = Add.Tag)) }
             }
-            Add.Weight -> Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp), Arrangement.spacedBy(10.dp)) {
-                Title("Bag weight"); var t by remember { mutableStateOf("") }
-                Pairs(WEIGHTS) { x, m -> Box(m.height(78.dp).background(C.tile, RoundedCornerShape(18.dp)).tap { set(n.weighing(x)) }, Alignment.Center) { T(unit("$x", "g", 18.sp), 32, weight = W5, font = Mono, spacing = -.05) } }
-                val done = { t.toIntOrNull()?.takeIf { it > 0 }?.let { set(n.weighing(it)) }; Unit }
-                BasicTextField(t, { x -> t = x.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth().semantics { contentDescription = "Other weight in grams" }, textStyle = TextStyle(C.ink, 30.sp, W5, fontFamily = Mono), cursorBrush = SolidColor(C.ink), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = androidx.compose.ui.text.input.ImeAction.Done), keyboardActions = KeyboardActions { done() }) { inner ->
-                    Row(Modifier.fillMaxWidth().height(78.dp).background(C.tile, RoundedCornerShape(18.dp)).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f), Alignment.CenterStart) { if (t.isEmpty()) T("Other", 21, C.mut, W5); inner() }; if (t.isEmpty()) T("g", 18, C.mut) else Small("Done", chosen = true, onClick = done) }
-                }
-            }
+            Add.Weight -> Weights { set(n.weighing(it)) }
             Add.Same -> { val (l, sure) = n.known(lib)
                 if (l.isEmpty()) LaunchedEffect(Unit) { set(n.copy(step = Add.Form)) }
                 SamePage(l, sure, today, { v -> set(n.copy(same = v.coffee.id, step = Add.Form)) }) { set(n.copy(other = true, step = Add.Form)) }

@@ -84,9 +84,10 @@ object Facts {
     fun score(s: String): String? = Regex("(?<![\\d.,/-])(\\d\\d(?:[.,]\\d{1,2})?)(?![\\d%])").findAll(s).map { it.groupValues[1].replace(',', '.').toDouble() }.firstOrNull { it in 75.0..99.9 }?.let(::number)
     fun number(d: Double) = if (d % 1 == 0.0) "${d.roundToInt()}" else "$d"
 
-    private val MONTHS = listOf("jan january januar sty styczen stycznia", "feb february februar lut luty lutego", "mar march marz marzec marca", "apr april kwi kwiecien kwietnia", "may mai maj maja", "jun june juni cze czerwiec czerwca", "jul july juli lip lipiec lipca", "aug august sie sierpien sierpnia", "sep sept september wrz wrzesien wrzesnia", "oct october okt oktober paz pazdziernik pazdziernika", "nov november lis listopad listopada", "dec december dez dezember gru grudzien grudnia").map { it.split(' ') }
-    private val SHORT = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(' ')
-    /** "Oct 2025", "Oct–Dec 2025", "Nov 2025 – Jan 2026" or "2025". */
+    private val MONTHS = listOf("jan january januar sty styczen stycznia", "feb february februar lut luty lutego", "mar march marz marzec marca", "apr april kwi kwiecien kwietnia", "may mai maj maja", "jun june juni cze czerwiec czerwca", "jul july juli lip lipiec lipca", "aug august sie sierpien sierpnia", "sep sept september wrz wrzesien wrzesnia", "oct october okt oktober paz pazdziernik pazdziernika", "nov november lis listopad listopada", "dec december dez dezember gru grudzien grudnia",
+        "spring fruhling fruhjahr wiosna wiosny", "summer sommer lato lata", "fall autumn herbst jesien jesieni", "winter zima zimy").map { it.split(' ') }
+    private val SHORT = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec Spring Summer Fall Winter".split(' ')
+    /** "Oct 2025", "Fall 2025", "Oct–Dec 2025", "Nov 2025 – Jan 2026" or "2025". */
     fun harvest(s: String): String? {
         val t = plain(s).replace(Regex("\\b(20\\d\\d)[-./](0[1-9]|1[0-2])\\b"), "$2 $1"); val when0 = mutableListOf<Pair<Int?, Int?>>()
         Regex("[a-z]+|(?<!\\d)20\\d\\d(?:/\\d\\d)?(?!\\d)|(?<!\\d)(?:0?[1-9]|1[0-2])(?=[ ./-]+20\\d\\d)").findAll(t).forEach { x -> val v = x.value

@@ -45,7 +45,9 @@ data class Library(val coffees: List<CoffeeView> = emptyList(), val brews: List<
     private val purchases get() = coffees.flatMap { it.purchases }
     /** Where coffee was bought, the usual shops first. */
     val shops get() = purchases.map { it.shop }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
-    /** Whose page it is, called the way it was the last time. */
+    /** The roaster as it's written on the coffees from before. */
+    fun roaster(name: String) = coffees.map { it.coffee.roaster }.filter { plain(it) == plain(name.trim()) }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: name
+    /** Whose page it is, called the way it was the last time. Only to suggest it: the coffee can be from somewhere else. */
     fun shop(url: String, roaster: String) = if (url.isEmpty()) "" else shopOf(url, roaster, purchases.sortedBy { it.id }.filter { it.shop.isNotEmpty() && it.website.isNotEmpty() }.associate { host(it.website) to it.shop })
     fun named(name: String) = coffees.find { it.coffee.name.equals(name.trim(), true) }
     private fun used(c: CoffeeView) = maxOf(c.brews.firstOrNull()?.at ?: 0, c.bags.maxOfOrNull { it.lastUsed } ?: 0)

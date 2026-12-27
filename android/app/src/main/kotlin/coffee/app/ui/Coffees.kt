@@ -13,7 +13,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.*
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
@@ -192,14 +191,15 @@ interface CoffeeActions { fun back(); fun edit(); fun details(); fun brew(); /**
     } }
 }
 
-interface EditActions { fun done(); fun set(c: Coffee); fun roasted(d: LocalDate); fun empty(b: Bag); fun undo(b: Bag); /** Read what's missing. */ fun scan(); fun web(); fun unfill(); /** Null: not now, a brew is running. */ val merge: (() -> Unit)? }
+interface EditActions { fun done(); fun set(c: Coffee); fun roasted(d: LocalDate?); fun empty(b: Bag); fun undo(b: Bag); /** Read what's missing. */ fun scan(); fun web(); fun unfill(); /** Null: not now, a brew is running. */ val merge: (() -> Unit)? }
 /** What was filled in by reading the bag or a website. Null: nothing was read yet. */
-class Filled(val facts: Set<Info> = emptySet(), val shop: Boolean = false, val website: Boolean = false) { val names get() = facts.sorted().map { it.title } + listOfNotNull("Shop".takeIf { shop }, "Website".takeIf { website })
-    fun without(i: Info) = Filled(facts - i, shop, website) }
+class Filled(val facts: Set<Info> = emptySet(), val website: Boolean = false) { val names get() = facts.sorted().map { it.title } + listOfNotNull("Website".takeIf { website })
+    fun without(i: Info) = Filled(facts - i, website) }
 /** What the coffee is. What was bought is corrected on the purchase's own page, but the roast date is here too. Everything typed counts at once. [taken]: another coffee has the name. Marking a bag as empty is rare, so it's at the very end. */
 @Composable fun EditPage(v: CoffeeView, c: Coffee, taken: Boolean, lib: Library, today: LocalDate, inUse: Long?, reading: Reading, filled: Filled?, on: EditActions) {
-    val scroll = rememberScrollState(); val context = LocalContext.current; var pick by rememberSaveable { mutableStateOf<Info?>(null) }; val set = on::set
+    val scroll = rememberScrollState(); var pick by rememberSaveable { mutableStateOf<Info?>(null) }; var date by rememberSaveable { mutableStateOf(false) }; val set = on::set
     pick?.let { i -> return PickFact(i, c.fact(i), c.country, lib.had(i, c.country), { set(c.with(i, it)) }) { pick = null } }
+    if (date) DateDialog("Roast date", v.purchase?.roasted, today, { on.roasted(null) }, { date = false }, on::roasted)
     Column(Modifier.fillMaxSize().imePadding()) {
     BackBar(null, "Done", on::done)
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(18.dp, 0.dp, 18.dp, 18.dp)) {
@@ -212,15 +212,11 @@ class Filled(val facts: Set<Info> = emptySet(), val shop: Boolean = false, val w
             if (filled.names.isNotEmpty()) Small("Undo", color = C.tile, label = "Undo filling in", onClick = on::unfill)
         }
         Field("Name", c.name, big = true) { set(c.copy(name = it)) }; if (taken) T("Another coffee has this name", 15, C.warn, modifier = Modifier.padding(top = 5.dp))
-        if (paid != null) Picked("Roasted", paid.roasted?.short(today).orEmpty(), Modifier.fillMaxWidth()) { pickDate(context, paid.roasted, today, on::roasted) }
+        if (paid != null) Picked("Roast date", paid.roasted?.short(today).orEmpty(), Modifier.fillMaxWidth()) { date = true }
         FactFields({ c.fact(it) }, { i, x -> set(c.with(i, x)) }, c.decaf, { set(c.copy(decaf = !c.decaf)) }) { pick = it }
         v.large?.let { l -> if (l.id != inUse) Rare(if (v.count > 1) "The bag with ${l.shownLeft} g is empty" else "This bag is empty", Modifier.padding(top = 22.dp)) { on.empty(l) } }
         v.lastEmptied?.let { e -> Rare("The bag isn't empty, ${e.shownLeft} g left") { on.undo(e) } }
         if (lib.coffees.size > 1) on.merge?.let { Rare("Same as another coffee", onClick = it) }
     }
     }
-}
-/** The phone's own calendar. */
-fun pickDate(c: android.content.Context, d: LocalDate?, today: LocalDate, set: (LocalDate) -> Unit) { val s = d ?: today
-    android.app.DatePickerDialog(c, android.R.style.Theme_DeviceDefault_Dialog_Alert, { _, y, m, x -> set(LocalDate.of(y, m + 1, x)) }, s.year, s.monthValue - 1, s.dayOfMonth).apply { datePicker.maxDate = today.atTime(23, 59).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }.show()
 }

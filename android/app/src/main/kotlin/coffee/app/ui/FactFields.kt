@@ -77,14 +77,15 @@ import kotlinx.coroutines.launch
     }
     if (many) Big("Done", Modifier.fillMaxWidth().padding(18.dp, 10.dp, 18.dp, 18.dp), onClick = back)
 }
-/** Where it was bought: a shop from before, or a new one. */
-@Composable fun PickShop(value: String, had: List<String>, set: (String) -> Unit, back: () -> Unit) = Column(Modifier.fillMaxSize().imePadding()) {
-    BackHandler(onBack = back); var find by remember { mutableStateOf("") }; val p = plain(find.trim()); val all = (listOf(value).filter { it.isNotEmpty() } + had).distinct(); fun pick(x: String) { set(x); back() }
-    BackBar(back, if (value.isEmpty()) null else "Clear") { set("") }
-    val l = all.filter { p in plain(it) } + listOf(find.trim()).filter { x -> p.isNotEmpty() && all.none { plain(it) == plain(x) } }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) { Title("Shop")
-        Entry(find, "Name", Modifier.fillMaxWidth().padding(bottom = 14.dp), KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Done), "Shop name", { if (p.isNotEmpty()) pick(all.firstOrNull { plain(it) == p } ?: find.trim()) }) { find = it.take(60) } }
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) { if (l.isNotEmpty()) Rows(l, listOf(value), ::pick) }
+/** Where it was bought. [had]: every shop that's on a purchase. [page]: whose website was read, that needn't be where it's from. */
+@Composable fun PickShop(value: String, had: List<String>, page: String, set: (String) -> Unit, back: () -> Unit) = Column(Modifier.fillMaxSize().imePadding()) {
+    BackHandler(onBack = back); val all = (listOf(value).filter { it.isNotEmpty() } + had).distinct() - page; fun pick(x: String) { set(x); back() }
+    BackBar(back, if (value.isEmpty()) null else "Clear") { set(""); back() }
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) { Title("Shop", below = 4.dp)
+        WordInput("New shop", 60) { x -> pick((all + page).firstOrNull { plain(it) == plain(x) } ?: x) }; Spacer(Modifier.height(22.dp))
+        @Composable fun part(name: String, l: List<String>) { if (l.isNotEmpty()) { T(name, 21, weight = W6, modifier = Modifier.padding(bottom = 10.dp).asTitle()); Rows(l, listOf(value), ::pick) } }
+        part("From the website", listOf(page).filter { it.isNotEmpty() }); part("Your shops", all)
+    }
 }
 /** Fewer than this are seen without jumping. */
 private const val RAIL = 20

@@ -135,13 +135,13 @@ fun DrawScope.tick(color: Color) = drawPath(Path().apply { moveTo(size.width * .
     }
 }
 /** Like a [Field], but it's picked somewhere else. */
-@Composable fun Picked(label: String, value: String, modifier: Modifier = Modifier, tap: () -> Unit) = Column(modifier.tap(onClick = tap).padding(top = 9.dp)) {
-    T(label, 14, C.mut); T(value.ifEmpty { "Add" }, 18, if (value.isEmpty()) C.off else C.ink, W6, Modifier.padding(top = 2.dp, bottom = 9.dp), height = 1.2); Rule()
+@Composable fun Picked(label: String, value: String, modifier: Modifier = Modifier, u: String = "", tap: () -> Unit) = Column(modifier.tap(onClick = tap).padding(top = 9.dp)) {
+    T(label, 14, C.mut); T(if (value.isEmpty()) AnnotatedString("Add") else if (u.isEmpty()) AnnotatedString(value) else unit(value, u, 16.sp), 18, if (value.isEmpty()) C.off else C.ink, W6, Modifier.padding(top = 2.dp, bottom = 9.dp), height = 1.2); Rule()
 }
 /** − and +, the same everywhere. With [hold] they go on by themselves while held down. */
-@Composable fun Bits(label: String, high: Dp = 46.dp, hold: Boolean = false, by: (Int) -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Bit("−", "$label down", high, hold) { by(-1) }; Bit("+", "$label up", high, hold) { by(1) } }
-@Composable private fun Bit(sign: String, label: String, high: Dp, hold: Boolean, tap: () -> Unit) { val act by rememberUpdatedState(tap); var down by remember { mutableStateOf(false) }
-    Box(Modifier.size(48.dp, high).graphicsLayer { alpha = if (down) .65f else 1f }.background(C.key, RoundedCornerShape(12.dp)).semantics { contentDescription = label; role = Role.Button; onClick { act(); true } }.pointerInput(hold) {
+@Composable fun Bits(label: String, high: Dp = 46.dp, hold: Boolean = false, /** Whether there's less, and more. */ less: Boolean = true, more: Boolean = true, by: (Int) -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Bit("−", "$label down", high, hold, less) { by(-1) }; Bit("+", "$label up", high, hold, more) { by(1) } }
+@Composable private fun Bit(sign: String, label: String, high: Dp, hold: Boolean, can: Boolean, tap: () -> Unit) { val act by rememberUpdatedState(tap); var down by remember { mutableStateOf(false) }
+    Box(Modifier.size(48.dp, high).graphicsLayer { alpha = if (!can) .4f else if (down) .65f else 1f }.background(C.key, RoundedCornerShape(12.dp)).semantics { contentDescription = label; role = Role.Button; if (can) onClick { act(); true } else disabled() }.pointerInput(hold, can) { if (!can) return@pointerInput
         coroutineScope { detectTapGestures(onPress = { down = true; var held = false
             val go = launch { if (!hold) return@launch; delay(450); held = true; while (true) { act(); delay(90) } }
             val up = tryAwaitRelease(); go.cancel(); down = false; if (up && !held) act()
