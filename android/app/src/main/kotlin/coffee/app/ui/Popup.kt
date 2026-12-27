@@ -9,7 +9,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.*
 import androidx.compose.ui.unit.*
 
 val POPUP = Color(0xFF232327)
@@ -30,6 +30,11 @@ val POPUP = Color(0xFF232327)
             pop.place(x, y); if (up) above.place(mid - above.width / 2, y + pop.height) else below.place(mid - below.width / 2, y - below.height)
         }
     }
+}
+/** Where a popup hangs: [on] is for the page, [at] for the button. */
+class Hook { private var page: LayoutCoordinates? = null; var rect by mutableStateOf(Rect.Zero); private set
+    fun on(m: Modifier = Modifier) = m.onGloballyPositioned { page = it }
+    fun at(m: Modifier = Modifier) = m.onGloballyPositioned { c -> page?.takeIf { it.isAttached }?.let { rect = it.localBoundingBoxOf(c) } }
 }
 /** Asks before something that takes away more than a tap should. The answers are [Answer]s. */
 @Composable fun Sure(at: Rect, title: String, about: String, close: () -> Unit, answers: @Composable () -> Unit) = Hanging(at, close, wide = true) { Column(Modifier.padding(14.dp, 20.dp, 14.dp, 10.dp)) {

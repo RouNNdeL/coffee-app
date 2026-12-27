@@ -90,7 +90,7 @@ private const val TITLE = 27
     Box(Modifier.heightIn(46.dp).tap(onClick = onClick).padding(18.dp, 12.dp), Alignment.Center) { T(buildAnnotatedString { withStyle(SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)) { append(text) } }, 16, C.soft) }
 }
 /** At the end of a page: takes away what it's about. */
-@Composable fun Delete(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) = Last(text, modifier.padding(top = 26.dp).fillMaxWidth(), C.goneTile, C.gone, onClick = onClick) { Ic(R.drawable.ic_bin, 24, C.gone) }
+@Composable fun Delete(text: String, modifier: Modifier = Modifier, gap: Dp = 26.dp, onClick: () -> Unit) = Last(text, modifier.padding(top = gap).fillMaxWidth(), C.goneTile, C.gone, onClick = onClick) { Ic(R.drawable.ic_bin, 24, C.gone) }
 /** A button for something rare, at the end of a page. */
 @Composable fun Last(text: String, modifier: Modifier = Modifier, color: Color = C.tile, ink: Color = C.ink, label: String? = null, onClick: () -> Unit, picture: @Composable () -> Unit) =
     Row(modifier.heightIn(58.dp).background(color, RoundedCornerShape(16.dp)).tap(label, onClick = onClick).padding(horizontal = 8.dp), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { picture(); T(text, 18, ink, W6) }

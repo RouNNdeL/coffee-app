@@ -64,6 +64,10 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
         if (by > 0) { rows.set(p.copy(bags = p.bags + 1)); rows.add(BagRow(purchaseId = id, startTenths = p.tenths)) }
         else if (p.bags > 1) rows.bags().first().filter { it.purchaseId == id && it.id != inUse && it.bag(p).untouched }.maxWithOrNull(compareBy({ it.tag == null }, { it.id }))?.let { rows.dropBag(it.id); rows.set(p.copy(bags = p.bags - 1)) }
     }; Unit }
+    /** With its bags. [brews] go too. The others stay, but nobody knows any more what their beans cost. */
+    suspend fun deletePurchase(id: Long, brews: List<Long>) = db.withTransaction { brews.forEach { rows.dropBrew(it) }; rows.dropPurchase(id) }
+    /** With everything that belongs to it. */
+    suspend fun deleteCoffee(id: Long) = rows.dropCoffee(id)
     /** Two that are the same: all purchases, bags and brews of [other] belong to [id] now, and what was only known there is kept. */
     suspend fun merge(id: Long, other: Long) = db.withTransaction {
         val a = rows.coffee(id); val b = rows.coffee(other); if (a == null || b == null || id == other) return@withTransaction

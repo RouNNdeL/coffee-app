@@ -60,6 +60,8 @@ data class Library(val coffees: List<CoffeeView> = emptyList(), val brews: List<
     private val bought by lazy { coffees.flatMap { v -> val p = v.purchases.associateBy { it.id }; v.bags.mapNotNull { b -> p[b.purchase]?.let { b.id to it } } }.toMap() }
     /** How much there was of each purchase. If more was drunk than bought, the roaster had put in more. */
     private val whole by lazy { val drunk = draws.values.flatten().groupBy { bought[it.bagId]?.id }.mapValues { (_, l) -> l.sumOf { it.tenths } }; purchases.associate { it.id to maxOf(it.tenths * it.bags, drunk[it.id] ?: 0) } }
+    /** The brews made from this purchase, or from two and mostly from this one. */
+    fun brewsOf(p: Purchase) = coffee(p.coffeeId)?.brews.orEmpty().filter { b -> draws[b.id]?.maxByOrNull { it.tenths }?.let { bought[it.bagId]?.id } == p.id }
     /** What the beans of these brews cost, for the ones with a known price. Null if that's none of them. */
     fun cost(l: List<BrewRow>): Double? = l.flatMap { draws[it.id].orEmpty() }.mapNotNull { d -> val p = bought[d.bagId]; val all = whole[p?.id] ?: 0; p?.price?.inside(settings.currency)?.takeIf { all > 0 }?.let { it * p.bags * d.tenths / all } }.takeIf { it.isNotEmpty() }?.sum()
 

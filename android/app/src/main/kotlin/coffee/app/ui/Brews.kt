@@ -61,7 +61,7 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
     // not another one while the page goes away, or everything jumps
     val linked = remember { linked0 }; val name = lib.coffee(b.coffeeId)?.coffee?.name.orEmpty()
     var edit by remember { mutableStateOf(edit0) }; var pick by remember { mutableIntStateOf(-1) }; var ask by remember { mutableStateOf(false) }; val scroll = rememberScrollState()
-    var button by remember { mutableStateOf(Rect.Zero) }; var page by remember { mutableStateOf<LayoutCoordinates?>(null) }; val focus = LocalFocusManager.current
+    val hook = remember { Hook() }; val focus = LocalFocusManager.current
     // changed by mistake and back again: the grind and the profile are what they were
     val grinds = remember { mutableMapOf<Grinder, Int>() }; val pours = remember { arrayOf<Profile?>(null) }
     // came to rate it: Back leaves the page, not only the editing
@@ -72,7 +72,7 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
         }, { x -> if (x != b.grinder) { grinds[b.grinder] = b.grind; val n = grinds[x] ?: lib.start(b.coffeeId, b.brewer, x)?.grind ?: x.scale.start; on.correct { it.copy(grinder = x, grind = n) } } }, { p -> pours[0] = null; on.correct { it.copy(profile = p) } })) { pick = -1 }
         return
     }
-    Box(Modifier.fillMaxSize().onGloballyPositioned { page = it }) {
+    Box(hook.on(Modifier.fillMaxSize())) {
         Column(Modifier.fillMaxSize().imePadding()) {
             if (edit && !rating) BackBar(null, "Done") { edit = false }
             else BackBar(on::back, if (edit) "Done" else "Edit") { edit = !edit; rating = false }
@@ -83,11 +83,11 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
                     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(9.dp)) { Rating.entries.forEach { r -> Column(Modifier.weight(1f).background(if (b.rating == r) C.chosen else C.tile, RoundedCornerShape(18.dp)).tap(selected = b.rating == r) { if (!edit) { edit = true; rating = true }; on.rate(r) }.padding(0.dp, 14.dp, 0.dp, 11.dp), Arrangement.spacedBy(7.dp), Alignment.CenterHorizontally) { Circle(r, 34); T(r.name, 18, weight = W6) } } }
                 }
                 if (edit) { Taste(b, lib.words, on); Made(b, on) { focus.clearFocus(); pick = it }
-                    Delete("Delete brew", Modifier.onGloballyPositioned { c -> page?.takeIf { it.isAttached }?.let { button = it.localBoundingBoxOf(c) } }) { focus.clearFocus(); ask = true }
+                    Delete("Delete brew", hook.at()) { focus.clearFocus(); ask = true }
                 } else Facts(b, today)
             }
         }
-        if (ask) Sure(button, "Delete this brew?", "${b.rating?.name ?: "Not rated"}, ${b.date.dayName(today)}", { ask = false }) { val go = { back: Boolean -> ask = false; on.delete(back) }
+        if (ask) Sure(hook.rect, "Delete this brew?", "${b.rating?.name ?: "Not rated"}, ${b.date.dayName(today)}", { ask = false }) { val go = { back: Boolean -> ask = false; on.delete(back) }
             if (beans > 0) { Answer("Put beans back", "+${grams(beans)} g") { go(true) }; Answer("Beans used") { go(false) } } else Answer("Delete") { go(false) }
         }
     }

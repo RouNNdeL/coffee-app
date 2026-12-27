@@ -117,6 +117,7 @@ class Converters {
     @Query("delete from Purchase") suspend fun dropPurchases()
     @Query("delete from Coffee") suspend fun dropCoffees()
     @Query("delete from Coffee where id = :id") suspend fun dropCoffee(id: Long)
+    @Query("delete from Purchase where id = :id") suspend fun dropPurchase(id: Long)
     @Query("update Purchase set coffeeId = :to where coffeeId = :from") suspend fun movePurchases(from: Long, to: Long)
     @Query("update BrewRow set coffeeId = :to where coffeeId = :from") suspend fun moveBrews(from: Long, to: Long)
     @Query("delete from ProfileRow") suspend fun dropProfiles()

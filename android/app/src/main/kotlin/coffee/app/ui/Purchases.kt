@@ -8,7 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
@@ -57,7 +57,8 @@ fun Purchase.dated(today: LocalDate) = bought?.let { "Bought ${it.short(today)}"
 }
 
 /** One purchase, to correct. Everything counts at once. */
-@Composable fun PurchasePage(p: Purchase, lib: Library, today: LocalDate, back: () -> Unit, /** Whether one of its bags is still closed. */ spare: Boolean, set: ((Purchase) -> Purchase) -> Unit, weigh: (Int) -> Unit, count: (Int) -> Unit) {
+@Composable fun PurchasePage(p: Purchase, lib: Library, today: LocalDate, back: () -> Unit, /** Whether one of its bags is still closed. */ spare: Boolean, set: ((Purchase) -> Purchase) -> Unit, weigh: (Int) -> Unit, count: (Int) -> Unit, /** With these brews, or null for the whole coffee. No function: not now, a brew is running. */ delete: ((List<BrewRow>?) -> Unit)?) {
+    val hook = remember { Hook() }; var ask by remember { mutableStateOf(false) }; val focus = LocalFocusManager.current; val v = lib.coffee(p.coffeeId); val only = v?.purchases?.size == 1
     val open = LocalUriHandler.current; var shop by rememberSaveable { mutableStateOf(false) }; var money by rememberSaveable { mutableStateOf(false) }; var paidIn by rememberSaveable { mutableStateOf("") }; var weight by rememberSaveable { mutableStateOf(false) }; var bought by rememberSaveable { mutableStateOf(false) }; var roasted by rememberSaveable { mutableStateOf(false) }
     if (shop) return PickShop(p.shop, lib.shops, lib.shop(p.website, lib.coffee(p.coffeeId)?.coffee?.roaster.orEmpty()), { x -> set { it.copy(shop = x) } }) { shop = false }
     val currency = paidIn.ifEmpty { lib.settings.currency }
@@ -65,7 +66,7 @@ fun Purchase.dated(today: LocalDate) = bought?.let { "Bought ${it.short(today)}"
     if (weight) { val shut = { weight = false }; BackHandler(onBack = shut); return Column(Modifier.fillMaxSize().imePadding()) { BackBar(shut); Weights { weigh(it * 10); shut() } } }
     if (bought) DateDialog("Purchase date", p.bought, today, { set { it.copy(bought = null) } }, { bought = false }) { d -> set { it.on(d) } }
     if (roasted) DateDialog("Roast date", p.roasted, today, { set { it.copy(roasted = null) } }, { roasted = false }) { d -> set { it.copy(roasted = d) } }
-    Column(Modifier.fillMaxSize().imePadding()) {
+    Box(hook.on(Modifier.fillMaxSize())) { Column(Modifier.fillMaxSize().imePadding()) {
         BackBar(back)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 18.dp)) {
             Title("Purchase", below = 2.dp); HowMany(p.bags, spare && p.bags > 1, count)
@@ -76,8 +77,24 @@ fun Purchase.dated(today: LocalDate) = bought?.let { "Bought ${it.short(today)}"
             val url = link(p.website)
             Row(verticalAlignment = Alignment.Bottom) { Website(p.website, Modifier.weight(1f)) { x -> set { it.copy(website = x) } }
                 if (url != null) Box(Modifier.size(50.dp).tap("Open ${host(url)}") { runCatching { open.openUri(url) } }, Alignment.CenterEnd) { Ic(R.drawable.ic_web, 24, C.soft) } }
+            if (delete != null) Delete(if (only) "Delete coffee" else "Delete purchase", hook.at()) { focus.clearFocus(); ask = true }
         }
     }
+        if (ask && delete != null && v != null) { val shut = { ask = false }
+            if (only) DeleteCoffee(v, hook.rect, shut) { delete(null) } else { val bags = (v.open + v.frozen).filter { it.purchase == p.id && it.leftTenths > 0 }; val brews = lib.brewsOf(p)
+                val about = listOfNotNull(p.size, p.shop.takeIf { it.isNotEmpty() }?.let { "from $it" }).joinToString(" ") + p.bought?.let { ", ${it.short(today)}" }.orEmpty()
+                Sure(hook.rect, "Delete this purchase?", about + if (bags.isEmpty()) "" else ". ${some(bags.size, "bag")} with ${wholeGrams(bags.sumOf { it.leftTenths })}\u00a0g ${if (bags.size == 1) "goes" else "go"} with it", shut) {
+                    if (brews.isEmpty()) Answer("Delete") { shut(); delete(brews) }
+                    else { val n = if (brews.size == 1) "brew" else "${brews.size} brews"; Answer("Keep its $n") { shut(); delete(emptyList()) }; Answer("Delete its $n too") { shut(); delete(brews) } }
+                }
+            }
+        }
+    }
+}
+private fun some(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s"
+/** Asks whether the whole coffee can go. */
+@Composable fun DeleteCoffee(v: CoffeeView, at: Rect, close: () -> Unit, delete: () -> Unit) { val with = listOf(v.purchases.size to "purchase", v.brews.size to "brew").filter { it.first > 0 }
+    Sure(at, "Delete this coffee?", with.joinToString(" and ") { some(it.first, it.second) } + if (with.sumOf { it.first } == 1) " goes with it" else " go with it", close) { Answer("Delete") { close(); delete() } }
 }
 @Composable fun Two(a: @Composable (Modifier) -> Unit, b: @Composable (Modifier) -> Unit) = Pairs(listOf(a, b)) { f, m -> f(m) }
 /** Only whose page it is, as long as nothing is typed: the whole address is long. */

@@ -154,9 +154,9 @@ interface CoffeeActions { fun back(); fun edit(); fun details(); fun brew(); /**
     var look by remember(look0) { mutableStateOf(look0) }; var ratings by remember { mutableStateOf(setOf<Rating>()) }; var ask by remember { mutableStateOf(false) }
     // a coffee that's only in the freezer shows one of its frozen bags large
     val frozen = v.frozen.find { it.id == look } ?: v.main.takeIf { v.large == null }
-    var button by remember { mutableStateOf(Rect.Zero) }; var page by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val hook = remember { Hook() }
     val brews = remember(v.brews, ratings) { lines(v.brews.filter { ratings.isEmpty() || it.rating in ratings }, emptyMap(), today, true) }
-    Box(Modifier.fillMaxSize().onGloballyPositioned { page = it }) {
+    Box(hook.on(Modifier.fillMaxSize())) {
         Column(Modifier.fillMaxSize()) {
             BackBar(on::back, "Edit", on::edit)
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp, 0.dp, 18.dp, 18.dp + room)) {
@@ -170,7 +170,7 @@ interface CoffeeActions { fun back(); fun edit(); fun details(); fun brew(); /**
                 val splittable = v.open.filter { !it.wasFrozen && it.leftTenths > 0 }
                 item {
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(9.dp)) {
-                        if (frozen == null && splittable.isNotEmpty()) Tile(Modifier.weight(1f).origin(C.tile).onGloballyPositioned { c -> page?.takeIf { it.isAttached }?.let { button = it.localBoundingBoxOf(c) } }, onClick = { if (v.open.count { it.leftTenths > 0 } > 1) ask = true else on.split(splittable[0]) }) { Ic(R.drawable.ic_flake, 21, C.soft); T("Split", 17, weight = W5) }
+                        if (frozen == null && splittable.isNotEmpty()) Tile(hook.at(Modifier.weight(1f).origin(C.tile)), onClick = { if (v.open.count { it.leftTenths > 0 } > 1) ask = true else on.split(splittable[0]) }) { Ic(R.drawable.ic_flake, 21, C.soft); T("Split", 17, weight = W5) }
                         Tile(Modifier.weight(1f), onClick = on::details) { T("Details", 17, weight = W5, lines = 1) }
                     }
                 }
@@ -179,7 +179,7 @@ interface CoffeeActions { fun back(); fun edit(); fun details(); fun brew(); /**
                 items(brews, { it.key }, { it::class }) { LineView(it, today, {}, on::openBrew) }
             }
         }
-        if (ask) WhichBag(v.open.filter { it.leftTenths > 0 }.inOrder(), button, today, { ask = false }) { if (!on.split(it)) ask = false }
+        if (ask) WhichBag(v.open.filter { it.leftTenths > 0 }.inOrder(), hook.rect, today, { ask = false }) { if (!on.split(it)) ask = false }
     }
 }
 /** With several open bags: a small popup at the button. Bags that were frozen before can't be frozen again. */
@@ -196,7 +196,7 @@ interface CoffeeActions { fun back(); fun edit(); fun details(); fun brew(); /**
 private const val SURE = 100
 private val EMPTY = Color(0xFF33231A); private val EMPTY_INK = Color(0xFFF0C29F)
 
-interface EditActions { fun done(); fun set(c: Coffee); fun roasted(d: LocalDate?); fun empty(b: Bag); fun undo(b: Bag); /** Read what's missing. */ fun scan(); fun web(); fun unfill(); /** Null: not now, a brew is running. */ val merge: (() -> Unit)? }
+interface EditActions { fun done(); fun set(c: Coffee); fun roasted(d: LocalDate?); fun empty(b: Bag); fun undo(b: Bag); /** Read what's missing. */ fun scan(); fun web(); fun unfill(); /** Null: not now, a brew is running. */ val merge: (() -> Unit)?; val delete: (() -> Unit)? }
 /** What was filled in by reading the bag or a website. Null: nothing was read yet. */
 class Filled(val facts: Set<Info> = emptySet(), val website: Boolean = false) { val names get() = facts.sorted().map { it.title } + listOfNotNull("Website".takeIf { website })
     fun without(i: Info) = Filled(facts - i, website) }
@@ -205,8 +205,8 @@ class Filled(val facts: Set<Info> = emptySet(), val website: Boolean = false) { 
     val scroll = rememberScrollState(); var pick by rememberSaveable { mutableStateOf<Info?>(null) }; var date by rememberSaveable { mutableStateOf(false) }; val set = on::set
     pick?.let { i -> return PickFact(i, c.fact(i), c.country, lib.had(i, c.country), { set(c.with(i, it)) }) { pick = null } }
     if (date) DateDialog("Roast date", v.purchase?.roasted, today, { on.roasted(null) }, { date = false }, on::roasted)
-    var sure by remember { mutableStateOf(false) }; var button by remember { mutableStateOf(Rect.Zero) }; var page by remember { mutableStateOf<LayoutCoordinates?>(null) }; val focus = LocalFocusManager.current
-    Box(Modifier.fillMaxSize().onGloballyPositioned { page = it }) {
+    var sure by remember { mutableStateOf(false) }; var away by remember { mutableStateOf(false) }; val bin = remember { Hook() }; val hook = remember { Hook() }; val focus = LocalFocusManager.current
+    Box(hook.on(bin.on(Modifier.fillMaxSize()))) {
     Column(Modifier.fillMaxSize().imePadding()) {
     BackBar(null, "Done", on::done)
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(18.dp, 0.dp, 18.dp, 18.dp)) {
@@ -223,12 +223,14 @@ class Filled(val facts: Set<Info> = emptySet(), val website: Boolean = false) { 
         FactFields({ c.fact(it) }, { i, x -> set(c.with(i, x)) }, c.decaf, { set(c.copy(decaf = !c.decaf)) }) { pick = it }
         val merge = on.merge?.takeIf { lib.coffees.size > 1 }; val had = v.lastEmptied?.takeIf { v.large == null || it.emptied == today }
         val last = listOfNotNull<@Composable (Modifier) -> Unit>(
-            v.large?.takeIf { it.id != inUse }?.let { l -> { m -> Last("Empty", m.onGloballyPositioned { c -> page?.takeIf { it.isAttached }?.let { button = it.localBoundingBoxOf(c) } }, EMPTY, EMPTY_INK, onClick = { focus.clearFocus(); if (l.leftTenths > SURE) sure = true else on.empty(l) }) { MiniBag(l.shownLeft, card = true) } } },
+            v.large?.takeIf { it.id != inUse }?.let { l -> { m -> Last("Empty", hook.at(m), EMPTY, EMPTY_INK, onClick = { focus.clearFocus(); if (l.leftTenths > SURE) sure = true else on.empty(l) }) { MiniBag(l.shownLeft, card = true) } } },
             had?.let { e -> { m -> Last("Not empty", m, onClick = { on.undo(e) }) { MiniBag(e.shownLeft, card = true) } } },
             merge?.let { go -> { m -> Last("Merge", m, label = "Merge with another coffee", onClick = go) { Ic(R.drawable.ic_merge, 24, C.soft) } } })
         Spacer(Modifier.height(16.dp)); last.chunked(2).forEach { l -> Row(Modifier.fillMaxWidth().padding(top = 10.dp).height(IntrinsicSize.Max), Arrangement.spacedBy(10.dp)) { l.forEach { it(Modifier.weight(1f).fillMaxHeight()) } } }
+        if (on.delete != null) Delete("Delete coffee", bin.at(), 10.dp) { focus.clearFocus(); away = true }
     }
     }
-    if (sure) v.large?.let { l -> Sure(button, "Is this bag empty?", "It should still have ${l.shownLeft} g", { sure = false }) { Answer("It's empty") { sure = false; on.empty(l) } } }
+    if (away) DeleteCoffee(v, bin.rect, { away = false }) { on.delete?.invoke() }
+    if (sure) v.large?.let { l -> Sure(hook.rect, "Is this bag empty?", "It should still have ${l.shownLeft} g", { sure = false }) { Answer("It's empty") { sure = false; on.empty(l) } } }
     }
 }

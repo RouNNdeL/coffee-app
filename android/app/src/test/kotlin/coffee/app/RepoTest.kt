@@ -73,6 +73,13 @@ class RepoTest {
         repo.split(a, 500, null); repo.count(p, -1, inUse = d); assertEquals(2, lib { it.coffee(c)!!.count == 3 }.coffee(c)!!.purchase!!.bags); repo.count(p, -1); assertEquals(1, lib { it.coffee(c)!!.count == 2 }.coffee(c)!!.purchase!!.bags); repo.count(p, -1); repo.count(p, 1)
         assertEquals(2, lib { it.coffee(c)!!.count == 3 }.coffee(c)!!.purchase!!.bags)
     }
+    @Test fun `a purchase goes with its bags, and with its brews only if that's wanted`() = run {
+        val c = repo.addCoffee(Coffee(name = "Kenya"), Purchase(tenths = 2500), "72 PLN", listOf("A"))!!; val first = lib { it.coffee(c)?.count == 1 }.coffee(c)!!.large!!; repo.buy(c, Purchase(tenths = 2500), "80 PLN"); val second = lib { it.coffee(c)!!.count == 2 }.coffee(c)!!.bags.first { it.id != first.id }
+        val a = repo.save(brew(c, first.id)); val b = repo.save(brew(c, second.id)); val l = lib { it.brews.size == 2 && it.cost(listOf(a)) != null && it.cost(listOf(b)) != null }; fun its(p: Long) = l.brewsOf(l.coffee(c)!!.purchases.first { it.id == p }).map { it.id }
+        assertEquals(listOf(a.id), its(first.purchase)); assertEquals(listOf(b.id), its(second.purchase))
+        repo.deletePurchase(first.purchase, emptyList()); val kept = lib { it.coffee(c)!!.purchases.size == 1 && it.coffee(c)!!.bags.size == 1 }; assertEquals(2, kept.brews.size); assertNull("nobody knows what it cost", lib { it.cost(listOf(a)) == null }.cost(listOf(a))); assertNull("its tag is free", repo.tag("A"))
+        repo.deletePurchase(second.purchase, listOf(b.id)); assertEquals(listOf(a.id), lib { it.brews.size == 1 }.brews.map { it.id }); repo.deleteCoffee(c); lib { it.coffees.isEmpty() && it.brews.isEmpty() }; assertEquals(emptyList<DrawRow>(), db.rows().draws())
+    }
     @Test fun `a roaster is written like before`() = run { repo.addCoffee(Coffee(name = "Kenya", roaster = "The Naughty Dog"), Purchase(tenths = 2500)); val l = lib { it.coffees.size == 1 }; assertEquals("The Naughty Dog", l.roaster("the naughty dog ")); assertEquals("HAYB", l.roaster("HAYB")) }
     @Test fun `two entries that are one coffee`() = run {
         val a = repo.addCoffee(Coffee(name = "Colombia Pink Bourbon P02", roaster = "The Naughty Dog", process = "Washed"), 2500, day, "T1")!!; val b = repo.addCoffee(Coffee(name = "Pink Bourbon P02", roaster = "The naughty dog", process = "Natural", farm = "El Mirador", taste = listOf("plum")), 2000, day, "T2")!!

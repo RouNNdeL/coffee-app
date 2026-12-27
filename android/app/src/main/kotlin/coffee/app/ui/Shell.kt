@@ -87,6 +87,10 @@ private fun place(depth: Int, p: Page) = "$depth $p"
     var gone by remember { mutableStateOf<Long?>(null) }
     fun delete(id: Long, back: Boolean) { val moves = lib.settings.motion; k.rated(id); if (last?.id == id) k.holder.last.value = null; nav.back()
         launch { if (moves) { delay(TIME + 20L); gone = id; delay(FOLD + 30L) }; k.repo.delete(id, back); gone = null } }
+    /** Away from its page first, then it's gone: [brews] too, or everything of the coffee. */
+    fun delete(brews: List<BrewRow>, leave: () -> Unit, gone: suspend () -> Unit) { val moves = lib.settings.motion; brews.filter { it.rating == null }.forEach { k.rated(it.id) }; if (brews.any { it.id == last?.id }) k.holder.last.value = null; leave()
+        launch { if (moves) delay(TIME + 20L); gone() } }
+    fun deleteCoffee(v: CoffeeView) = delete(v.brews, { nav.tab(Page.Coffees) }) { k.repo.deleteCoffee(v.coffee.id) }
     /** On to a brew of this coffee: a new one, or back to the one that runs. */
     fun brewNow(id: Long) { k.ready(); if (k.holder.open(id)) { k.splitter.stop(); k.tea.giveWay(); nav.go(Page.Flow) } else if (running) stop = true }
     LaunchedEffect(k) { k.tags.others.collect { s ->
@@ -121,9 +125,9 @@ private fun place(depth: Int, p: Page) = "$depth $p"
                     override fun takeOut(b: Bag) = launch { k.repo.takeOut(b.id) }; override fun pick(b: Bag) = launch { k.repo.pick(b.id) }; override fun openBrew(id: Long) = nav.go(Page.Brew(id))
                 }) }
                 is Page.Details -> lib.coffee(page.id)?.let { v -> DetailsPage(v, day, lib.settings.currency, room, nav::back, { nav.go(Page.Edit(page.id)) }) { nav.go(Page.Bought(page.id, it)) } }
-                is Page.Bought -> lib.coffee(page.coffee)?.purchases?.find { it.id == page.id }?.let { p -> PurchasePage(p, lib, day, nav::back, lib.coffee(page.coffee)!!.bags.any { it.purchase == p.id && it.untouched && it.id != inUse }, { f -> launch { k.repo.purchase(p.id, f) } }, { launch { k.repo.weigh(p.id, it) } }) { launch { k.repo.count(p.id, it, inUse) } } }
+                is Page.Bought -> lib.coffee(page.coffee)?.purchases?.find { it.id == page.id }?.let { p -> PurchasePage(p, lib, day, nav::back, lib.coffee(page.coffee)!!.bags.any { it.purchase == p.id && it.untouched && it.id != inUse }, { f -> launch { k.repo.purchase(p.id, f) } }, { launch { k.repo.weigh(p.id, it) } }, { launch { k.repo.count(p.id, it, inUse) } }, if (running) null else ({ l -> if (l == null) lib.coffee(page.coffee)?.let(::deleteCoffee) else delete(l, nav::back) { k.repo.deletePurchase(p.id, l.map { it.id }) } })) }
                 is Page.Merge -> lib.coffee(page.id)?.let { v -> MergePage(v, lib, day, nav::back) { stays, goes -> launch { k.repo.merge(stays, goes); k.holder.last.value?.let { if (it.coffeeId == goes) k.holder.last.value = it.copy(coffeeId = stays) }; k.repo.library.first { it.coffee(goes) == null }; nav.tab(Page.Coffees); nav.go(Page.One(stays)) } } }
-                is Page.Edit -> lib.coffee(page.id)?.let { v -> EditCoffee(k, nav, lib, day, v, inUse) }
+                is Page.Edit -> lib.coffee(page.id)?.let { v -> EditCoffee(k, nav, lib, day, v, inUse) { deleteCoffee(v) } }
                 is Page.Brew -> lib.brews.find { it.id == page.id }?.let { b -> val own = nav.stack.getOrNull(nav.stack.size - 2) is Page.One
                     val beans by produceState(0, page.id) { value = k.repo.drawn(page.id) }
                     BrewPage(b, lib, day, page.edit, !own, beans, object : BrewPageActions {
@@ -237,7 +241,7 @@ private class Reads(private val k: Kitchen, private val day: LocalDate, lib: Lib
     fun stop() { asked = "" }
 }
 /** Correcting a coffee. A bag or a website can be read for what's missing; what's there already stays. */
-@Composable private fun EditCoffee(k: Kitchen, nav: Nav, lib: Library, day: LocalDate, v: CoffeeView, inUse: Long?) {
+@Composable private fun EditCoffee(k: Kitchen, nav: Nav, lib: Library, day: LocalDate, v: CoffeeView, inUse: Long?, delete: () -> Unit) {
     var c by remember { mutableStateOf(v.coffee) }; var taken by remember { mutableStateOf(false) }; var filled by remember { mutableStateOf<Filled?>(null) }; val paid by rememberUpdatedState(v.purchase)
     var step by remember { mutableStateOf<Add?>(null) }; var link by remember { mutableStateOf("") }; var web by remember { mutableStateOf(emptyMap<Info, String>()) }; var scans by remember { mutableIntStateOf(0) }
     val io = rememberCoroutineScope(); var reads by remember { mutableStateOf(Reads(k, day, lib, io)) }
@@ -274,6 +278,7 @@ private class Reads(private val k: Kitchen, private val day: LocalDate, lib: Lib
         override fun unfill() { val f = filled ?: return; forget(); filled = null; save(f.facts.fold(c) { x, i -> x.with(i, "") })
             buy { p -> p.copy(roasted = p.roasted.takeIf { Info.Date !in f.facts }, price = p.price.takeIf { Info.Price !in f.facts }, harvest = if (Info.Harvest in f.facts) "" else p.harvest, website = if (f.website) "" else p.website) } }
         override val merge = if (inUse == null) ({ nav.go(Page.Merge(v.coffee.id)) }) else null
+        override val delete = if (inUse == null) delete else null
     })
 }
 @Composable private fun AddPage(k: Kitchen, nav: Nav, lib: Library, day: LocalDate, tag: String?, link: String?) {
