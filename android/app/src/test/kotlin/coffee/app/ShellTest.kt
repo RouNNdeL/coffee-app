@@ -323,9 +323,9 @@ class ShellTest {
         number("Grind 5.1"); press("Grind up"); until("5.2") { b().grind == 17 }; tap("Fellow Ode Gen 2"); see("Timemore C3 ESP"); c.picture("app/15c-grinder"); tap("Timemore C3 ESP"); until("the other grinder") { b().grinder == Grinder.C3Esp }; assertEquals(lib.start(2, Brewer.V60, Grinder.C3Esp)!!.grind, b().grind)
         press("Grind down"); until("finer") { b().grind == lib.start(2, Brewer.V60, Grinder.C3Esp)!!.grind }; tap("Timemore C3 ESP"); tap("Fellow Ode Gen 2"); until("as it was") { b().grinder == Grinder.Ode2 && b().grind == 17 }
         tap("Hario V60 02"); backKey(); see("Delete brew"); assertEquals(Brewer.V60, b().brewer)
-        press("TWW up"); until("63 %") { b().mixed == 63 && lib.settings.lastMix == 63 }; press("Add Kettle"); until("the target") { b().kettle == 93 }; press("Kettle down"); until("92") { b().kettle == 92 }
+        press("TWW up"); until("63 %") { b().mixed == 63 && lib.settings.lastMix == 63 }; press("Add Water temperature"); until("the target") { b().kettle == 93 }; press("Water temperature down"); until("92") { b().kettle == 92 }
         // held down it goes on
-        c.onNodeWithContentDescription("Kettle down").performTouchInput { down(center) }; c.mainClock.advanceTimeBy(1200); c.onNodeWithContentDescription("Kettle down").performTouchInput { up() }; until("a lot less") { b().kettle!! <= 86 }
+        c.onNodeWithContentDescription("Water temperature down").performTouchInput { down(center) }; c.mainClock.advanceTimeBy(1200); c.onNodeWithContentDescription("Water temperature down").performTouchInput { up() }; until("a lot less") { b().kettle!! <= 86 }
         assertEquals(150, b().dose); assertNull(b().rating); backKey(); see("5.2"); assertEquals(Page.Brew(id), nav.page)
         // rating it: one Back and it's done
         tap("Great"); until("rated") { b().rating == Rating.Great }; see("Delete brew"); backKey(); assertEquals(Page.Brews, nav.page)

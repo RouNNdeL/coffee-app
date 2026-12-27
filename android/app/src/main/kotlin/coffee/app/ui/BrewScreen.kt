@@ -188,7 +188,7 @@ private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_
 @Composable private fun Summary(b: Brew, askEmpty: Bag?, small: Boolean, on: BrewActions) {
     Spacer(Modifier.height(if (small) 2.dp else 6.dp))
     // what wasn't measured isn't shown as if it were
-    Cells(listOfNotNull(Triple(grams(b.dose ?: 0), "g", "beans"), Triple(b.grinder.scale.text(b.grind), "", "grind"), b.mixed?.let { Triple("${it.strength}", "%", "TWW") }, b.kettleAt?.let { Triple("$it", "°C", "kettle") }), 23)
+    Cells(listOfNotNull(Triple(grams(b.dose ?: 0), "g", "beans"), Triple(b.grinder.scale.text(b.grind), "", "grind"), b.mixed?.let { Triple("${it.strength}", "%", "TWW") }, b.kettleAt?.let { Triple("$it", "°C", "temp") }), 23)
     val track = b.track ?: return; val lines = pourLines(b.profile, PourTracker(b.profile, b.pourDose, track).poured, track.ended?.seconds ?: 0.0)
     if (lines.isNotEmpty()) PourTable(lines, if (small) 3.dp else 6.dp)
     if (askEmpty != null) Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {

@@ -103,7 +103,7 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
     WordInput("Your own word", onAdd = on::word)
     Field("Note", b.note, Modifier.padding(top = 4.dp), single = false) { on.taste(b.words, it) }
 }
-/** What was set by hand or can be wrong: gear, grind, water and kettle. */
+/** What was set by hand or can be wrong: gear, grind, water and its temperature. */
 @Composable private fun Made(b: BrewRow, on: BrewPageActions, pick: (Int) -> Unit) = Column(Modifier.padding(top = 26.dp).fillMaxWidth().background(C.tile, RoundedCornerShape(20.dp)).padding(14.dp, 4.dp)) {
     @Composable fun gear(s: String, what: Int, pic: @Composable () -> Unit) = Row(Modifier.fillMaxWidth().heightIn(62.dp).tap { pick(what) }, Arrangement.spacedBy(13.dp), Alignment.CenterVertically) { pic(); T(s, 17, weight = W5, modifier = Modifier.weight(1f)); Ic(R.drawable.ic_right, 20, C.off) }
     @Composable fun number(label: String, value: String?, u: String, add: () -> Unit, by: (Int) -> Unit) = Row(Modifier.fillMaxWidth().heightIn(62.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
@@ -115,7 +115,7 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
     number("Grind", b.grindText, "", {}) { n -> on.correct { it.copy(grind = (it.grind + n).coerceIn(it.grinder.scale.range)) } }; Rule()
     gear(b.profile.name, 2) { ProfilePicture(b.profile, 34, 34) }; Rule()
     number("TWW", b.mixed?.toString(), "%", { on.correct { it.copy(mixed = it.strength) } }) { n -> on.correct { it.copy(mixed = ((it.mixed ?: it.strength) + n).coerceIn(0, 200)) } }; Rule()
-    number("Kettle", b.kettle?.toString(), "°C", { on.correct { it.copy(kettle = it.target) } }) { n -> on.correct { it.copy(kettle = ((it.kettle ?: it.target) + n).coerceIn(20, 100)) } }
+    number("Water temperature", b.kettle?.toString(), "°C", { on.correct { it.copy(kettle = it.target) } }) { n -> on.correct { it.copy(kettle = ((it.kettle ?: it.target) + n).coerceIn(20, 100)) } }
 }
 @OptIn(ExperimentalLayoutApi::class)
 @Composable private fun Facts(b: BrewRow, today: LocalDate) {
@@ -130,7 +130,7 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
         b.ageDays?.let { gear(age(it)!! + if (b.wasFrozen) ", was frozen" else "") { Ic(if (b.wasFrozen) R.drawable.ic_flake else R.drawable.ic_step_bean, 26, if (b.wasFrozen) C.ice else C.soft, Modifier.padding(4.dp)) } }
     }
     // what wasn't measured isn't shown as if it were
-    val cells = listOfNotNull(Triple(grams(b.dose), "g", "beans"), Triple(b.grindText, "", "grind"), Triple(clock(b.seconds), "", "time"), b.mixed?.let { Triple("$it", "%", "TWW") }, b.kettle?.let { Triple("$it", "°C", "kettle") }, Triple("${wholeGrams(b.tenths)}", "g", if (b.atLeast) "at least" else "water"))
+    val cells = listOfNotNull(Triple(grams(b.dose), "g", "beans"), Triple(b.grindText, "", "grind"), Triple(clock(b.seconds), "", "time"), b.mixed?.let { Triple("$it", "%", "TWW") }, b.kettle?.let { Triple("$it", "°C", "temp") }, Triple("${wholeGrams(b.tenths)}", "g", if (b.atLeast) "at least" else "water"))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { cells.chunked(3).forEach { r -> Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
         r.forEach { (v, u, l) -> Column(Modifier.weight(1f).background(C.card, RoundedCornerShape(16.dp)).padding(12.dp, 11.dp, 8.dp, 10.dp)) { T(unit(v, u, 15.sp), 25, weight = W5, font = Mono, height = 1.1, spacing = -.05, lines = 1); T(l, 14, C.mut) } }; repeat(3 - r.size) { Spacer(Modifier.weight(1f)) }
     } } }

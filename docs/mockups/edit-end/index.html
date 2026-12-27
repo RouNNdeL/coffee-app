@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Two buttons on Edit</title>
+<meta name="claude:search" content="Tappable mock-up for a coffee app: five ideas for the two rare actions at the end of the page for editing a coffee, marking a bag as empty and merging two coffees. Black background, white text.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#F4F3F1;--mut:#AAA8A6;--soft:#C2BFC0;--off:#77757B;--tile:#1F1F22;--line:#38383B;--key:#3D3D43}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#000;color:var(--ink);font:400 17px/1.25 Geist,system-ui,sans-serif;overflow-x:clip}h2,h3,p{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;cursor:pointer}button:focus-visible{outline:2px solid #A9CDF0;outline-offset:2px}
+.top{position:sticky;top:0;z-index:9;background:#000;height:36px;display:flex;justify-content:space-between;padding:0 8px}.seg{display:flex}.seg button{min-width:36px;padding:0 8px;height:36px;font-size:15px;font-weight:500;text-align:center;color:var(--mut);white-space:nowrap}.seg [aria-pressed=true]{color:var(--ink);box-shadow:inset 0 -2px var(--ink)}
+.idea{display:none}.idea.at{display:block}.idea h2{display:none}
+.ph{height:calc(100dvh - 36px);min-height:480px;position:relative;overflow:hidden;background:#000}
+@media(min-width:860px){.top{justify-content:center;height:52px;align-items:center;background:#121214}#nums{display:none}.deck{display:grid;grid-template-columns:repeat(auto-fit,390px);justify-content:center;gap:34px 40px;padding:20px 0 60px}.idea{display:block}.idea h2{display:block;font-size:17px;font-weight:500;padding-bottom:10px;text-align:center}.ph{height:820px;border:1px solid var(--line);border-radius:36px}}
+.sc{height:100%;overflow-y:auto;scrollbar-width:none;padding:0 18px 28px}
+.tb{height:56px;display:flex;justify-content:space-between;align-items:center;font-weight:500}.tb button{height:56px;padding:0 14px 0 0}.tb .r{margin-left:auto;padding:0 0 0 20px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tl{height:50px;border-radius:15px;background:var(--tile);font-weight:500;display:flex;gap:9px;align-items:center;justify-content:center}
+.fg{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;margin-top:8px}.f{border-bottom:1px solid var(--line);padding:9px 0;font-weight:600;font-size:18px}.f.w{grid-column:1/-1}.f small{display:block;font-size:14px;font-weight:400;color:var(--mut);margin-bottom:2px}.f.nm{font-size:25px;line-height:1.2}.f em{font-style:normal;font-weight:400;font-size:16px;color:var(--mut)}
+.cb{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);font-size:18px;font-weight:600}.cb span{width:26px;height:26px;border-radius:8px;border:2px solid var(--off)}
+svg{display:block;flex:none}.mg{fill:none;stroke:var(--soft);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.bagn{font:500 19px "Geist Mono",monospace;letter-spacing:-.06em;fill:var(--ink);text-anchor:middle}
+/* 1 */.a .duo{margin-top:26px}.a .tl{height:68px}
+/* 2 */.bx{background:var(--tile);border-radius:20px;margin-top:26px;padding:0 15px}.bx button{display:flex;gap:14px;align-items:center;width:100%;min-height:66px;font-weight:500;font-size:18px}.bx button+button{border-top:1px solid var(--line)}.bx span:first-child{width:50px;display:grid;place-items:center}
+/* 3 */.c .duo{margin-top:26px}.pic{height:158px;border-radius:20px;background:var(--tile);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:13px;padding-bottom:16px;font-weight:600;font-size:18px}
+/* 4 */.fl{width:100%;min-height:58px;border-radius:16px;display:flex;gap:11px;align-items:center;justify-content:center;font-weight:600;font-size:18px;margin-top:10px;background:var(--tile)}.fl.br{background:#33231A;color:#F0C29F;margin-top:26px}
+/* 5 */.sec{font-size:22px;font-weight:600;margin:28px 0 12px}.bags{display:flex;gap:10px;flex-wrap:wrap}.bags button{position:relative;border-radius:12px;padding:3px}.nmr{display:flex;gap:12px;align-items:center;grid-column:1/-1;border-bottom:1px solid var(--line)}.nmr .f{border:0;flex:1}.nmr button{width:50px;height:50px;border-radius:15px;background:var(--tile);display:grid;place-items:center}
+.pop{position:absolute;z-index:3;background:#323238;border-radius:16px;padding:6px;box-shadow:0 10px 30px #000}.pop button{display:block;height:50px;padding:0 22px;font-weight:600;font-size:18px;border-radius:12px;background:#4A4A51}.pop:before{content:"";position:absolute;left:var(--x);top:-7px;width:16px;height:16px;background:#323238;transform:rotate(45deg);border-radius:3px}.pop button{position:relative}.shade{position:absolute;inset:0;z-index:2}
+.pg h3{font-size:27px;font-weight:600;padding-bottom:4px}.pg p{color:var(--mut);margin-bottom:16px}.ls{background:var(--tile);border-radius:18px;padding:2px 15px}.ls button{display:block;width:100%;min-height:60px;font-weight:500}.ls button+button{border-top:1px solid var(--line)}.ls small{display:block;font-size:14px;color:var(--mut);font-weight:400;margin-top:2px}
+</style></head><body>
+<div class="top"><div class="seg" id="nums"></div><div class="seg" id="cases"></div></div><main class="deck" id="deck"></main>
+<script>
+const NAMES=['1 Like the top of the page','2 One box','3 Pictures','4 Like "Delete brew"','5 Where they belong'], CASES={one:'1 bag',five:'5 bags'};
+let at=0,kase='one';const st=NAMES.map(()=>({empty:new Set,merge:false,pop:null}));
+const BAGS={one:[[148]],five:[[148],[50],[50,1],[50,1],[48,1]]};
+const W=n=>44+Math.max(0,(''+n).length-2)*10;
+function bag(n,cold,empty,h=52){const v=W(n),b=`M7 12h${v-14}l3 34a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z`;return `<svg width="${v*h/52}" height="${h}" viewBox="0 0 ${v} 52" aria-hidden="true"><path d="${b}" fill="${empty?'#232326':cold?'#2F5276':'#8A5733'}" ${empty?'stroke="#6C6B73" stroke-width="1.5"':''}/><rect x="7" y="3" width="${v-14}" height="7" rx="1" fill="#55535A"/>${n&&!empty?`<text class="bagn" x="${v/2}" y="38">${n}</text>`:''}</svg>`}
+const merge=(s=26)=>`<svg class="mg" width="${s}" height="${s}" viewBox="0 0 28 28" aria-hidden="true"><path d="M6 4v3c0 6 8 5 8 12v5M22 4v3c0 6-8 5-8 12M10 20.500l4 4 4-4"/></svg>`;
+const right='<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#AAA8A6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7.500 4 6 6-6 6"/></svg>';
+const two=`<svg width="106" height="80" viewBox="0 0 106 80" aria-hidden="true"><g transform="rotate(-9 30 45)"><path d="M12 22h38l4 46a5 5 0 0 1-5 5H13a5 5 0 0 1-5-5z" fill="#5B2E6E"/><rect x="12" y="10" width="38" height="9" rx="1.500" fill="#55535A"/></g><g transform="rotate(9 76 45)"><path d="M56 22h38l4 46a5 5 0 0 1-5 5H57a5 5 0 0 1-5-5z" fill="#8A3A52" stroke="#1F1F22" stroke-width="3"/><rect x="56" y="10" width="38" height="9" rx="1.500" fill="#77757B"/></g></svg>`;
+const scan='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C2BFC0" stroke-width="1.900" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.500h4.500L9 5h6l1.500 2.500H21V19H3z"/><circle cx="12" cy="13" r="3.500"/></svg>',web='<svg width="22" height="22" viewBox="0 0 28 28" fill="none" stroke="#C2BFC0" stroke-width="2.300" aria-hidden="true"><path d="M14 3.500a10.500 10.500 0 1 0 0 21a10.500 10.500 0 1 0 0-21zM14 3.500c-6 5-6 16 0 21c6-5 6-16 0-21zM3.800 14h20.400"/></svg>';
+const F=(l,v,w='')=>`<div class="f ${w}"><small>${l}</small>${v}</div>`;
+function fields(i){const n=F('Name','Kenya Kiambu Gititu Peaberry','w nm');return `<div class="duo"><div class="tl">${scan}Scan bag</div><div class="tl">${web}Website</div></div><div class="fg">${i==4?`<div class="nmr">${F('Name','Kenya Kiambu Gititu Peaberry','nm')}<button data-merge aria-label="Merge with another coffee">${merge()}</button></div>`:n}${F('Roasted','12 Dec','w')}${F('Taste','Blackcurrant, grapefruit, brown sugar','w')}${F('Process','Washed')}${F('Country','Kenya')}${F('Region','Kiambu')}${F('Farm or station','Gititu factory')}${F('Variety','SL28, Ruiru 11')}${F('Altitude','1700 – 1900 <em>m</em>')}${F('Roaster','A roaster')}${F('Roasted for','Filter')}${F('Q score','87.5')}<div class="cb"><span></span>Decaf</div></div>`}
+function end(i){const s=st[i],b=BAGS[kase],e=s.empty.has(0),lab=e?'Not empty':'Bag is empty',B=h=>bag(148,0,e,h),E='data-empty="0"';
+ if(i==0)return `<div class="duo"><button class="tl" ${E}>${B(42)}${e?'Not empty':'Empty'}</button><button class="tl" data-merge>${merge()}Merge</button></div>`;
+ if(i==1)return `<div class="bx"><button ${E}><span>${B(44)}</span><span>${lab}</span></button><button data-merge><span>${merge(28)}</span><span style="flex:1">Merge with another coffee</span>${right}</button></div>`;
+ if(i==2)return `<div class="duo"><button class="pic" ${E}>${B(84)}${lab}</button><button class="pic" data-merge>${two}Merge coffees</button></div>`;
+ if(i==3)return `<button class="fl br" ${E}>${kase=='five'||e?B(40):''}${lab}</button><button class="fl" data-merge>${merge(24)}Merge with another coffee</button>`;
+ return `<div class="sec">Bags</div><div class="bags">${b.map(([n,c],k)=>`<button data-bag="${k}" aria-label="${s.empty.has(k)?'Empty bag':n+' grams'}">${bag(n,c,s.empty.has(k),62)}</button>`).join('')}</div>`}
+const LIST=[['Kenya Gakuyuini','HAYB'],['Colombia Pink Bourbon P02','The Naughty Dog'],['Ethiopia Danche','The Naughty Dog'],['Costa Rica Hellen Mora','HAYB'],['Rwanda Mahembe','LaCava']];
+function draw(i,keep){const el=document.querySelectorAll('.idea')[i],s=st[i],old=el.querySelector('.sc'),y=keep&&old?old.scrollTop:1e5;
+ el.querySelector('.ph').innerHTML=s.merge?`<div class="sc pg"><div class="tb"><button data-back>← Back</button></div><h3>Same as</h3><p>Kenya Kiambu Gititu Peaberry</p><div class="ls">${LIST.map(([a,b])=>`<button data-back>${a}<small>${b}</small></button>`).join('')}</div></div>`:`<div class="sc"><div class="tb"><span class="r">Done</span></div>${fields(i)}<div class="${"abcde"[i]}">${end(i)}</div><div style="height:${s.pop!=null?70:0}px"></div></div>`;
+ const sc=el.querySelector('.sc');if(!s.merge)sc.scrollTop=y;
+ if(s.pop!=null){const ph=el.querySelector('.ph');const show=()=>{ph.querySelector('.pop')?.remove();const p=ph.getBoundingClientRect(),r=el.querySelector(`[data-bag="${s.pop}"]`).getBoundingClientRect(),x=r.left-p.left+r.width/2,l=Math.max(12,Math.min(x-60,p.width-150));ph.insertAdjacentHTML('beforeend',`<div class="pop" style="left:${l}px;top:${r.bottom-p.top+10}px;--x:${x-l-8}px"><button data-empty="${s.pop}">${s.empty.has(s.pop)?'Not empty':'Empty'}</button></div>`)};sc.scrollTop=1e5;ph.insertAdjacentHTML('beforeend','<div class="shade" data-shut></div>');show()}}
+function bars(){nums.innerHTML=NAMES.map((n,i)=>`<button data-at="${i}" aria-pressed="${i==at}" aria-label="${n.replaceAll('"','')}">${i+1}</button>`).join('');cases.innerHTML=Object.entries(CASES).map(([k,v])=>`<button data-case="${k}" aria-pressed="${k==kase}">${v}</button>`).join('');document.querySelectorAll('.idea').forEach((e,i)=>e.classList.toggle('at',i==at))}
+deck.innerHTML=NAMES.map((n,i)=>`<section class="idea" data-i="${i}"><h2>${n}</h2><div class="ph"></div></section>`).join('');
+const all=()=>{bars();NAMES.forEach((_,i)=>draw(i))};all();document.fonts?.ready.then(()=>NAMES.forEach((_,i)=>draw(i)));
+document.addEventListener('click',e=>{const b=e.target.closest('button,[data-shut]');if(!b)return;const d=b.dataset;
+ if(d.at!=null){at=+d.at;bars();draw(at);return}if(d.case){kase=d.case;st.forEach(s=>{s.empty.clear();s.pop=null;s.merge=false});all();return}
+ const i=+b.closest('.idea').dataset.i,s=st[i];
+ if('merge' in d){s.merge=true;s.pop=null}else if('back' in d)s.merge=false;else if('shut' in d)s.pop=null;else if(d.bag!=null)s.pop=+d.bag;else if(d.empty!=null){const k=+d.empty;s.empty.has(k)?s.empty.delete(k):s.empty.add(k);s.pop=null}else return;draw(i,!('back' in d))});
+</script></body></html>

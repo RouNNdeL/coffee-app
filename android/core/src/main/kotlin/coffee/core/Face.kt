@@ -101,7 +101,7 @@ private fun Brew.still(at: Long, linked: Boolean, connecting: Boolean): Face {
             }
         }
         Step.Ground -> {
-            val f = kettle.now?.takeIf { probe && kettle.cooling }?.let { listOf(Field("kettle", "$it °C"), Field("target", "$target °C")) }.orEmpty()
+            val f = kettle.now?.takeIf { probe && kettle.cooling }?.let { listOf(Field("water", "$it °C"), Field("target", "$target °C")) }.orEmpty()
             if (!tared) Face(grams(hold.shown), 5, "g", fields = f, rings = listOf(Ring(hold.shown / 10.0, 25 / 135.0, 5.0, 50.0, bands = listOf(1e4 to Tone.Cup))))
                 .with(Triple(ground?.let { "Keep ${grams(it)} g" } ?: "Skip", true, Button.Quiet), Button.Loud)
             else Face(grams(hold.shown), 4, "g", dose?.let { "*${grams(it)}* g beans" } ?: "", fields = f, rings = listOf(beans(max(0, hold.shown), Tone.Grounds))).with(next(true), Button.Quiet)

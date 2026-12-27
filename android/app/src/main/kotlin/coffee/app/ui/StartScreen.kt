@@ -93,7 +93,7 @@ private const val PER_ROW = 7
             Row(Modifier.weight(1f), Arrangement.spacedBy(7.dp)) { x.tastes().take(3).forEach { t -> Box(Modifier.background(C.ink.copy(alpha = .2f), RoundedCornerShape(10.dp)).padding(10.dp, 3.dp)) { T(t, 16, weight = W5, lines = 1) } } }
             T(x.date.dayName(today), 16, C.mut, lines = 1)
         }
-        Cells(listOfNotNull(Triple(grams(x.dose), "g", "beans"), x.mixed?.let { Triple("$it", "%", "TWW") }, x.kettle?.let { Triple("$it", "°C", "kettle") }, Triple(clock(x.seconds), "", "time")), 22)
+        Cells(listOfNotNull(Triple(grams(x.dose), "g", "beans"), x.mixed?.let { Triple("$it", "%", "TWW") }, x.kettle?.let { Triple("$it", "°C", "temp") }, Triple(clock(x.seconds), "", "time")), 22)
     } else if (list.isNotEmpty()) T("No brews", 19)
     else Column(horizontalAlignment = Alignment.CenterHorizontally) {
         T(if (all.isEmpty()) "First brew of this coffee" else "No brews with these yet", 19, align = TextAlign.Center)
