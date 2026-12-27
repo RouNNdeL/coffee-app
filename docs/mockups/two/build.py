@@ -26,14 +26,14 @@ nav button{white-space:nowrap}label input:focus-visible{outline:0}label:focus-wi
 .bar button:disabled{color:var(--off)}.bar .quiet{color:var(--mut);font-weight:400}.r3{display:flex;gap:8px}.bar .r3 button{min-width:0;height:44px}.bar:has(.r3){height:70px}.t2{font-size:26px;margin:4px 0 20px}.chip{padding:0 12px!important}
 .alsos{display:grid;gap:9px;margin-top:18px}.alsos>div{display:flex;gap:12px;line-height:1.3;padding:0 7px}.alsos b{font-weight:500}.alsos .quiet{color:var(--soft)}.alsos i{display:block;font-size:16px}
 nav button{width:34px!important;padding:0}nav button:disabled{opacity:.35}nav span{padding:0 3px 0 9px}.box i{font-size:16px;font-weight:400}.box .go{margin-left:0}
-.in2{margin:2px 0 24px}.in2 span+.go{margin-left:auto}.in2 .go{transform:none;border:0;width:20px;height:20px;margin-right:0}
+.in2{margin:0 0 24px}.in2 svg:first-child{flex:none}.pg:has(.foot){padding-bottom:100px}.in2 span+.go{margin-left:auto}.in2 .go{transform:none;border:0;width:20px;height:20px;margin-right:0}
 .tabs{position:absolute;inset:auto 0 0;height:76px;background:#000;display:grid;grid-template-columns:repeat(4,1fr);font-size:14px;color:var(--mut)}.tabs span{display:grid;justify-items:center;align-content:center;gap:4px}.tabs .y{color:var(--ink)}
 #pop.mid{top:50%;transform:translateY(-50%);animation:none}#pop .b{justify-content:center}
 .names{display:grid;gap:9px;margin-bottom:26px}.names button{min-height:68px;border-radius:18px;background:var(--tile);padding:0 18px;font-size:20px;font-weight:600}
 '''
 open('index.html','w').write('''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Other people's brews</title>
-<meta name="claude:search" content="A tappable phone mock-up of a coffee brewing diary shared by a household of two to five. Other people's brews have a page of their own, read only, and Join adds one to your own brews with your own rating. Two ways to reach that page.">
+<meta name="claude:search" content="A tappable phone mock-up of a coffee brewing diary shared by a household of two to five. Other people's brews have a page of their own, read only, and Join adds one to your own brews with your own rating.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <style>'''+css+more+'</style></head><body>\n<nav id="nav"></nav><main id="ph"></main>\n<script>{\n'+ico+open('app.js').read()+'}</script></body></html>\n')
