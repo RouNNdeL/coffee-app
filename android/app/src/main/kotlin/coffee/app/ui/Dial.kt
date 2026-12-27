@@ -6,6 +6,7 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.graphics.nativeCanvas
@@ -107,26 +108,29 @@ private const val SOFT = 11.0
 
 private val SEQ = listOf(Step.Beans, Step.Concentrate, Step.Heat, Step.Ground, Step.Pour)
 fun Step.place() = when (this) { Step.Purge -> 0; Step.Distilled -> 1; else -> SEQ.indexOf(this) }
+private val SHOWN = listOf(Step.Beans, Step.Distilled, Step.Heat, Step.Ground, Step.Pour)
 val STEP_ICONS = listOf(R.drawable.ic_step_bean, R.drawable.ic_step_water, R.drawable.ic_step_heat, R.drawable.ic_step_ground, R.drawable.ic_step_pour)
 
 /** The five steps on the outside of the dial: the current one named above the pointer, done ones coloured on the left, later ones grey on the right. */
-@Composable fun StepRing(step: Step, w: Float, top: Float, modifier: Modifier) = StepRing(step.place(), step.title, STEP_ICONS, C.steps, w, top, modifier, pictures?.steps(step))
-@Composable fun StepRing(n: Int, name: String, ids: List<Int>, colors: List<androidx.compose.ui.graphics.Color>, w: Float, top: Float, modifier: Modifier, /** Instead of the icons. */ drawn: List<androidx.compose.ui.graphics.painter.Painter>? = null) {
-    val context = LocalContext.current; val icons = drawn ?: ids.map { painterResource(it) }; val look = C; val type = LocalLook.current.type
+@Composable fun StepRing(step: Step, w: Float, top: Float, modifier: Modifier) = StepRing(step.place(), step.title, STEP_ICONS, C.steps, w, top, modifier, SHOWN.map { pictures.step(if (it.place() == step.place()) step else it) })
+@Composable fun StepRing(n: Int, name: String, ids: List<Int>, colors: List<androidx.compose.ui.graphics.Color>, w: Float, top: Float, modifier: Modifier, /** Instead of the icons, where there is one. */ drawn: List<androidx.compose.ui.graphics.painter.Painter?> = emptyList()) {
+    val context = LocalContext.current; val icons = ids.map { painterResource(it) }; val look = C; val type = LocalLook.current.type
     val paint = remember(look) { Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = ResourcesCompat.getFont(context, type.bold); color = look.ink.toArgb(); textAlign = Align.CENTER } }
     val turn = remember { Animatable(0f) }; val was = remember { intArrayOf(n) }
     LaunchedEffect(name) { val from = if (n == was[0]) 0f else if (n > was[0]) 14f else -14f; was[0] = n; if (from != 0f) { turn.snapTo(from); turn.animateTo(0f, tween(450, easing = CubicBezierEasing(.25f, .8f, .35f, 1f))) } }
-    Canvas(modifier.semantics { contentDescription = "Step ${n + 1} of ${ids.size}: $name" }) {
+    // a layer of its own: the dial moves with every reading, this only with the step
+    Canvas(modifier.graphicsLayer { }.semantics { contentDescription = "Step ${n + 1} of ${ids.size}: $name" }) {
         val den = density; val sm = w < 400; val fs = if (sm) 24f else 27f; val small = if (sm) 19f else 22f; val r0 = w * RIM; val cx = w / 2; val cy = top + r0; val r = r0 + if (top < 80) 35 else 40
         paint.textSize = fs; val half = (paint.measureText(name) + fs + 9) / 2; val first = half + if (sm) 21 else 27
         fun room(c: Int) = if (c > 1) min(if (sm) 38f else 42f, (w / 2 - (if (sm) 13 else 16) - first) / (c - 1)) else 0f
-        fun icon(x: Float, z: Float, j: Int, color: androidx.compose.ui.graphics.Color) = withTransform({
+        fun icon(x: Float, z: Float, j: Int) = withTransform({
             rotate(Math.toDegrees((x / r).toDouble()).toFloat(), androidx.compose.ui.geometry.Offset(cx * den, cy * den)); translate((cx - z / 2) * den, (cy - r - z / 2 - fs * .34f) * den)
-        }) { with(icons[j]) { draw(androidx.compose.ui.geometry.Size(z * density, z * density), if (drawn != null && color == look.off) .35f else 1f, if (drawn != null) null else ColorFilter.tint(color)) } }
+        }) { val box = androidx.compose.ui.geometry.Size(z * density, z * density); val p = drawn.getOrNull(j)
+            if (p != null) with(p) { draw(box, if (j <= n) 1f else FAINT) } else with(icons[j]) { draw(box, colorFilter = ColorFilter.tint(if (j <= n) colors[j] else look.off)) } }
         rotate(turn.value, androidx.compose.ui.geometry.Offset(cx * density, cy * density)) {
-            icon(-half + fs / 2, fs, n, colors[n])
+            icon(-half + fs / 2, fs, n)
             inDp { c -> val arc = Path(); arc.addArc(RectF(cx - r, cy - r, cx + r, cy + r), 180f, 180f); c.drawTextOnPath(name, arc, (fs + 9) / 2, 0f, paint) }
-            ids.indices.forEach { i -> if (i != n) icon((first + (abs(i - n) - 1) * room(if (i < n) n else ids.lastIndex - n)) * if (i < n) -1 else 1, small, i, if (i < n) colors[i] else look.off) }
+            ids.indices.forEach { i -> if (i != n) icon((first + (abs(i - n) - 1) * room(if (i < n) n else ids.lastIndex - n)) * if (i < n) -1 else 1, small, i) }
         }
     }
 }

@@ -10,11 +10,13 @@ enum class Mood { Happy, Joy, Wow, Meh, Sad, Sleep }
 val Rating.mood get() = when (this) { Rating.Great -> Mood.Joy; Rating.OK -> Mood.Meh; Rating.Bad -> Mood.Sad }
 
 private fun c(rgb: Int) = Color(0xFF000000 or rgb.toLong())
-internal val INK = c(0x4A1730); private val W = Color.White; internal val COFFEE = c(0x8A4B2A)
+private val W = Color.White
 private val PINK = c(0xFF9DC4)
 
+/** The eyes are shut for a moment. */
+internal fun blinks(t: Float) = t > 0 && t % 4.3f > 4.15f
 private fun Pen.face(x: Float, y: Float, k: Float, m: Mood, ink: Color, cheek: Color = c(0xFF7D9C)) = put(x, y, k) {
-    val shut = t > 0 && t % 4.3f > 4.15f
+    val shut = blinks(t)
     fun e(d: String) = line(d, ink, 3.4f)
     fun eyes(y: Float = 0f, shine: Boolean = true) { if (shut) e("M-17 ${y}h8M9 ${y}h8") else { dot(-13f, y, 4.2f, ink); dot(13f, y, 4.2f, ink); if (shine) { dot(-11.6f, y - 1.5f, 1.4f, W); dot(14.4f, y - 1.5f, 1.4f, W) } } }
     fun cheeks() { oval(-21f, 9f, 5.5f, 3.6f, cheek); oval(21f, 9f, 5.5f, 3.6f, cheek) }
@@ -27,30 +29,29 @@ private fun Pen.face(x: Float, y: Float, k: Float, m: Mood, ink: Color, cheek: C
         Mood.Sleep -> { e("M-18 1q5 5 10 0M8 1q5 5 10 0"); cheeks(); e("M-3 8q3 3 6 0") }
     }
 }
-private fun Pen.steam(x: Float, y: Float, col: Color = W) = listOf(-22f, 0f, 22f).forEachIndexed { i, d ->
+private val WISPS = listOf(-22f, 0f, 22f)
+internal fun Pen.steam(x: Float, y: Float) = WISPS.forEachIndexed { i, d ->
     val f = if (t == 0f) .4f else (t + i * .9f) % 2.6f / 2.6f; val a = if (f < .4f) f / .4f else (1 - f) / .6f
-    put(x + d, y + 8 - 17 * f) { line("M0 0q-8-9 0-17t0-17", col, 5f, .95f * a) }
+    put(x + d, y + 8 - 17 * f) { line("M0 0q-8-9 0-17t0-17", W, 5f, .95f * a) }
 }
-/** What's in the mug. */
-class Fill(val color: Color, /** Things above the rim: tastes that jump out. */ val above: (Pen.() -> Unit)? = null)
 private const val BODY = "M38 62h114v66a42 42 0 0 1-42 42H80a42 42 0 0 1-42-42z"
-/** The glass mug, full up to [level] of 0 to 1. */
-fun mug(level: Float, m: Mood, legs: Boolean = true, steam: Boolean = false, color: Color = COFFEE, /** Its edge and handle. */ glass: Color = W, above: (Pen.() -> Unit)? = null) = Sketch(200f, 212f) {
-    if (steam) steam(95f, 52f); above?.invoke(this)
+/** The glass itself: [glass] is its edge and handle. */
+private fun Pen.vessel(glass: Color = W, legs: Boolean = true, contents: Pen.() -> Unit) {
     line("M150 84h14a20 20 0 0 1 0 44h-16", glass, 13f); if (legs) line("M78 168v26q-1 8-10 7M112 168v26q1 8 10 7", INK, 6f)
-    fill(BODY, W); if (level > 0f) inside(BODY) { put(0f, 104 * (1 - level.coerceIn(0f, 1f))) { fill("M20 62q19-9 38 0t38 0 38 0 38 0v120H20z", color) } }
-    line(BODY, glass, 8f); face(95f, 112f, 1.15f, m, if (level > .45f) c(0x2A0E18) else c(0x3A1626))
-    if (legs) put(42f, 128f, turn = 24 * swing(3.2f)) { line("M0 0q-20 2-24-14", INK, 6f) }
+    fill(BODY, W); contents(); line(BODY, glass, 8f)
+}
+/** The glass mug, full up to [level] of 0 to 1. [above]: what jumps out of it. */
+fun mug(level: Float, m: Mood, legs: Boolean = true, steam: Boolean = false, color: Color = COFFEE, glass: Color = W, above: (Pen.() -> Unit)? = null) = Sketch(200f, 212f) {
+    if (steam) steam(95f, 52f); above?.invoke(this)
+    vessel(glass, legs) { if (level > 0f) inside(BODY) { put(0f, 104 * (1 - level.coerceAtMost(1f))) { fill("M20 62q19-9 38 0t38 0 38 0 38 0v120H20z", color) } } }
+    face(95f, 112f, 1.15f, m, if (level > .45f) c(0x2A0E18) else c(0x3A1626)); if (legs) put(42f, 128f, turn = 24 * swing(3.2f)) { line("M0 0q-20 2-24-14", INK, 6f) }
 }
 private fun Pen.bean(x: Float, y: Float, k: Float, turn: Float, col: Color, m: Mood) { put(x, y, k, turn) { oval(0f, 0f, 30f, 23f, col); line("M-27-7q13 9 27 0t27 1", Color(0x38000000), 4f) }; put(x, y) { face(0f, k * 3, k * .74f, m, c(0x2A0F05), c(0xFF8F6B)) } }
 private val BEANS = listOf(62 to 150, 95 to 154, 126 to 148, 56 to 126, 88 to 128, 120 to 124, 70 to 104, 104 to 102, 134 to 102, 62 to 82, 96 to 80)
+private val ROASTS = listOf(BEAN, COFFEE, c(0xC07A4A)); private val MOODS = listOf(Mood.Happy, Mood.Joy, Mood.Wow)
 /** The mug with beans falling into it: at [full] = 1 all of them are in. */
-fun mugOfBeans(full: Float) = Sketch(200f, 212f) {
-    line("M150 84h14a20 20 0 0 1 0 44h-16", W, 13f); line("M78 168v26q-1 8-10 7M112 168v26q1 8 10 7", INK, 6f); fill(BODY, W)
-    inside("M38 0h114v128a42 42 0 0 1-42 42H80a42 42 0 0 1-42-42z") { BEANS.forEachIndexed { n, (x, y) -> val f = (full * 12 - n).coerceIn(0f, 1f)
-        if (f > 0) bean(x.toFloat(), y - 90 * (1 - f) * (1 - f), .56f, n * 47 % 60 - 30f, listOf(c(0xA8623A), COFFEE, c(0xC07A4A))[n % 3], listOf(Mood.Happy, Mood.Joy, Mood.Wow)[n % 3]) } }
-    line(BODY, W, 8f)
-}
+fun mugOfBeans(full: Float) = Sketch(200f, 212f) { vessel { inside("M38 0h114v128a42 42 0 0 1-42 42H80a42 42 0 0 1-42-42z") { BEANS.forEachIndexed { n, (x, y) -> val f = (full * 12 - n).coerceIn(0f, 1f)
+    if (f > 0) bean(x.toFloat(), y - 90 * (1 - f) * (1 - f), .56f, n * 47 % 60 - 30f, ROASTS[n % 3], MOODS[n % 3]) } } } }
 
 // the tastes, all in a box of 100 by 100
 
@@ -59,8 +60,8 @@ private fun Pen.stalk() = fill("M50 18q2-14 20-14 0 14-20 14z", LEAF)
 /** A round fruit with a leaf. */
 private fun round(col: Color, shine: Color, ink: Color, cheek: Color = c(0xFF6B4A)) = one { dot(50f, 54f, 38f, col); stalk(); dot(32f, 38f, 4f, shine); face(50f, 56f, .95f, it, ink, cheek) }
 private fun flower(n: Int, leaf: Color, edge: Color, heart: Color, ink: Color, a: Float = 14.5f, b: Float = 22f) = one { m -> repeat(n) { i -> put(50f, 50f, turn = i * 360f / n) { oval(0f, -27f, a + 1.5f, b + 1.5f, edge); oval(0f, -27f, a, b, leaf) } }; dot(50f, 50f, 19f, heart); face(50f, 48f, .62f, m, ink, c(0xFF9A6B)) }
-private fun bunch(a: Color, b: Color, c1: Color, ink: Color, cheek: Color) = one { m -> line("M50 24V8", c(0x8A6A3A), 5f); fill("M50 16q16-14 30-4-12 16-30 4z", LEAF)
-    listOf(28 to 34, 50 to 30, 72 to 34).forEach { (x, y) -> dot(x.toFloat(), y.toFloat(), 14f, a) }; listOf(38 to 82, 62 to 82).forEach { (x, y) -> dot(x.toFloat(), y.toFloat(), 13f, c1) }; dot(28f, 60f, 15f, b); dot(72f, 60f, 15f, b); dot(50f, 60f, 24f, a); face(50f, 60f, .72f, m, ink, cheek) }
+private fun bunch(a: Color, b: Color, low: Color, ink: Color, cheek: Color) = one { m -> line("M50 24V8", c(0x8A6A3A), 5f); fill("M50 16q16-14 30-4-12 16-30 4z", LEAF)
+    listOf(28 to 34, 50 to 30, 72 to 34).forEach { (x, y) -> dot(x.toFloat(), y.toFloat(), 14f, a) }; listOf(38 to 82, 62 to 82).forEach { (x, y) -> dot(x.toFloat(), y.toFloat(), 13f, low) }; dot(28f, 60f, 15f, b); dot(72f, 60f, 15f, b); dot(50f, 60f, 24f, a); face(50f, 60f, .72f, m, ink, cheek) }
 private fun one(f: Pen.(Mood) -> Unit) = f
 private val ZEST = "M8 52q2-8 10-10Q30 18 52 20q24 0 34 24 8 2 8 9t-8 9Q76 84 50 84 28 84 18 62 9 60 8 52z"
 private fun lemon(col: Color, ink: Color) = one { fill(ZEST, col); fill("M52 20q4-14 22-14-2 14-22 14z", LEAF); face(52f, 52f, .85f, it, ink, c(0xFF9A5C)) }
@@ -95,28 +96,27 @@ private val TASTES: Map<TastePicture, Pen.(Mood) -> Unit> = mapOf(
     Pear to one { fill("M50 14q18 0 18 22 0 10 10 20 14 36-28 38-42-2-28-38 10-10 10-20 0-22 18-22z", c(0xB8D14A)); line("M50 16q-2-8 4-14", c(0x7A4A26), 5f); fill("M54 10q8-10 22-6-6 12-22 6z", LEAF); face(50f, 64f, .9f, it, c(0x2C3A00), c(0xFF9A7A)) },
     Candy to one { m -> dot(30f, 20f, 12f, c(0xFF6F9F)); dot(70f, 20f, 12f, c(0xFF6F9F)); oval(18f, 62f, 10f, 8f, c(0xFF6F9F)); oval(82f, 62f, 10f, 8f, c(0xFF6F9F)); oval(34f, 90f, 12f, 8f, c(0xFF6F9F)); oval(66f, 90f, 12f, 8f, c(0xFF6F9F)); oval(50f, 68f, 30f, 26f, c(0xFF6F9F)); dot(50f, 36f, 29f, c(0xFF85AE)); face(50f, 38f, .85f, m, c(0x5A0A28), c(0xFFC9DB)) },
     Juice to one { fill("M20 26h60l-8 66H28z", W); fill("M23 42h54l-6 46H29z", c(0xFFA63D)); line("M56 34 66 4h14", c(0xFF6F9F), 6f); line("M20 26h60l-8 66H28z", W, 5f); face(50f, 64f, .85f, it, c(0x4A2000), c(0xFF7D5C)) },
-    Bean to one { bean(50f, 52f, 1.35f, -18f, c(0xA8623A), it) },
+    Bean to one { bean(50f, 52f, 1.35f, -18f, BEAN, it) },
 )
-private val drawn = HashMap<Pair<TastePicture, Mood>, Sketch>()
-fun taste(p: TastePicture, m: Mood = Mood.Happy) = drawn.getOrPut(p to m) { Sketch(100f, 100f) { TASTES.getValue(p)(m) } }
+fun taste(p: TastePicture, m: Mood = Mood.Happy) = Sketch(100f, 100f) { TASTES.getValue(p)(m) }
 
 // the helpers of a brew, in the same box
 
 enum class Helper(val draw: Pen.(Mood) -> Unit) {
-    Beans({ bean(50f, 50f, 1.35f, -18f, c(0xA8623A), it) }),
+    Beans({ TASTES.getValue(Bean)(it) }),
     Water({ fill("M50 6Q86 50 86 66a36 36 0 0 1-72 0Q14 50 50 6z", c(0x4AA8F5)); oval(34f, 56f, 5f, 9f, c(0xA9DAFF), 20f); face(50f, 66f, .95f, it, c(0x0B2A4A), PINK) }),
-    Concentrate({ m -> box(38f, 2f, 24f, 15f, 4f, c(0xD9A066)); fill("M36 14h28v16q20 8 20 28v26a12 12 0 0 1-12 12H28a12 12 0 0 1-12-12V58q0-20 20-28z", c(0xEAF3FF)); fill("M20 56q15-7 30 0t30 0v27a9 9 0 0 1-9 9H29a9 9 0 0 1-9-9z", c(0x2C5FD0)); box(33f, 13f, 34f, 7f, 3.5f, c(0xBFD6F5))
+    Concentrate({ m -> box(38f, 2f, 24f, 15f, 4f, c(0xD9A066)); fill("M36 14h28v16q20 8 20 28v26a12 12 0 0 1-12 12H28a12 12 0 0 1-12-12V58q0-20 20-28z", c(0xEAF3FF)); fill("M20 56q15-7 30 0t30 0v27a9 9 0 0 1-9 9H29a9 9 0 0 1-9-9z", CONCENTRATE); box(33f, 13f, 34f, 7f, 3.5f, c(0xBFD6F5))
         listOf(30 to 86, 70 to 88, 50 to 90).forEach { (x, y) -> dot(x.toFloat(), y.toFloat(), 2.6f, c(0xFFE27A)) }; face(50f, 68f, .88f, m, c(0x0A1B4A), PINK) }),
     Heat({ line("M74 44q24-4 22 16t-20 22", c(0x2B9C8E), 7f); line("M28 74Q10 70 8 34", c(0x2B9C8E), 8f); fill("M28 34h44l8 56H20z", c(0x3FBFAE)); fill("M26 26h48v10H26z", c(0x2B9C8E)); dot(50f, 21f, 6f, c(0x2B9C8E)); face(50f, 62f, .88f, it, c(0x07352F), c(0xFFB0A0)) }),
     Ground({ fill("M4 86Q26 74 36 40q14-26 28 0 10 34 32 46z", COFFEE); dot(24f, 34f, 3.5f, c(0xB5713F)); dot(76f, 30f, 4f, c(0xB5713F)); dot(60f, 14f, 3f, c(0xB5713F)); face(50f, 66f, .9f, it, c(0x2A0E08), c(0xFF8F8F)) }),
     Pour({ fill("M8 16h84L62 66H38z", c(0xFF7FA8)); box(24f, 68f, 52f, 8f, 4f, c(0xD42A66)); fill("M50 80q-7 11 0 15 7-4 0-15z", COFFEE); face(50f, 36f, .85f, it, c(0x4A0B2A), c(0xFFD0DE)) }),
-    Leaves({ fill("M10 88Q4 30 48 18 78 10 92 8q2 70-46 78-20 2-30-4z", c(0x7CC36A)); line("M16 84Q40 60 74 28", c(0x4F9A45), 3f); face(54f, 52f, .85f, it, c(0x123D10), c(0xFF9DB0)) }),
+    Leaves({ TASTES.getValue(Leaf)(it) }),
     Time({ dot(50f, 52f, 38f, c(0xFFB84D)); dot(50f, 52f, 30f, c(0xFFF3DA)); box(42f, 4f, 16f, 10f, 3f, c(0xE08A1E)); face(50f, 54f, .9f, it, c(0x4A2A00), c(0xFF9A8A)) }),
 }
-fun helper(h: Helper, m: Mood = Mood.Happy) = Sketch(100f, 100f) { h.draw(this, m) }
+fun helper(h: Helper) = Sketch(100f, 100f) { h.draw(this, Mood.Happy) }
 
 /** A small mug for a rating, the whole of it in its colour. Not rated yet: only its outline, in [due]. */
 fun rated(r: Rating?, due: Color) = Sketch(32f, 30f) { val b = "M3 5h20v11a9 9 0 0 1-9 9h-2a9 9 0 0 1-9-9z"; val h = "M23 9h2a4 4 0 0 1 0 8h-2"
-    if (r == null) { dashed(h, due, 2.2f, 4f, 3.5f); dashed(b, due, 2.2f, 4f, 3.5f) } else { val col = c(when (r) { Rating.Great -> 0xFF8FA8; Rating.OK -> 0xFFD98A; Rating.Bad -> 0xE3CBD6 })
+    if (r == null) { dashed(h, due, 2.2f); dashed(b, due, 2.2f) } else { val col = c(when (r) { Rating.Great -> 0xFF8FA8; Rating.OK -> 0xFFD98A; Rating.Bad -> 0xE3CBD6 })
         line(h, INK, 2.6f); fill(b, col); line(b, INK, 2.4f); face(13f, 13f, .42f, r.mood, INK, if (r == Rating.Great) c(0xFF4F7E) else col) }
 }

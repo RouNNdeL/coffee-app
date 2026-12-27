@@ -1,52 +1,56 @@
 package coffee.app.ui
 
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.*
+import coffee.app.R
 import coffee.app.data.CoffeeView
 import coffee.core.*
 import java.time.LocalDate
-import kotlin.math.max
 
 /**
- * What a look has in pictures, and where they go. The pages ask for it with [pictures], and where a look has none they stay as they are.
+ * What a look draws, and where. Each one is as in the plain look unless a look has its own, so the pages never ask which one is on.
  * They only show what the app knows anyway. Nothing here can change a coffee or a brew.
  */
 interface Pictures {
-    /** [due]: the colour of one that isn't rated yet. */
-    @Composable fun Rating(r: Rating?, size: Dp, due: Color, modifier: Modifier)
-    /** Above a coffee's large card, a little over its edge. [today]: on the first page, where it says something. */
-    @Composable fun Above(v: CoffeeView, today: LocalDate?)
-    /** At the bottom of a coffee's small tile. */
-    @Composable fun Small(v: CoffeeView, modifier: Modifier)
-    /** What a coffee tastes of. With its words on a [large] card. */
-    @Composable fun Tastes(words: List<String>, large: Boolean, modifier: Modifier)
-    /** How a brew was. Null: it's still to be rated. */
-    @Composable fun Rated(r: Rating?, tastes: List<String>, modifier: Modifier)
-    /** Where there's nothing, and for a coffee that's finished, [card]: then it's on a card. */
-    @Composable fun Empty(card: Boolean, modifier: Modifier)
-    /** In the middle while something is weighed, heated or poured. */
-    @Composable fun Live(s: Scene, modifier: Modifier)
-    /** For the five steps of a brew, [now] being the one that's on, and for the three of a tea. */
-    fun steps(now: Step): List<Painter>
-    val tea: List<Painter>
-}
+    /** [color]: one for all, on a coloured card. */
+    @Composable fun Rating(r: Rating?, size: Dp, color: Color?, modifier: Modifier) { val look = C; Canvas(modifier.size(size)) { circle(r, center.x, center.y, this.size.minDimension, color = color, look = look) } }
+    /** On a brew's page, beside how it was. [tastes]: what the coffee tastes of. */
+    @Composable fun Rated(r: Rating, tastes: List<String>) = Circle(r, 34)
+    /** Above the three to choose from. */
+    @Composable fun ToRate(r: Rating?, tastes: List<String>) {}
 
-/** What goes on right now. [value]: the reading, [full]: how far it is, up to 1. */
-data class Scene(val what: What, val value: Double, val full: Float, /** It's where it should be. */ val there: Boolean = full >= 1f, val tastes: List<String> = emptyList()) {
-    enum class What { Beans, Concentrate, Distilled, Heat, Ground, Pour, Scale, Leaves, Water, Steep }
+    /** Above a coffee's large card. [today]: on the first page. */
+    @Composable fun Above(v: CoffeeView, today: LocalDate?) {}
+    /** Room it needs beside the name. */ val besideName: Dp get() = 0.dp
+    /** What a coffee tastes of. [line]: the words. */
+    @Composable fun Tastes(words: List<String>, large: Boolean, line: @Composable () -> Unit) = line()
+    /** At the bottom of a small tile. [grams]: null if there's no open bag. */
+    @Composable fun ColumnScope.Foot(v: CoffeeView, grams: (@Composable () -> Unit)?) { if (grams != null) { Spacer(Modifier.weight(1f)); Box(Modifier.padding(top = 10.dp)) { grams() } } }
+    /** Beside a coffee that's finished. */
+    @Composable fun Finished() = Ic(R.drawable.ic_husk, 30, C.husk, h = 36)
+    /** Where there's nothing to show. */
+    @Composable fun Nothing(text: String, top: Dp) = T(text, 19, C.mut, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = top))
+
+    /** In the middle while something is weighed, heated or poured. */
+    @Composable fun Live(scene: () -> Scene?, tastes: List<String>, modifier: Modifier) {}
+    /** For a step of a brew or of a tea. Null: its icon. */
+    fun step(s: Step): Painter? = null
+    fun step(s: TeaStep): Painter? = null
+
+    /** The look itself, small, where one is chosen. */
+    @Composable fun Sample() = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) { listOf(TasteGroup.DarkFruit, TasteGroup.RedFruit, TasteGroup.Tea).forEach { Box(Modifier.fillMaxWidth().height(17.dp).background(C.tastes.getValue(it), corner(5))) } }
 }
-private fun part(x: Double, of: Double) = if (of > 0) (max(0.0, x) / of).coerceAtMost(1.0).toFloat() else 0f
-fun Brew.scene(f: Face, tastes: List<String>): Scene? { val r = f.rings.firstOrNull() ?: return null; val v = r.value
-    return when (step) {
-        Step.Beans, Step.Purge -> Scene(Scene.What.Beans, v, if (tared) part(v, 15.0) else 0f, false)
-        Step.Concentrate -> Scene(Scene.What.Concentrate, v, if (tared) part(v, r.next) else 0f)
-        Step.Distilled -> Scene(Scene.What.Distilled, v, part(v, r.next))
-        Step.Heat -> Scene(Scene.What.Heat, v, part(v, target.toDouble()), probe && kettle.now != null && kettle.state(target) == Heat.Ready)
-        Step.Ground -> Scene(Scene.What.Ground, v, if (tared) part(v, (dose ?: 0) / 10.0) else 0f, tared && dose.let { it != null && v * 10 >= it - 5 })
-        Step.Pour -> { val all = profile.pours.lastOrNull()?.let { it.times * pourDose / 10.0 } ?: 0.0; Scene(Scene.What.Pour, v, part(v, all), track?.phase == Phase.Running && all > 0 && v >= all - 2, tastes) }
-        else -> null
-    }
-}
+object PlainPictures : Pictures
+
+/** A step's picture, or else its icon. Faint while it isn't [reached]. */
+@Composable fun Drawn(p: Painter?, icon: Int, size: Number, color: Color, reached: Boolean = true) =
+    // there's more in a picture than in an icon, so it's a little larger
+    if (p != null) Image(p, null, Modifier.size((size.toFloat() * 1.15f).dp), alpha = if (reached) 1f else FAINT) else Ic(icon, size, if (reached) color else C.off)
+const val FAINT = .35f
+@Composable fun StepPicture(s: Step, size: Number) = Drawn(pictures.step(s), STEP_ICONS[s.place()], size, C.steps[s.place()])

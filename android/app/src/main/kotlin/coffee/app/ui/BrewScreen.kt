@@ -75,8 +75,8 @@ fun BrewHolder.actions(leave: () -> Unit) = object : BrewActions {
             Column(body) {
                 if (!low) Spacer(Modifier.weight(1f))
                 BigNumber(f, w, h, b.step)
-                Box(Modifier.fillMaxWidth().padding(top = if (small) 7.dp else 10.dp).then((if (small) 26.dp else 30.dp).let { if (f.kept != null) Modifier.height(it) else Modifier.heightIn(it) }), Alignment.TopCenter) { f.kept?.let { Kept(it, b.step.place()) } ?: T(stars(f.sub), if (small) 20 else 23, C.quiet, height = 1.3) }
-                if (!low) pictures?.let { p -> b.scene(f, tastes)?.let { p.Live(it, Modifier.fillMaxWidth().weight(5f).heightIn(max = 210.dp).padding(vertical = 6.dp)) } }; if (!low) Spacer(Modifier.weight(1f))
+                Box(Modifier.fillMaxWidth().padding(top = if (small) 7.dp else 10.dp).then((if (small) 26.dp else 30.dp).let { if (f.kept != null) Modifier.height(it) else Modifier.heightIn(it) }), Alignment.TopCenter) { f.kept?.let { Kept(it, b.step) } ?: T(stars(f.sub), if (small) 20 else 23, C.quiet, height = 1.3) }
+                if (!low) { pictures.Live({ b.scene(f) }, tastes, Modifier.fillMaxWidth().weight(5f).heightIn(max = 210.dp).padding(vertical = 6.dp)); Spacer(Modifier.weight(1f)) }
                 f.second?.let { SecondLine(it, w, h, f.dimSecond); Spacer(Modifier.weight(1f)) }
                     // its room is there before the first pour too, or the large number would jump up just then
                     ?: if (b.step == Step.Pour) { Box(Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics { }) { SecondLine("*0*s", w, h, false) }; Spacer(Modifier.weight(1f)) } else Unit
@@ -98,9 +98,8 @@ fun BrewHolder.actions(leave: () -> Unit) = object : BrewActions {
     }
 }
 
-@Composable private fun StepPicture(step: Int, size: Int) = pictures?.let { androidx.compose.foundation.Image(it.steps(Step.Beans)[step], null, Modifier.size(size.dp)) } ?: Ic(STEP_ICONS[step], size, C.steps[step])
 /** What was weighed, below the scale's own number while it's lifted off. It takes no room, so nothing moves when it comes and goes. */
-@Composable fun Kept(text: String, step: Int, modifier: Modifier = Modifier) = Row(modifier.wrapContentHeight(Alignment.Top, unbounded = true).clearAndSetSemantics { contentDescription = "Weighed $text g" }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+@Composable fun Kept(text: String, step: Step, modifier: Modifier = Modifier) = Row(modifier.wrapContentHeight(Alignment.Top, unbounded = true).clearAndSetSemantics { contentDescription = "Weighed $text g" }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
     StepPicture(step, 24); T(unit(text, "g", 18.sp), 33, weight = W5, font = Digits, height = 1.1, spacing = -.05, lines = 1)
 }
 
@@ -117,7 +116,8 @@ private class Sizes(w: Float, h: Float, step: Step, mono: Paint, sans: Paint, ti
     val height = three * .86f
     fun of(f: Face) = when { f.unit == "min" -> minutes; max(f.digits, f.number.length) > 5 -> more(max(f.digits, f.number.length)); f.digits == 5 -> five; f.digits == 4 -> four; else -> three }
 }
-@Composable private fun paints(): Pair<Paint, Paint> { val c = LocalContext.current; val type = LocalLook.current.type; return remember(type) { paint(c, type.digitsMedium) to paint(c, type.medium) } }
+/** For measuring numbers and words. */
+@Composable fun paints(): Pair<Paint, Paint> { val c = LocalContext.current; val type = LocalLook.current.type; return remember(type) { paint(c, type.digitsMedium) to paint(c, type.medium) } }
 private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = ResourcesCompat.getFont(c, id); textSize = 100f }
 
 @Composable fun BigNumber(f: Face, w: Float, h: Float, step: Step) {
@@ -145,7 +145,7 @@ private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_
 }
 @Composable private fun Kettle(w: Warm, small: Boolean) = Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "Water ${w.degrees} °C, ${w.word.replace("*", "")}" }, horizontalAlignment = Alignment.CenterHorizontally) {
     Row(horizontalArrangement = Arrangement.spacedBy(if (small) 11.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        StepPicture(Step.Heat.place(), if (small) 34 else 42)
+        StepPicture(Step.Heat, if (small) 34 else 42)
         T(unit("${w.degrees}", "°C", (if (small) 19 else 23).sp), if (small) 52 else 66, if (w.ready) C.ready else C.ink, W5, font = Digits, height = 1.0, spacing = -.05, lines = 1)
     }
     T(stars(w.word), if (small) 18 else 21, C.quiet, height = 1.3)

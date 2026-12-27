@@ -28,7 +28,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
-        dress(app.looks.look.value); lifecycleScope.launch { app.looks.look.drop(1).collect { dress(it); splashScreen.setSplashScreenTheme(it.start) } }
+        dress(Look.of(app.looks.name.value)); lifecycleScope.launch { app.looks.name.drop(1).map(Look::of).collect { dress(it); splashScreen.setSplashScreenTheme(it.start) } }
         val k = Kitchen(app.repo, app.holder, app.scale, app.thermometer, app.splitter, app.tea, app.server, app.scope, tags = tags, looks = app.looks, ready = ::ready, nfc = { adapter?.isEnabled }, turnOnNfc = { startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) }, camera = { camera() }, rated = { app.reminder.cancel(it) })
         if (saved == null) read(intent)
         // a pour that ended while the app wasn't on the screen

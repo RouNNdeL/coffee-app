@@ -35,6 +35,8 @@ enum class TastePicture { Chocolate, Hazelnut, CinnamonRoll, Tea, Leaf, Lavender
             Mango to "mango|papaya|papaj", Lychee to "lychee|litchi|liczi|guava|guaw|dragon", Banana to "banan", Melon to "melon|arbuz",
             Pineapple to "pineapple|ananas|tropic|passion|marakuj", Apple to "apple|jabłk|quince|pigw", Pear to "\\bpears?\\b|gruszk", Juice to "juic|soczyst|\\bsok|fruit|owoc",
         ).map { (p, w) -> p to Regex(w, RegexOption.IGNORE_CASE) }
-        fun of(word: String) = WORDS.firstOrNull { (_, r) -> r.containsMatchIn(word) }?.first ?: Bean
+        private val known = java.util.concurrent.ConcurrentHashMap<String, TastePicture>()
+        /** Remembered: the same few words are asked for again with every page. */
+        fun of(word: String) = known.getOrPut(word) { WORDS.firstOrNull { (_, r) -> r.containsMatchIn(word) }?.first ?: Bean }
     }
 }

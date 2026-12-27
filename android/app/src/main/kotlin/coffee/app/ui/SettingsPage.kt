@@ -86,11 +86,11 @@ private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp t
         if (back != null) { T("Correct the name", 21, weight = W6, modifier = Modifier.padding(top = 24.dp).asTitle()); Field("Name", lib.name(lib.who), most = 16, last = true, onChange = rename) }
     }
 }
-/** A look, small, in its own colours and letters. */
-@Composable private fun Sample(l: Look, on: Boolean, modifier: Modifier, pick: () -> Unit) { val edge = if (on) C.button else C.hair; val corner = round(15)
-    Column(modifier.border(if (on) 3.dp else 1.5.dp, edge, RoundedCornerShape(corner)).tap(selected = on, onClick = pick).padding(9.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-        CompositionLocalProvider(LocalLook provides l) { Box(Modifier.fillMaxWidth().height(96.dp).background(C.black, corner(12)).padding(12.dp), Alignment.Center) {
-            pictures?.Rated(Rating.OK, emptyList(), Modifier.fillMaxSize()) ?: Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) { listOf(TasteGroup.DarkFruit, TasteGroup.RedFruit, TasteGroup.Tea).forEach { Box(Modifier.fillMaxWidth().height(17.dp).background(C.tastes.getValue(it), corner(5))) } } } }
+/** A look, small, in its own colours and letters. It stands still. */
+@Composable private fun Sample(l: Look, on: Boolean, modifier: Modifier, pick: () -> Unit) { val edge = if (on) C.button else C.hair;
+    Column(modifier.border(if (on) 3.dp else 1.5.dp, edge, corner(15)).tap(selected = on, onClick = pick).padding(9.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+        CompositionLocalProvider(LocalLook provides l, LocalMotion provides false) { Box(Modifier.fillMaxWidth().height(96.dp).background(C.black, corner(12)).padding(12.dp), Alignment.Center) {
+            pictures.Sample() } }
         T(l.title, 16, weight = W5, lines = 1)
     }
 }

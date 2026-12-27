@@ -85,7 +85,8 @@ fun Modifier.asTitle() = semantics { heading() }
 private val BagShape = androidx.compose.ui.graphics.vector.PathParser().parsePathString("M16 32H134L143 146a8 8 0 0 1-8 8H15a8 8 0 0 1-8-8z").toPath()
 
 /** A rating: full is great, half is OK, empty and grey is bad, dashed isn't rated yet. The same circle everywhere. */
-@Composable fun Circle(r: Rating?, size: Number, modifier: Modifier = Modifier, /** One colour for all, on a coloured card. */ color: Color? = null) { pictures?.let { return it.Rating(r, (size.toFloat() * 1.15f).dp, if (color == C.off) color else C.rate, modifier.semantics { contentDescription = r?.name ?: "Not rated" }) }; val look = C; Canvas(modifier.size(size.toFloat().dp).semantics { contentDescription = r?.name ?: "Not rated" }) { circle(r, center.x, center.y, this.size.minDimension, color = color, look = look) } }
+@Composable fun Circle(r: Rating?, size: Number, modifier: Modifier = Modifier, /** One colour for all, on a coloured card. */ color: Color? = null) =
+    pictures.Rating(r, size.toFloat().dp, color, modifier.semantics { contentDescription = r?.name ?: "Not rated" })
 
 fun androidx.compose.ui.graphics.drawscope.DrawScope.circle(r: Rating?, x: Float, y: Float, d: Float, alpha: Float = 1f, line: Float = d * 3 / 31, color: Color? = null, look: Palette) {
     val c = color ?: when (r) { Rating.Bad -> look.bad; null -> look.rate; else -> look.brew }; val at = androidx.compose.ui.geometry.Offset(x, y); val q = d / 2 - line / 2

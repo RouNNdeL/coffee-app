@@ -44,7 +44,7 @@ class ShellTest {
     private fun open(vararg p: Page, sample: Boolean = true) {
         runBlocking { repo.prepare(); if (sample) Sample.fill(db); repo.library.first { it.loaded && (!sample || it.brews.size > 20 && it.coffees.size == 5) } }
         holder = BrewHolder(repo, scale, thermo, File(dir.root, "b.json"), scope, now, { }, { })
-        k = Kitchen(repo, holder, scale, thermo, Splitter(repo, scale, scope), tea, server, scope, now, looks = Looks(first = testLook), nfc = { nfc }, camera = { eye }, page = { u, f -> opened = u; shop = f; FakeBag(SHOP) }); nav = Nav(listOf(Page.Coffees) + p); c.setContent { Shell(k, nav) }
+        k = Kitchen(repo, holder, scale, thermo, Splitter(repo, scale, scope), tea, server, scope, now, looks = Looks().apply { set(testLook.name) }, nfc = { nfc }, camera = { eye }, page = { u, f -> opened = u; shop = f; FakeBag(SHOP) }); nav = Nav(listOf(Page.Coffees) + p); c.setContent { Shell(k, nav) }
     }
     private val lib get() = repo.library.value
     private fun until(what: String, f: () -> Boolean) { try { c.waitUntil(4000) { c.waitForIdle(); f() } } catch (e: ComposeTimeoutException) { throw AssertionError("never: $what; now ${nav.page}", e) } }
@@ -367,9 +367,9 @@ class ShellTest {
     }
     @Test fun `the look is this phone's own`() {
         open(Page.Settings); val before = runBlocking { db.copy() }; c.onNodeWithText("Look").performScrollTo(); tap("Look"); c.picture("app/90-looks")
-        val other = coffee.app.ui.Look.entries.first { it != testLook }; c.onNodeWithText(other.title).performScrollTo().performClick(); until("the other look") { k.looks.look.value == other }; c.picture("app/91-other-look"); see("Gear")
+        val other = coffee.app.ui.Look.entries.first { it != testLook }; c.onNodeWithText(other.title).performScrollTo().performClick(); until("the other look") { k.looks.name.value == other.name }; c.picture("app/91-other-look"); see("Gear")
         // nothing that's shared with the server or another phone knows about it
-        assertEquals(before, runBlocking { db.copy() }); c.onAllNodesWithText(testLook.title).onFirst().performScrollTo().performClick(); until("back") { k.looks.look.value == testLook }
+        assertEquals(before, runBlocking { db.copy() }); c.onAllNodesWithText(testLook.title).onFirst().performScrollTo().performClick(); until("back") { k.looks.name.value == testLook.name }
     }
     @Test fun `two entries become one`() {
         open(Page.One(3)); val n = lib.coffee(3)!!.brews.size + lib.coffee(2)!!.brews.size; tap("Edit"); tap("Merge"); see("Same as"); c.picture("app/79-same-as"); touch("Ethiopia Guji"); see("Which one stays?"); c.picture("app/80-which-stays"); backKey(); see("Same as"); touch("Ethiopia Guji"); touch("Ethiopia Guji"); see("1 purchase and"); tap("Make them one")

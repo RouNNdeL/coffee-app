@@ -143,9 +143,9 @@ private val SPLIT_ICONS = listOf(R.drawable.ic_split_bag, R.drawable.ic_step_bea
             val n = if (empty) 0 else if (s.phase == Fill.Fill) 1 else 2
             StepRing(n, listOf("Empty bag", "Fill", if (s.phase == Fill.Saved) "Saved" else "Scan tag")[n], if (s.phase == Fill.Saved) SPLIT_ICONS.dropLast(1) + R.drawable.ic_split_saved else SPLIT_ICONS, C.split, w, top, Modifier.fillMaxWidth().height(120.dp))
             Column(Modifier.fillMaxSize().padding(18.dp, 90.dp, 18.dp, 16.dp)) {
-                Spacer(Modifier.weight(1f)); val mono = LocalContext.current; val type = LocalLook.current.type; val p = remember(type) { Paint().apply { typeface = androidx.core.content.res.ResourcesCompat.getFont(mono, type.digitsMedium); textSize = 100f } }
+                Spacer(Modifier.weight(1f)); val (p, _) = paints()
                 T(unit(if (linked) grams(s.now) else if (s.shown > 0) grams(s.shown) else "–", "g", .36.em), minOf(104f, (w - 80) / ((if (s.off) 6 else 4) * p.measureText("0") + 60) * 100), if (linked && !s.off) C.ink else C.dim, W5, Modifier.fillMaxWidth(), Digits, TextAlign.Center, 1.0, -.06, 1)
-                Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(0.dp), Alignment.TopCenter) { if (linked && s.off) Kept(grams(s.shown), 0) }
+                Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(0.dp), Alignment.TopCenter) { if (linked && s.off) Kept(grams(s.shown), Step.Beans) }
                 Spacer(Modifier.weight(1f))
                 Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), Arrangement.spacedBy(10.dp), Alignment.Bottom) {
                 @OptIn(ExperimentalLayoutApi::class) FlowRow(Modifier.weight(1f), Arrangement.spacedBy(9.dp), Arrangement.spacedBy(9.dp), itemVerticalAlignment = Alignment.Bottom) {

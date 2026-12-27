@@ -44,7 +44,7 @@ val CoffeeView.last get() = brews.firstOrNull()
 
 /** The large bag with what's left in it. */
 @Composable fun BagPicture(left: Int, start: Int, frozen: Boolean = false, modifier: Modifier = Modifier) = FixedText { Box(modifier.size(72.dp, 77.dp)) {
-    if (frozen) Pouch(1f, Modifier.fillMaxSize(), C.frozen, C.iceBag, C.frozenTop, C.frozenEdge)
+    if (frozen) Pouch(1f, Modifier.fillMaxSize(), C.frozen, C.iceBag, C.iceLid, C.frozenEdge)
     else Pouch(if (start > 0) left.toFloat() / start else 0f, Modifier.fillMaxSize(), back = C.bagBack, top = C.bagTop, edge = C.rim)
     val big = left > 999
     T(unit("$left", "g", if (big) 11.sp else 13.sp, C.ink, Digits), if (big) 19 else 22, C.ink, W5, Modifier.align(Alignment.TopCenter).padding(top = if (big) 40.dp else 38.dp), Digits, height = 1.0, spacing = -.05, lines = 1)
@@ -81,11 +81,6 @@ fun List<Bag>.inOrder() = sortedWith(compareByDescending<Bag> { it.startTenths }
 /** What a page is about, as large everywhere. */
 @Composable fun Title(s: String, modifier: Modifier = Modifier, below: Dp = 14.dp) = T(s, TITLE, weight = W6, height = 1.14, modifier = modifier.padding(top = 2.dp, bottom = below).asTitle())
 const val TITLE = 27
-/** Where there's nothing to show. */
-@Composable fun None(text: String, top: Dp) { val p = pictures
-    if (p == null) T(text, 19, C.mut, align = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = top))
-    else Column(Modifier.fillMaxWidth().padding(top = top * .6f), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) { p.Empty(false, Modifier.size(113.dp, 120.dp)); T(text, 19, C.mut) }
-}
 /** A button in the title bar. */
 @Composable fun Chip(text: String?, icon: Int?, label: String? = null, color: Color = C.tile, tint: Color = C.ink, outline: Boolean = false, onClick: () -> Unit) =
     Row(Modifier.height(44.dp).then(if (outline) Modifier.border(1.5.dp, C.edge, corner(14)) else Modifier.background(color, corner(14))).tap(label, onClick = onClick).padding(horizontal = 13.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {

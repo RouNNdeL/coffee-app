@@ -37,7 +37,7 @@ private fun Library.hits(f: Filters, l: List<BrewRow> = brews) = l.filter { f.fi
     val l = remember(lib, f, today) { val own = lib.brews.associateBy { it.id }; val months = lib.hits(f, lib.all.map { own[it.id] ?: it }).groupBy { YearMonth.from(it.date) }
         lines(lib.hits(f), lib.coffees.associate { it.coffee.id to it.coffee.name }, today, false, Money.sign(lib.settings.currency)) { l -> if (back != null) null else lib.cost(if (lib.settings.everyone) months[YearMonth.from(l[0].date)].orEmpty() else l) } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp, 0.dp, 18.dp, 18.dp + room)) {
-        if (l.isEmpty() && lib.loaded) item { None("No brews", 90.dp) }
+        if (l.isEmpty() && lib.loaded) item { pictures.Nothing("No brews", 90.dp) }
         items(l, { it.key }, { it::class }) { LineView(it, today, coffee, brew) }
     }
 }
@@ -86,7 +86,7 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
                 Row(if (linked && !edit) Modifier.tap(onClick = on::coffee) else Modifier, verticalAlignment = Alignment.CenterVertically) { Title(name, Modifier.weight(1f, false), 12.dp); if (linked && !edit) Ic(R.drawable.ic_right, 24, C.off, Modifier.padding(bottom = 8.dp)) }
                 if (edit || b.rating == null) {
                     T(b.date.dayName(today).replaceFirstChar(Char::uppercase) + by, 17, C.mut, modifier = Modifier.padding(bottom = if (theirs) 0.dp else 14.dp))
-                    if (!theirs) { pictures?.Rated(b.rating, lib.coffee(b.coffeeId)?.coffee?.taste.orEmpty(), Modifier.padding(bottom = 14.dp).fillMaxWidth().height(190.dp)); Rate(b.rating) { r -> if (!edit) { edit = true; rating = true }; on.rate(r) } }
+                    if (!theirs) { pictures.ToRate(b.rating, lib.coffee(b.coffeeId)?.coffee?.taste.orEmpty()); Rate(b.rating) { r -> if (!edit) { edit = true; rating = true }; on.rate(r) } }
                 }
                 if (edit) { Taste(b, lib.words, on::taste, on::word); if (!joined) Made(b, on) { focus.clearFocus(); pick = it }
                     Delete(if (joined) "Remove from my brews" else "Delete brew") { focus.clearFocus(); ask = true }
@@ -148,7 +148,7 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
 @OptIn(ExperimentalLayoutApi::class)
 @Composable private fun Facts(b: BrewRow, /** What the coffee tastes of. */ coffee: List<String>, today: LocalDate, by: String, others: @Composable () -> Unit) {
     if (b.rating != null) {
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { pictures?.Rated(b.rating, coffee, Modifier.size(100.dp, 106.dp)) ?: Circle(b.rating, 34); T(b.rating.name, 30, weight = W6); T(b.date.dayName(today) + by, 17, C.mut, align = TextAlign.End, modifier = Modifier.weight(1f)) }
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { pictures.Rated(b.rating, coffee); T(b.rating.name, 30, weight = W6); T(b.date.dayName(today) + by, 17, C.mut, align = TextAlign.End, modifier = Modifier.weight(1f)) }
         val tastes = b.tastes(); if (tastes.isNotEmpty()) FlowRow(Modifier.padding(top = 14.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) { tastes.forEach { Box(Modifier.background(C.button, corner(12)).padding(14.dp, 6.dp)) { T(it, 18, C.dark, W6) } } }
         if (b.note.isNotEmpty()) T(b.note, 19, height = 1.35, modifier = Modifier.padding(top = 13.dp))
     }

@@ -28,11 +28,19 @@ data class Settings(
 /** This brew the way [who] knows it, with their own rating. Null if they had nothing to do with it. */
 fun BrewRow.seenBy(who: Long, reviews: List<Review>): BrewRow? = if (by == who) this else reviews.find { it.person == who }?.let { copy(rating = it.rating, words = it.words, note = it.note) }
 
+/** Grams. */
+private const val LOW = 20
 /** One coffee with everything that belongs to it. [large]: the open bag used or tapped last. */
 data class CoffeeView(val coffee: Coffee, val bags: List<Bag>, /** The ones of whoever looks at it. */ val brews: List<BrewRow>, /** The newest first. */ val purchases: List<Purchase> = emptyList(), /** Everyone's. */ val all: List<BrewRow> = brews) {
     val open = bags.filter { it.emptied == null && !it.isFrozen }.sortedByDescending { it.lastUsed }
     val frozen = bags.filter { it.emptied == null && it.isFrozen }
     val large get() = open.firstOrNull()
+    /** What it mainly tastes of. */
+    val group by lazy { TasteGroup.of(coffee.taste) }
+    /** How much of the large bag is left, up to 1. */
+    val level get() = large?.let { if (it.startTenths > 0) (it.leftTenths.toFloat() / it.startTenths).coerceIn(0f, 1f) else 0f }
+    /** The large bag is nearly empty: hardly enough for one more brew. */
+    val low get() = large.let { it != null && it.shownLeft < LOW }
     val others get() = open.drop(1)
     val totalG get() = wholeGrams((open + frozen).sumOf { it.leftTenths.coerceAtLeast(0) })
     val count get() = open.size + frozen.size

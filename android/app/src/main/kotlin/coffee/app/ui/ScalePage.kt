@@ -52,11 +52,11 @@ fun teaClock(left: Double) = if (left > 0) clock(ceil(left)) else "+" + clock(-l
                 val size = if (small) 38 else 50
                 Row(Modifier.fillMaxWidth().height((size * 1.15f).dp), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
                     @Composable fun reading(v: String, u: String, color: Color = C.ink) = T(unit(v, u, .42.em), size, color, W5, font = Digits, height = 1.1, spacing = -.05, lines = 1)
-                    if (steep) Unit else if (runs) { TeaPicture(2, R.drawable.ic_clock, size * .62f, C.tea); reading(teaClock(left), "") }
+                    if (steep) Unit else if (runs) { Drawn(pictures.step(TeaStep.Steep), R.drawable.ic_clock, size * .62f, C.tea); reading(teaClock(left), "") }
                     else if (was != null) reading(grams(was), "g")
-                    else if (temp != null) { pictures?.let { androidx.compose.foundation.Image(it.steps(Step.Heat)[2], null, Modifier.size((size * .86f).dp)) } ?: Ic(R.drawable.ic_step_heat, size * .86f, C.rate); reading("$temp", "°C", if (step == TeaStep.Water) C.rate else C.ink) }
+                    else if (temp != null) { StepPicture(Step.Heat, size * .86f); reading("$temp", "°C", if (step == TeaStep.Water) C.rate else C.ink) }
                 }
-                pictures?.Live(tea.scene(ring.value, left), Modifier.fillMaxWidth().weight(5f).heightIn(max = 190.dp).padding(vertical = 6.dp)); Spacer(Modifier.weight(1f))
+                pictures.Live({ tea.scene(ring.value, left) }, emptyList(), Modifier.fillMaxWidth().weight(5f).heightIn(max = 190.dp).padding(vertical = 6.dp)); Spacer(Modifier.weight(1f))
                 val row = if (small) 42.dp else 46.dp
                 Box(Modifier.fillMaxWidth().height(row)) { if (tea != null && !tea.due) Stepper("Time", "", clock(tea.wanted.toDouble()), small, on::time) }
                 Row(Modifier.fillMaxWidth().padding(top = if (small) 10.dp else 14.dp), Arrangement.spacedBy(8.dp)) {
@@ -75,18 +75,13 @@ fun teaClock(left: Double) = if (left > 0) clock(ceil(left)) else "+" + clock(-l
     }
 }
 
-private fun Tea?.scene(value: Double, left: Double) = when (this?.step) {
-    TeaStep.Leaves -> Scene(Scene.What.Leaves, value, (value / 4).coerceIn(0.0, 1.0).toFloat()); TeaStep.Water -> Scene(Scene.What.Water, value, (value / 250).coerceIn(0.0, 1.0).toFloat())
-    TeaStep.Steep -> Scene(Scene.What.Steep, 0.0, 1f, left <= 0); null -> Scene(Scene.What.Scale, value, (value / 300).coerceIn(0.0, 1.0).toFloat(), false)
-}
-@Composable private fun TeaPicture(i: Int, icon: Int, size: Number, color: Color) = pictures?.let { androidx.compose.foundation.Image(it.tea[i], null, Modifier.size((size.toFloat() * 1.2f).dp), alpha = if (color == C.off) .35f else 1f) } ?: Ic(icon, size, color)
 /** The three steps. A finished one says what was weighed. */
 @Composable private fun Steps(t: Tea, modifier: Modifier) {
     val name = t.step.name; val n = t.step.ordinal; val said = listOf(t.leaves?.let(::grams), "${wholeGrams(t.poured)}")
     Row(modifier.clearAndSetSemantics { contentDescription = "Step ${n + 1} of 3: $name" + listOf("leaves", "water").filterIndexed { i, _ -> i < n && said[i] != null }.withIndex().joinToString("") { ", ${said[it.index]} g ${it.value}" } }, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
         listOf(R.drawable.ic_leaf to C.leaf, R.drawable.ic_step_water to C.steps[1], R.drawable.ic_clock to C.tea).forEachIndexed { i, (icon, color) ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                TeaPicture(i, icon, 23, if (i <= n) color else C.off)
+                Drawn(pictures.step(TeaStep.entries[i]), icon, 23, color, i <= n)
                 if (i == n) T(name, 20, weight = W6, lines = 1) else if (i < n) said[i]?.let { T(unit(it, "g", 13.sp), 18, weight = W5, font = Digits, lines = 1) }
             }
         }

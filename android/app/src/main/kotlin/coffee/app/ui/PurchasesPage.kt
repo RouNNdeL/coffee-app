@@ -53,7 +53,7 @@ private fun bills(l: List<Purchase>, home: String, today: LocalDate): List<Bill>
     // the total is above them. A new one is mostly at the very top.
     LaunchedEffect(added, l) { val at = l.indexOfFirst { b -> b is Bill.Shop && b.o.items.any { it.id == added } }; if (at >= 0) { list.scrollToItem(if (at == 1) 0 else at + 1); seen() } }
     LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(18.dp, 0.dp, 18.dp, 18.dp + room)) {
-        if (all.isEmpty()) { if (lib.loaded) item { None("No purchases", 90.dp) } }
+        if (all.isEmpty()) { if (lib.loaded) item { pictures.Nothing("No purchases", 90.dp) } }
         else item("total") { Total(all, home) }
         items(l, { it.key }, { it::class }) { b -> when (b) {
             is Bill.Month -> MonthLine(b.title, b.cost, Money.sign(home), "Spent")

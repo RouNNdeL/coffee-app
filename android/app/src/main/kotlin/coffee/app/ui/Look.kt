@@ -10,8 +10,8 @@ import coffee.app.R
 import coffee.app.ui.mug.*
 import coffee.core.*
 
-// How the app looks. Everything that differs from one look to another is in this file and nowhere else.
-// A new look: one more Palette, and one more entry in Look, with its own fonts, corners and pictures if it has any.
+// How the app looks. A look is a Palette, its letters, its corners and its Pictures, and the pages only ever ask for those.
+// A new one: one more Palette and one more entry in Look. What it draws itself it overrides from Pictures, the rest stays as in the plain look.
 
 /** The dial's own colours. */
 @Immutable class DialColors(val face: Color, val rim: Color, /** What's still to come. */ val rest: Color, val major: Color, val minor: Color, val number: Color, /** The pointer, and the number under it. */ val now: Color, val tones: Map<Tone, Color>, /** What a colour fades into that isn't reached yet. */ val fade: Color = face, /** Inside the rings, where the number is. */ val core: Color = face)
@@ -30,13 +30,14 @@ import coffee.core.*
     val edge: Color = line, val rim: Color = line, /** Held by a finger. */ val held: Color = chosen, val half: Color = chosen,
     /** The strip at the bottom. */ val strip: Color = tile, val stripKey: Color = press, val stripText: Color = mut, val tabOff: Color = mut,
     val popup: Color = tile, val dimmer: Color = ink.copy(alpha = .5f), val popupText: Color = soft,
-    /** What a page of its own has while it grows. */ val page: Color = black, val camera: Color = tile,
-    val ready: Color = ice, /** On something frozen. */ val coldInk: Color = ink, val iceNumber: Color = coldInk, val coldChip: Color = iceBag, val coldBar: Color, val openBar: Color, val openChip: Color, /** The grams on a chip. */ val chipInk: Color? = null, val coldChipInk: Color = ink,
+    /** What a page of its own has while it grows. */ val page: Color = black, val camera: Color = tile, /** Around what the camera sees. */ val overCamera: Color = Color(0xFFF4F3F1),
+    val ready: Color = ice, /** On something frozen. */ val coldInk: Color = ink, val iceNumber: Color = coldInk, val coldChip: Color = iceBag, val coldBar: Color, val openBar: Color, val openChip: Color, val coldChipInk: Color = ink,
     val archived: Color = tile, val husk: Color = mut,
     /** An empty part of a bag, and its top. */ val pouch: Color = press, val pouchTop: Color = line, val bagBack: Color = pouch, val bagTop: Color = pouchTop,
-    val frozen: Color = iceBag, val frozenTop: Color = iceLid, val frozenEdge: Color = iceLid,
-    /** A light page needs dark signs in the phone's status bar. */ val light: Boolean = false,
+    val frozen: Color = iceBag, val frozenEdge: Color = iceLid,
 ) {
+    /** A light page needs dark signs in the phone's status bar. */
+    val light get() = black.luminance() > .5f
     private val cards by lazy { inks.mapValues { (_, i) -> copy(ink = i, dim = i, mut = i, soft = i, faint = i, coldInk = i, inks = emptyMap()) } }
     /** The colours on a coffee's card. */
     fun on(card: TasteGroup?) = cards[card] ?: this
@@ -60,7 +61,7 @@ private val PLAIN = Palette(
     strip = Color(0xFF323238), stripKey = Color(0xFF4A4A51), stripText = Color(0xFFB5B2B5), tabOff = Color(0xFF8B898D),
     popup = Color(0xFF232327), dimmer = Color(0xAA000000), popupText = Color(0xFFD8D5D6), page = Color(0xFF151516), camera = Color(0xFF161617),
     archived = Color(0xFF18181A), husk = Color(0xFF6D6B71), coldBar = Color(0x47000000), openBar = Color(0x24000000), openChip = Color(0x33FFFFFF), coldChip = Color(0xFF2F5F8E),
-    pouch = Color(0xFF232326), pouchTop = Color(0xFF3A3A3E), bagBack = Color(0xFF39393F), bagTop = Color(0xFF4B4B52), frozen = Color(0xFF335A80), frozenTop = Color(0xFF6F9CC8), frozenEdge = Color(0xFF8FB6DC),
+    pouch = Color(0xFF232326), pouchTop = Color(0xFF3A3A3E), bagBack = Color(0xFF39393F), bagTop = Color(0xFF4B4B52), frozen = Color(0xFF335A80), frozenEdge = Color(0xFF8FB6DC),
     steps = listOf(Color(0xFFC4875A), Color(0xFF4F86F0), Color(0xFFE0B03A), Color(0xFFA8714B), Color(0xFFD9743D)), split = listOf(Color(0xFFC9C6C3), Color(0xFFC4875A), Color(0xFF8FC1F0)), leaf = Color(0xFF8FB661), tea = Color(0xFFC9853A),
     dial = DialColors(Color(0xFF151516), Color(0xFF38383B), Color(0xFF3D3D41), Color(0xFFC9C7C4), Color(0xFF6B696D), Color(0xFFA3A19E), Color.White, mapOf(
         Tone.Cup to Color(0xFF6B696D), Tone.Beans to Color(0xFFB8794A), Tone.Grounds to Color(0xFF7D4E30), Tone.Concentrate to Color(0xFF2457C5), Tone.Water to Color(0xFF79B8FF),
@@ -70,9 +71,12 @@ private val PLAIN = Palette(
 )
 
 /** The looks to choose from. */
-enum class Look(val title: String, val colors: Palette, val type: Type, /** How round a corner is that's [Int] in the plain look. */ val round: (Int) -> Int = { it }, /** Null: it has none, and nothing is worked out for them. */ val pictures: Pictures? = null, /** What the phone shows while the app starts. 0: the usual. */ @param:StyleRes val start: Int = 0) {
+enum class Look(val title: String, val colors: Palette, val type: Type, /** How round a corner is that's [Int] in the plain look. */ val round: (Int) -> Int = { it }, private val drawn: () -> Pictures = { PlainPictures }, /** What the phone shows while the app starts. 0: the usual. */ @param:StyleRes val start: Int = 0) {
     Plain("Plain", PLAIN, Type(R.font.geist_regular, R.font.geist_medium, R.font.geist_semibold, R.font.mono_regular, R.font.mono_medium, R.font.mono_semibold)),
-    Mug("Pink mug", MUG, FREDOKA, { it * 13 / 10 }, MugPictures, R.style.App_Mug),
+    Mug("Pink mug", MUG, FREDOKA, { it * 13 / 10 }, { MugPictures }, R.style.App_Mug);
+
+    /** Only made when they are needed. */ val pictures by lazy(drawn)
+    companion object { /** One that's gone, or none chosen: the plain one. */ fun of(name: String?) = entries.find { it.name == name } ?: Plain }
 }
 
 val LocalLook = staticCompositionLocalOf { Look.Plain }
@@ -85,6 +89,6 @@ private val LocalCard = compositionLocalOf<Palette?> { null }
 val Letters: FontFamily @Composable @ReadOnlyComposable get() = LocalLook.current.type.letters
 /** For numbers: they stay where they are while they change. */
 val Digits: FontFamily @Composable @ReadOnlyComposable get() = LocalLook.current.type.digits
-val pictures: Pictures? @Composable @ReadOnlyComposable get() = LocalLook.current.pictures
+val pictures: Pictures @Composable @ReadOnlyComposable get() = LocalLook.current.pictures
 @Composable @ReadOnlyComposable fun round(n: Int) = LocalLook.current.round(n).dp
 @Composable @ReadOnlyComposable fun corner(n: Int) = RoundedCornerShape(round(n))

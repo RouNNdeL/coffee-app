@@ -15,12 +15,13 @@ import java.time.LocalDate
 class LookTest {
     private val kept get() = RuntimeEnvironment.getApplication().getSharedPreferences("look", 0)
     @Test fun `the look stays on the phone, and is the plain one until another is chosen`() {
-        assertEquals(Look.Plain, Looks(kept).look.value); Looks(kept).set(Look.Mug); assertEquals(Look.Mug, Looks(kept).look.value)
+        fun now() = Look.of(Looks(kept).name.value)
+        assertEquals(Look.Plain, now()); Looks(kept).set(Look.Mug.name); assertEquals(Look.Mug, now())
         // one that a later version doesn't have any more
-        kept.edit().putString("look", "Gone").apply(); assertEquals(Look.Plain, Looks(kept).look.value)
+        kept.edit().putString("look", "Gone").apply(); assertEquals(Look.Plain, now())
         assertFalse(File("src/main/res/xml/backup.xml").readText().contains("look"))
     }
-    @Test fun `only the plain look has no pictures`() { assertNull(Look.Plain.pictures); assertTrue((Look.entries - Look.Plain).all { it.pictures != null }) }
+    @Test fun `the plain look draws nothing of its own`() { assertSame(PlainPictures, Look.Plain.pictures); assertTrue((Look.entries - Look.Plain).none { it.pictures === PlainPictures }) }
     @Test fun `everything can be read in every look`() {
         fun ratio(a: Color, b: Color) = (maxOf(a.luminance(), b.luminance()) + .05f) / (minOf(a.luminance(), b.luminance()) + .05f)
         val low = Look.entries.flatMap { l -> val c = l.colors; listOf(Triple("page", c.ink, c.black), Triple("quiet", c.mut, c.black), Triple("tile", c.ink, c.tile), Triple("quiet tile", c.mut, c.tile), Triple("button", c.dark, c.button), Triple("chosen", c.ink, c.chosen), Triple("cold", c.ice, c.black), Triple("cold chip", c.coldChipInk, c.coldChip), Triple("warning", c.warn, c.goneTile), Triple("rate", c.rate, c.black), Triple("dial", c.dial.number, c.dial.face), Triple("popup", c.popupText, c.popup)) .plus(c.tastes.map { (g, back) -> Triple("card $g", c.on(g).ink, back) })
