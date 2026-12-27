@@ -309,7 +309,7 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
   - (open) Whether a coffee brew also goes to the Now Bar, and with what.
 - **Decaf and cost** (27 Dec, the user; mockup: `mockups/cost/`, "B"):
   - Decaf is a checkbox, in line with the other fields.
-  - The price is what was paid for one bag. Small bags split off it share it. It's typed in the currency from the settings.
+  - The price is what was paid for one bag. Small bags split off it share it. It starts in the currency from the settings; a tap on the currency beside it picks another one for this purchase (27 Dec, the user).
   - The coffee's page shows it per kilogram, under Details ("288 zł/kg").
   - Each month in the list of brews has its cost at the right: the coffee drunk in it, so each brew's share of its bag, with the purge. Coffee without a price isn't counted. With a filter on, it's the cost of the brews that are shown.
   - No page of its own for costs, and no cost on a brew or a cup.

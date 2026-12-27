@@ -57,15 +57,17 @@ fun Purchase.dated(today: LocalDate) = bought?.let { "Bought ${it.short(today)}"
 
 /** One purchase, to correct. Everything counts at once. */
 @Composable fun PurchasePage(p: Purchase, lib: Library, today: LocalDate, back: () -> Unit, set: ((Purchase) -> Purchase) -> Unit, weigh: (Int) -> Unit) {
-    val c = LocalContext.current; val open = LocalUriHandler.current; var shop by rememberSaveable { mutableStateOf(false) }
+    val c = LocalContext.current; val open = LocalUriHandler.current; var shop by rememberSaveable { mutableStateOf(false) }; var money by rememberSaveable { mutableStateOf(false) }; var paidIn by rememberSaveable { mutableStateOf("") }
     if (shop) return PickShop(p.shop, lib.shops, { x -> set { it.copy(shop = x) } }) { shop = false }
+    val currency = paidIn.ifEmpty { lib.settings.currency }
+    if (money) return CurrencyPage(p.price?.currency ?: currency, { money = false }) { x -> paidIn = x; set { it.priced(it.price?.text?.replaceAfter(' ', x).orEmpty(), today) }; money = false }
     Column(Modifier.fillMaxSize().imePadding()) {
         BackBar(back)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 18.dp)) {
             Title(p.dated(today) ?: "Purchase", below = 6.dp)
             Two({ m -> Picked("Bought", p.bought?.short(today).orEmpty(), m) { pickDate(c, p.bought, today) { d -> set { it.on(d) } } } }, { m -> Picked("Roasted", p.roasted?.short(today).orEmpty(), m) { pickDate(c, p.roasted, today) { d -> set { it.copy(roasted = d) } } } })
             Two({ m -> Field("Bag weight", weighed(p.tenths), m, keep = { x -> x.replace(',', '.').filter { it.isDigit() || it == '.' }.take(6) }, unit = "g", before = if (p.bags > 1) "${p.bags} ×" else "") { x -> x.toDoubleOrNull()?.let { Math.round(it * 10).toInt() }?.takeIf { it > 0 }?.let(weigh) } },
-                { m -> PriceField(p.price?.text.orEmpty(), lib.settings.currency, p.bags, m) { x -> set { it.priced(x, today) } } })
+                { m -> PriceField(p.price?.text.orEmpty(), currency, p.bags, m, { money = true }) { x, c -> paidIn = c; set { it.priced(x, today) } } })
             Two({ m -> Picked("Shop", p.shop, m) { shop = true } }, { m -> Field("Harvest", p.harvest, m) { x -> set { it.harvested(x) } } })
             val url = link(p.website)
             Row(verticalAlignment = Alignment.Bottom) { Website(p.website, Modifier.weight(1f)) { x -> set { it.copy(website = x) } }
@@ -78,8 +80,8 @@ fun Purchase.dated(today: LocalDate) = bought?.let { "Bought ${it.short(today)}"
 @Composable fun Website(url: String, modifier: Modifier = Modifier, set: (String) -> Unit) = Field("Website", url, modifier, quiet = { if (link(it) != null) host(it) else it }) { set(it) }
 
 /** What's different every time, on the form for new bags. */
-@Composable fun BoughtFields(n: NewBag, lib: Library, today: LocalDate, set: (String, (NewBag) -> NewBag) -> Unit, shop: () -> Unit) { val c = LocalContext.current; val d = n.bought?.let(LocalDate::ofEpochDay) ?: today
-    Two({ m -> PriceField(n.price, lib.settings.currency, n.bags, m) { x -> set("price") { it.copy(price = x) } } }, { m -> Picked("Bought", d.dayName(today).replaceFirstChar(Char::uppercase), m) { pickDate(c, d, today) { x -> set("bought") { it.copy(bought = x.toEpochDay()) } } } })
+@Composable fun BoughtFields(n: NewBag, lib: Library, today: LocalDate, set: (String, (NewBag) -> NewBag) -> Unit, currency: () -> Unit, shop: () -> Unit) { val c = LocalContext.current; val d = n.bought?.let(LocalDate::ofEpochDay) ?: today
+    Two({ m -> PriceField(n.price, n.currency.ifEmpty { lib.settings.currency }, n.bags, m, currency) { x, c -> set("price") { it.copy(price = x, currency = c) } } }, { m -> Picked("Bought", d.dayName(today).replaceFirstChar(Char::uppercase), m) { pickDate(c, d, today) { x -> set("bought") { it.copy(bought = x.toEpochDay()) } } } })
     Two({ m -> Picked("Shop", n.shop, m, shop) }, { m -> Field("Harvest", n["harvest"], m) { x -> set("harvest") { it.copy(coffee = it.coffee + ("harvest" to x)) } } })
     Website(n.page) { x -> set("page") { it.copy(page = x) } }
 }

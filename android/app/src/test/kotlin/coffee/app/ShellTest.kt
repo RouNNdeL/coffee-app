@@ -272,6 +272,15 @@ class ShellTest {
         open(Page.New()); c.onNodeWithContentDescription("Name").performTextInput("Colombia Huila"); tap("No date on the bag"); tap("Bag weight"); tap("250 g"); c.onNodeWithContentDescription("Price").performScrollTo().performTextInput("48"); c.picture("app/40-new-price")
         tap("Save"); see("You've had this one before"); c.picture("app/40b-same"); tap("Bought again"); see("Roast date"); c.onNode(hasText("Decaf")).assertDoesNotExist(); c.onNodeWithContentDescription("Price").assertTextContains("48"); c.picture("app/41-same-price"); tap("Save"); see("Scan tag"); scan("NEWTAGAA"); until("added") { lib.coffee(3)!!.purchase!!.price?.text == "48 PLN" }; assertEquals(2, lib.coffee(3)!!.count)
     }
+    @Test fun `a price in another currency`() {
+        fun price() = c.onNodeWithContentDescription("Price")
+        nfc = null; open(); nav.go(Page.New()); c.onNodeWithContentDescription("Name").performTextInput("Peru Cajamarca"); tap("No date on the bag"); tap("Bag weight"); tap("250 g")
+        // the currency first, then the price, and changed once more after it
+        press("Currency, Polish złoty"); see("Czech koruna"); c.picture("app/42-currency"); backKey(); press("Currency, Polish złoty"); tap("Euro"); see("€"); price().performTextInput("16,5"); c.picture("app/42b-in-euros"); price().performTextClearance(); price().performTextInput("18,5"); press("Currency, Euro"); tap("Czech koruna"); see("Kč"); price().assertTextContains("18.50"); press("Currency, Czech koruna"); tap("Euro"); tap("Save")
+        until("its page") { nav.page == Page.One(6) }; assertEquals("18.50 EUR", lib.coffee(6)!!.purchase!!.price!!.text); tap("Details"); see("74 €/kg"); val id = lib.coffee(6)!!.purchase!!.id
+        nav.go(Page.Bought(6, id)); press("Currency, Euro"); tap("British pound"); until("pounds") { lib.coffee(6)!!.purchase!!.price!!.text == "18.50 GBP" }; see("£"); c.picture("app/42c-purchase"); price().performTextClearance(); until("no price") { lib.coffee(6)!!.purchase!!.price == null }; price().performTextInput("20"); until("still pounds") { lib.coffee(6)!!.purchase!!.price?.text == "20 GBP" }
+        assertEquals("the one in the settings stays", "PLN", lib.settings.currency)
+    }
     @Test fun `three bags at once, a tag for each`() {
         open(Page.New()); name().performTextInput("Peru Cajamarca"); tap("No date on the bag"); tap("Bag weight"); tap("250 g"); repeat(2) { press("Bags up") }; c.onNodeWithContentDescription("Bags 3").assertExists(); c.onNodeWithContentDescription("Price per bag").performScrollTo().performTextInput("72"); tap("Shop"); see("Kofio"); c.picture("app/70-shops")
         c.onNodeWithContentDescription("Shop name").performTextInput("Coffee and Tea Warehouse Kraków"); touch("Coffee and Tea Warehouse Kraków"); see("Price per bag"); c.onNodeWithText("Roast date").performScrollTo(); c.picture("app/71-three-bags")

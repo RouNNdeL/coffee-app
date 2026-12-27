@@ -29,7 +29,7 @@ import java.time.LocalDate
 /** The steps of adding bags. [Same]: this coffee may be there already. */
 enum class Add { Scan, Link, Web, Form, Weight, Same, Tag }
 /** What's known so far about bags that were just bought. [day]: when it was roasted. */
-@kotlinx.serialization.Serializable data class NewBag(val coffee: Map<String, String> = emptyMap(), val decaf: Boolean = false, val day: Long? = null, val noDay: Boolean = false, val grams: Int = 0, val same: Long? = null, /** Looked at the ones much alike: it's none of them. */ val other: Boolean = false, val bags: Int = 1, /** Of the bags so far, null for none. */ val tags: List<String?> = emptyList(), val step: Add = Add.Form, val mine: Set<String> = emptySet(), /** From the shop's page. */ val web: Map<Info, String> = emptyMap(), val link: String? = null, /** The page that was opened in the end. */ val page: String = "", /** "72.50 PLN" */ val price: String = "", /** Null: today. */ val bought: Long? = null, val shop: String = "") {
+@kotlinx.serialization.Serializable data class NewBag(val coffee: Map<String, String> = emptyMap(), val decaf: Boolean = false, val day: Long? = null, val noDay: Boolean = false, val grams: Int = 0, val same: Long? = null, /** Looked at the ones much alike: it's none of them. */ val other: Boolean = false, val bags: Int = 1, /** Of the bags so far, null for none. */ val tags: List<String?> = emptyList(), val step: Add = Add.Form, val mine: Set<String> = emptySet(), /** From the shop's page. */ val web: Map<Info, String> = emptyMap(), val link: String? = null, /** The page that was opened in the end. */ val page: String = "", /** "72.50 PLN" */ val price: String = "", /** For a price that isn't typed yet. Empty: the one from the settings. */ val currency: String = "", /** Null: today. */ val bought: Long? = null, val shop: String = "") {
     fun with(found: Map<Info, String>): NewBag { fun open(k: String) = k !in mine
         val g = if (open("grams")) found[Info.Weight]?.toInt() ?: grams else grams
         return copy(price = if (open("price")) found.priceFor(g, web) ?: price else price, coffee = coffee + found.mapNotNull { (i, v) -> KEYS[i]?.takeIf(::open)?.let { it to v } }, decaf = if (open("decaf")) Info.Decaf in found || decaf else decaf,
@@ -37,6 +37,7 @@ enum class Add { Scan, Link, Web, Form, Weight, Same, Tag }
     }
     /** The weight was picked. The price of another size is no longer right. */
     fun weighing(g: Int) = copy(grams = g, step = Add.Form, mine = mine + "grams", price = if ("price" in mine) price else mapOf(Info.Price to price).priceFor(g, web).orEmpty())
+    fun paidIn(c: String) = if (price.isEmpty()) copy(currency = c) else copy(currency = c, price = "${price.substringBefore(' ')} $c", mine = mine + "price")
     /** For another page: only what was typed stays. */
     fun fresh() = copy(web = emptyMap(), coffee = coffee.filterKeys { it in mine }, decaf = decaf && "decaf" in mine, price = if ("price" in mine) price else "", shop = if ("shop" in mine) shop else "")
     /** The shop is the one whose page was opened. */
@@ -72,9 +73,10 @@ interface NewActions { fun link(); fun back(); /** For the next bag, null for no
     val c = LocalContext.current; val back = { if (other != null) reuse(false) else if (n.step == Add.Form && n.same != null) set(n.copy(same = null, step = Add.Same)) else if (n.step == Add.Form) on.back() else if (n.step == Add.Tag && n.tags.size > first) set(n.copy(tags = n.tags.dropLast(1))) else set(n.copy(step = Add.Form)) }
     androidx.activity.compose.BackHandler(onBack = back)
     if (other != null) return NotEmpty(other, lib.coffee(other.coffeeId)?.coffee?.name.orEmpty(), reuse)
-    val scroll = rememberScrollState(); var pick by rememberSaveable { mutableStateOf<Info?>(null) }; var shop by rememberSaveable { mutableStateOf(false) }
+    val scroll = rememberScrollState(); var pick by rememberSaveable { mutableStateOf<Info?>(null) }; var shop by rememberSaveable { mutableStateOf(false) }; var money by rememberSaveable { mutableStateOf(false) }
     pick?.takeIf { n.step == Add.Form }?.let { i -> val k = KEYS.getValue(i); return PickFact(i, n[k], n["country"], lib.had(i, n["country"]), { set(n.typed(k, it)) }) { pick = null } }
     if (shop) return PickShop(n.shop, lib.shops, { set(n.copy(shop = it, mine = n.mine + "shop")) }) { shop = false }
+    if (money) return CurrencyPage(n.price.substringAfter(' ', n.currency.ifEmpty { lib.settings.currency }), { money = false }) { set(n.paidIn(it)); money = false }
     Column(Modifier.fillMaxSize().imePadding()) {
         val rest = n.bags - n.tags.size
         if (n.step == Add.Tag) BackBar(back, if (rest > 1) "Skip the rest" else null) { on.finish(n) } else BackBar(back, if (n.step == Add.Form && n.same == null) "Link" else null, on::link)
@@ -94,7 +96,7 @@ interface NewActions { fun link(); fun back(); /** For the next bag, null for no
                     if (n.day == null && !n.noDay) Rare("No date on the bag") { set(n.copy(noDay = true, mine = n.mine + "day")) }
                     HowMany(n.bags) { set(n.copy(bags = it)) }
                     @Composable fun part(s: String) = T(s, 22, weight = W6, modifier = Modifier.padding(top = 26.dp).asTitle())
-                    part("Purchase"); BoughtFields(n, lib, today, ::one) { shop = true }
+                    part("Purchase"); BoughtFields(n, lib, today, ::one, { money = true }) { shop = true }
                     // what it is, is known already if it was there before
                     if (n.same == null) { part("Beans"); FactFields({ n[KEYS.getValue(it)] }, { i, v -> put(KEYS.getValue(i), v) }, n.decaf, { one("decaf") { it.copy(decaf = !it.decaf) } }) { pick = it } }
                     Spacer(Modifier.height(10.dp))

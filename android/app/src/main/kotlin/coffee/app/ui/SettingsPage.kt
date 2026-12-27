@@ -59,9 +59,9 @@ private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp t
         }
     }
 }
-/** What costs are shown in. Prices in others are converted. */
+/** What costs are shown in, or what one bag was paid in. */
 @Composable fun CurrencyPage(now: String, back: () -> Unit, set: (String) -> Unit) = Column(Modifier.fillMaxSize()) {
-    BackBar(back); Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 24.dp)) { Title("Currency")
+    androidx.activity.compose.BackHandler(onBack = back); BackBar(back); Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 24.dp)) { Title("Currency")
         listOf(Money.near, Money.names - Money.near.keys).forEachIndexed { i, l -> if (i > 0) T("Others", 21, weight = W6, modifier = Modifier.padding(top = 24.dp, bottom = 10.dp).asTitle())
             Column(Modifier.fillMaxWidth().background(C.tile, RoundedCornerShape(18.dp)).padding(horizontal = 15.dp, vertical = 4.dp)) { l.entries.forEachIndexed { k, (c, name) -> if (k > 0) Rule()
                 Row(Modifier.fillMaxWidth().heightIn(54.dp).tap(selected = c == now) { set(c) }.padding(vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { T(name, 17, weight = if (c == now) W6 else W5, modifier = Modifier.weight(1f), height = 1.15); T(c, 16, C.label, font = Mono, lines = 1); Box(Modifier.size(20.dp).then(if (c == now) Modifier.background(C.ink, CircleShape).drawBehind { tick(C.dark) } else Modifier)) }
