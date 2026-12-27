@@ -404,7 +404,7 @@ Decided 26 Dec after the design reviews:
 - One size for all page titles, one look for all minus and plus buttons, and the same red button for deleting a brew or a profile.
 - The scale is asked for Bluetooth's fast connection, so the weight arrives a little sooner, for a bit more battery (27 Dec, the user). The thermometer isn't.
 - **Deleting** (27 Dec, the user picked "at the end of its page"): the purchase's page ends with "Delete purchase", Edit with "Delete coffee", both like "Delete brew" and asking in the same popup. (proposed) Deleting a purchase says which bags go with it and asks whether its brews stay; those that stay have no cost any more. A brew from two purchases belongs to the one that gave more beans. If it's the coffee's only purchase, the button is "Delete coffee". A coffee takes all its purchases, bags and brews with it. It can't be undone, and not while a brew is running.
-- (open, mockup: `mockups/delete-tag/`) Tags are given to bags in Edit (27 Dec, the user: "The tags should be assigned in edit I think"). How it looks there isn't picked yet.
+- (open, mockup: `mockups/delete-tag/`) Tags are given to bags in Edit (27 Dec, the user: "The tags should be assigned in edit I think"). The part is called "Tags", not "Bag tags" (the user). How it looks there isn't picked yet.
 - Dates are picked in Google's calendar (Material), the one Firefox uses. The phone's own dialog was drawn wrongly on the user's Samsung, and the user doesn't want one of our own (27 Dec).
 - A coffee's facts have the same order everywhere: process, country, region, farm, variety, altitude, harvest, roaster, roasted for, Q score.
 - A year is only shown when it isn't this one.
