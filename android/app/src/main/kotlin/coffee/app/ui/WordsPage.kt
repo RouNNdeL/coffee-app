@@ -17,7 +17,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.zIndex
 import coffee.app.R
-import coffee.app.data.TasteWord
+import coffee.app.data.*
 import kotlinx.coroutines.delay
 
 /** [saved]: the last name that could be used, none yet for a new one. [word]: what's typed. */
@@ -55,7 +55,7 @@ private class Word(val id: Long, saved: String?, hint: String) { constructor(w: 
                 } }
             }
         } }
-        Row(Modifier.fillMaxWidth().heightIn(58.dp).border(1.5.dp, C.edge, RoundedCornerShape(18.dp)).tap { close(); Word((rows + away).maxOfOrNull { it.id }.let { (it ?: 0) + 1 }, null, "").let { rows.add(it); open = it } }, Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { Ic(R.drawable.ic_plus, 18); T("New word", 17, weight = W6) }
+        Row(Modifier.fillMaxWidth().heightIn(58.dp).border(1.5.dp, C.edge, RoundedCornerShape(18.dp)).tap { close(); Word(Ids.next(System.currentTimeMillis()), null, "").let { rows.add(it); open = it } }, Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { Ic(R.drawable.ic_plus, 18); T("New word", 17, weight = W6) }
         if (away.isNotEmpty()) T("Archive", 20, weight = W6, modifier = Modifier.padding(top = 18.dp, bottom = 2.dp).asTitle())
         away.forEach { r -> key(r) { Row(Modifier.fillMaxWidth().heightIn(64.dp).background(C.tile, RoundedCornerShape(18.dp)).padding(18.dp, 9.dp, 9.dp, 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { T(r.word, 18, C.mut, W6, height = 1.2); if (r.hint.isNotEmpty()) T(r.hint, 15, C.faint, height = 1.25, modifier = Modifier.padding(top = 3.dp)) }

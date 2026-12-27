@@ -2,9 +2,7 @@ package coffee.app.data
 
 import android.content.Context
 import androidx.room.Room
-import androidx.room.RoomDatabase
 import androidx.room.withTransaction
-import androidx.sqlite.SQLiteConnection
 import coffee.core.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.*
@@ -18,39 +16,60 @@ fun dayOf(at: Long): LocalDate = Instant.ofEpochMilli(at).atZone(ZoneId.systemDe
 class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Long = System::currentTimeMillis) {
     private val rows = db.rows()
     private fun today(at: Long = now()) = dayOf(at)
-    private fun List<SettingRow>.settings() = find { it.name == SETTINGS }?.let { json.decodeFromString<Settings>(it.value) } ?: Settings()
+    private fun List<SettingRow>.shared() = find { it.name == SETTINGS }?.let { json.decodeFromString<Shared>(it.value) } ?: Shared()
+    private fun List<SettingRow>.phone() = find { it.name == PHONE }?.let { json.decodeFromString<Phone>(it.value) } ?: Phone()
+    private val Phone.who get() = me ?: Person.FIRST
+    private suspend fun phone() = rows.settings().first().phone()
+    private suspend fun set(p: Phone) = rows.set(SettingRow(PHONE, json.encodeToString(Phone.serializer(), p)))
+    private fun id() = Ids.next(now())
 
-    val library: StateFlow<Library> = combine(rows.coffees(), rows.bagged(), rows.brews(), rows.profiles(), rows.settings()) { c, g, b, p, s ->
+    val library: StateFlow<Library> = combine(rows.coffees(), rows.bagged(), rows.brews().combine(rows.reviews()) { b, r -> b to r.groupBy { it.brewId } }, rows.profiles(), rows.settings().combine(rows.people()) { s, p -> s to p }) { c, g, (all, reviews), p, (s, people) ->
+        val phone = s.phone(); val who = phone.who; val b = all.mapNotNull { it.seenBy(who, reviews[it.id].orEmpty()) }; val everyone = all.groupBy { it.coffeeId }
         val bought = g.groupBy { it.purchase.coffeeId }; val brews = b.groupBy { it.coffeeId }
-        Library(c.map { x -> val l = bought[x.id].orEmpty(); CoffeeView(x, l.flatMap { p -> p.bags.map { it.bag(p.purchase) } }.sortedBy { it.id }, brews[x.id].orEmpty(), l.map { it.purchase }.sortedWith(NEWEST)) }, b,
-            p.map { Profile(it.id, it.pours) }, s.settings(), loaded = true)
+        Library(c.map { x -> val l = bought[x.id].orEmpty(); CoffeeView(x, l.flatMap { p -> p.bags.map { it.bag(p.purchase) } }.sortedBy { it.id }, brews[x.id].orEmpty(), l.map { it.purchase }.sortedWith(NEWEST), everyone[x.id].orEmpty()) }, b,
+            p.map { Profile(it.id, it.pours) }, Settings(s.shared(), people.find { it.id == who } ?: Person(who), phone), loaded = true, all = all, reviews = reviews, people = people, who = who, nobody = people.none { it.id == phone.me && it.name.isNotEmpty() })
     }.combine(rows.words()) { l, w -> l.copy(words = w) }.combine(rows.drawn()) { l, d -> l.copy(draws = d.groupBy { it.brewId }) }.stateIn(scope, SharingStarted.Eagerly, Library())
 
     /** The profiles and taste words the app starts with. Only on the very first start: deleted ones stay deleted. */
     suspend fun prepare() = db.withTransaction {
-        if (rows.profileCount() == 0 && rows.settings().first().isEmpty()) {
+        if (rows.people().first().isEmpty()) rows.set(Person(Person.FIRST))
+        if (rows.profileCount() == 0 && rows.setting(SETTINGS) == null) {
             Profile.defaults.forEachIndexed { i, p -> rows.add(ProfileRow(p.id, p.pours, i)) }
-            rows.set(SettingRow(SETTINGS, json.encodeToString(Settings.serializer(), Settings())))
+            rows.set(SettingRow(SETTINGS, json.encodeToString(Shared.serializer(), Shared())))
             if (rows.words().first().isEmpty()) rows.set(TasteWord.PRESETS)
         }
     }
 
     suspend fun settings(change: (Settings) -> Settings) = db.withTransaction {
-        rows.set(SettingRow(SETTINGS, json.encodeToString(Settings.serializer(), change(rows.settings().first().settings()))))
+        val s = rows.settings().first(); val f = s.phone(); val p = rows.people().first().find { it.id == f.who } ?: Person(f.who); val old = Settings(s.shared(), p, f); val n = change(old)
+        if (n.shared != old.shared) rows.set(SettingRow(SETTINGS, json.encodeToString(Shared.serializer(), n.shared)))
+        rows.set(p.copy(motion = n.motion, reminderMin = n.reminderMin, everyone = n.everyone)); set(f.copy(scale = n.scale, thermometer = n.thermometer))
     }
+
+    // people
+
+    /** This phone belongs to someone who's known already. */
+    suspend fun belongsTo(person: Long) = db.withTransaction { set(phone().copy(me = person)) }
+    /** Or to someone new. Until anyone has a name, all there is belongs to the first one. */
+    suspend fun belongsTo(name: String) = db.withTransaction { val l = rows.people().first(); val n = name.trim(); val old = l.find { it.name.equals(n, true) }
+        val p = old ?: (l.find { it.name.isEmpty() } ?: Person(id())).copy(name = n).also { rows.set(it) }; set(phone().copy(me = p.id)) }
+    suspend fun rename(name: String) = db.withTransaction { val id = phone().who; rows.people().first().find { it.id == id }?.let { if (name.isNotBlank()) rows.set(it.copy(name = name.trim())) }; Unit }
+    /** Someone else's brew that was had too. From now on it's among the own ones. */
+    suspend fun join(brewId: Long, r: Rating, words: List<Long>, note: String) = db.withTransaction { val b = rows.brew(brewId); val me = phone().who; if (b != null && b.by != me) rows.set(Review(brewId, me, r, words, note)) }
+    suspend fun leave(brewId: Long) = db.withTransaction { rows.dropReview(brewId, phone().who) }
 
     // coffees and bags
 
     /** A new coffee and what was bought of it. Null if there's one of that name already. */
     suspend fun addCoffee(c: Coffee, p: Purchase, price: String = "", tags: List<String?> = emptyList()): Long? = db.withTransaction {
-        if (rows.named(c.name) != null) null else rows.add(c.copy(id = 0)).also { buy(it, p, price, tags) }
+        if (rows.named(c.name) != null) null else rows.add(c.copy(id = id())).also { buy(it, p, price, tags) }
     }
     /** Every bag gets its tag, in their order. [found]: what's known about the coffee now, for what was missing. Returns the bags. */
     suspend fun buy(coffeeId: Long, p: Purchase, price: String = "", tags: List<String?> = emptyList(), found: Map<Info, String> = emptyMap()): List<Long> = db.withTransaction {
-        val id = rows.add(p.copy(id = 0, coffeeId = coffeeId, bought = p.bought ?: today()).priced(price, today())); val at = now()
+        val id = rows.add(p.copy(id = id(), coffeeId = coffeeId, bought = p.bought ?: today()).priced(price, today())); val at = now()
         rows.coffee(coffeeId)?.let { c -> val n = c.filled(found); if (n != c) rows.set(n) }
         // the first one is used first
-        List(p.bags) { i -> val tag = tags.getOrNull(i); freeTag(tag); rows.add(BagRow(purchaseId = id, startTenths = p.tenths, tag = tag, lastUsed = at - i)) }
+        List(p.bags) { i -> val tag = tags.getOrNull(i); freeTag(tag); rows.add(BagRow(id(), id, startTenths = p.tenths, tag = tag, lastUsed = at - i)) }
     }
     suspend fun purchase(id: Long, change: (Purchase) -> Purchase) = db.withTransaction { rows.purchase(id)?.let { rows.set(change(it)) }; Unit }
     /** [text]: "18.50 EUR", or empty for none. */
@@ -61,7 +80,7 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     suspend fun weigh(id: Long, tenths: Int) = db.withTransaction { rows.purchase(id)?.let { p -> rows.set(p.copy(tenths = tenths)); rows.bags().first().filter { it.purchaseId == id && it.frozen == null && it.startTenths == p.tenths }.forEach { rows.set(it.copy(startTenths = tenths)) } }; Unit }
     /** It was one bag more, or one less: a closed one goes then, better one without a tag. Not [inUse]. */
     suspend fun count(id: Long, by: Int, inUse: Long? = null) = db.withTransaction { rows.purchase(id)?.let { p ->
-        if (by > 0) { rows.set(p.copy(bags = p.bags + 1)); rows.add(BagRow(purchaseId = id, startTenths = p.tenths)) }
+        if (by > 0) { rows.set(p.copy(bags = p.bags + 1)); rows.add(BagRow(id(), id, p.tenths)) }
         else if (p.bags > 1) rows.bags().first().filter { it.purchaseId == id && it.id != inUse && it.bag(p).untouched }.maxWithOrNull(compareBy({ it.tag == null }, { it.id }))?.let { rows.dropBag(it.id); rows.set(p.copy(bags = p.bags - 1)) }
     }; Unit }
     /** With its bags. [brews] go too. The others stay, but nobody knows any more what their beans cost. */
@@ -91,7 +110,7 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     suspend fun split(fromBag: Long, tenths: Int, tag: String?): Long? = db.withTransaction {
         val b = rows.bag(fromBag) ?: return@withTransaction null
         freeTag(tag); rows.set(b.copy(usedTenths = b.usedTenths + tenths))
-        rows.add(BagRow(purchaseId = b.purchaseId, startTenths = tenths, frozen = today(), tag = tag))
+        rows.add(BagRow(id(), b.purchaseId, tenths, frozen = today(), tag = tag))
     }
     /** Gives a bag this tag, or takes its tag off. */
     suspend fun retag(bagId: Long, tag: String?) = db.withTransaction { freeTag(tag); rows.bag(bagId)?.let { rows.set(it.copy(tag = tag)) }; Unit }
@@ -109,7 +128,7 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
         // from two bags: the older one counts
         val main = bags.maxByOrNull { it.ageDays(today(at)) ?: -1 }
         val row = BrewRow(
-            coffeeId = b.coffeeId, at = at, brewer = b.brewer, grinder = b.grinder, grind = b.grind, profile = b.profile,
+            id = id(), by = phone().who, coffeeId = b.coffeeId, at = at, brewer = b.brewer, grinder = b.grinder, grind = b.grind, profile = b.profile,
             dose = b.dose ?: 0, purge = b.purge, ground = b.ground, strength = b.strength, mixed = b.mixed?.strength, leftover = b.mixed?.leftover == true,
             target = b.target, kettle = b.kettleAt, seconds = e.seconds, tenths = e.tenths, atLeast = e.atLeast,
             pours = PourTracker(b.profile, b.pourDose, b.track ?: Track()).poured, ageDays = main?.ageDays(today(at)), wasFrozen = main?.wasFrozen == true,
@@ -150,28 +169,30 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     /** Changes and adds. One that's missing in what [change] gives back stays as it was. */
     suspend fun words(change: (List<TasteWord>) -> List<TasteWord>) = db.withTransaction { val old = rows.words().first(); rows.set(change(old).filter { it !in old }) }
     /** A word typed on a brew. It's new, or one there is already, out of the archive again if it was there. */
-    suspend fun word(brewId: Long, name: String) = db.withTransaction { val all = rows.words().first(); val old = all.named(name)
-        val w = when { old == null -> TasteWord((all.maxOfOrNull { it.id } ?: 0) + 1, name.trim(), position = all.next()); old.archived -> old.copy(archived = false, position = all.next()); else -> old }
-        if (w != old) rows.set(listOf(w)); brew(brewId) { if (w.id in it.words) it else it.copy(words = it.words + w.id) }
+    suspend fun word(brewId: Long, name: String) = db.withTransaction { val w = word(name); brew(brewId) { if (w in it.words) it else it.copy(words = it.words + w) } }
+    suspend fun word(name: String): Long = db.withTransaction { val all = rows.words().first(); val old = all.named(name)
+        val w = when { old == null -> TasteWord(id(), name.trim(), position = all.next()); old.archived -> old.copy(archived = false, position = all.next()); else -> old }
+        if (w != old) rows.set(listOf(w)); w.id
     }
     private fun List<TasteWord>.next() = (maxOfOrNull { it.position } ?: -1) + 1
-    private suspend fun brew(id: Long, change: (BrewRow) -> BrewRow) = db.withTransaction { rows.brew(id)?.let { rows.set(change(it)) }; Unit }
+    /** What's thought of a brew: on it for who made it, beside it for who joined. */
+    private suspend fun brew(id: Long, change: (BrewRow) -> BrewRow) = db.withTransaction { val me = phone().who; val b = rows.brew(id)
+        if (b?.by == me) rows.set(change(b)) else { val n = b?.seenBy(me, listOfNotNull(rows.review(id, me)))?.let(change); n?.rating?.let { rows.set(Review(id, me, it, n.words, n.note)) } } }
 
     // profiles
 
     suspend fun saveProfile(p: Profile): Long = db.withTransaction {
         val l = rows.profiles().first(); val old = l.find { it.id == p.id }
-        if (old != null) { rows.set(old.copy(pours = p.pours)); p.id } else rows.add(ProfileRow(p.id, p.pours, (l.maxOfOrNull { it.position } ?: -1) + 1))
+        if (old != null) { rows.set(old.copy(pours = p.pours)); p.id } else rows.add(ProfileRow(if (p.id == 0L) id() else p.id, p.pours, (l.maxOfOrNull { it.position } ?: -1) + 1))
     }
     /** Old brews keep their own copy. The last profile can't go. What's returned puts it back where it was. */
     suspend fun deleteProfile(id: Long): ProfileRow? = db.withTransaction { if (rows.profileCount() < 2) null else rows.profile(id)?.also { rows.dropProfile(id) } }
     suspend fun restore(p: ProfileRow) = db.withTransaction { if (rows.profile(p.id) == null) rows.add(p) }
 
     companion object {
-        private const val SETTINGS = "settings"
+        const val SETTINGS = "settings"; private const val PHONE = "phone"
         private val NEWEST = compareByDescending<Purchase> { it.bought ?: it.roasted ?: LocalDate.MIN }.thenByDescending { it.id }
-        /** [reset]: it was made by another version of the app and starts empty. */
-        fun open(context: Context, name: String = "coffee.db", reset: () -> Unit) = Room.databaseBuilder(context, Db::class.java, name).fallbackToDestructiveMigration(true)
-            .addCallback(object : RoomDatabase.Callback() { override fun onDestructiveMigration(connection: SQLiteConnection) = reset() }).build()
+        /** Made by another version of the app, it starts empty. */
+        fun open(context: Context, name: String = "coffee.db") = Room.databaseBuilder(context, Db::class.java, name).fallbackToDestructiveMigration(true).build()
     }
 }

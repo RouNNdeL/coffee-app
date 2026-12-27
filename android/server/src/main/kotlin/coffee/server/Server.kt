@@ -18,13 +18,15 @@ import java.util.concurrent.Executors
 class Store(private val dir: File, private val now: () -> Instant = Instant::now) {
     private val file = File(dir, "copy.json"); private val older = File(dir, "older").apply { mkdirs() }
     @Synchronized fun copy(): ByteArray? = file.takeIf { it.isFile }?.readBytes()
-    @Synchronized fun about(): About = copy()?.let { describe(it)!!.copy(at = file.lastModified()) } ?: About()
+    /** Every phone in use asks for this every few seconds, so it's only worked out when the file changed. */
+    @Synchronized fun about(): About { val at = file.lastModified(); val now = at to file.length(); if (known?.first != now) known = now to (copy()?.let { describe(it)!!.copy(at = at) } ?: About()); return known!!.second }
+    private var known: Pair<Pair<Long, Long>, About>? = null
 
     /** Null if [body] isn't a copy, false if the phone doesn't know the one that's here. */
     @Synchronized fun put(body: ByteArray, basedOn: String): Boolean? {
         describe(body) ?: return null; val old = copy()
         if (old != null) { val rev = About.rev(old); if (rev == About.rev(body)) return true; if (rev != basedOn) return false; keep(old) }
-        write(file, body); file.setLastModified(now().toEpochMilli()); return true
+        write(file, body); file.setLastModified(now().toEpochMilli()); known = null; return true
     }
     private fun keep(old: ByteArray) {
         write(File(older, NAME.format(Instant.ofEpochMilli(file.lastModified()).atOffset(ZoneOffset.UTC)) + ".json"), old)
@@ -48,7 +50,7 @@ class Store(private val dir: File, private val now: () -> Instant = Instant::now
 /** GET /about, GET and PUT /copy, POST /read, GET /rate, and a small page for people. */
 fun serve(store: Store, port: Int, gemini: Gemini = Gemini({ null }), rates: Rates = Rates()): HttpServer = HttpServer.create(InetSocketAddress(port), 0).apply {
     executor = Executors.newVirtualThreadPerTaskExecutor()
-    createContext("/") { x -> val t = System.nanoTime(); var note = ""; try { answer(store, gemini, rates, x) { note = ", $it" } } catch (e: Exception) { System.err.println("${x.requestMethod} ${x.requestURI.path}: $e"); runCatching { x.send(500, "text/plain", "Something went wrong, see the log\n") } } finally { x.close(); println(line(store, x, (System.nanoTime() - t) / 1_000_000) + note) } }
+    createContext("/") { x -> val t = System.nanoTime(); var note = ""; try { answer(store, gemini, rates, x) { note = ", $it" } } catch (e: Exception) { System.err.println("${x.requestMethod} ${x.requestURI.path}: $e"); runCatching { x.send(500, "text/plain", "Something went wrong, see the log\n") } } finally { x.close(); if (x.requestURI.path != "/about" || x.responseCode != 200) println(line(store, x, (System.nanoTime() - t) / 1_000_000) + note) } }
     start()
 }
 /** Who asked for what, and how it went. A refused copy also says what each side has. */

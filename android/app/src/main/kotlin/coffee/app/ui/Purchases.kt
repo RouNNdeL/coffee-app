@@ -85,7 +85,7 @@ fun Purchase.facts(today: LocalDate) = listOf("Purchase date" to bought?.short(t
 }
 private fun some(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s"
 /** Asks whether the whole coffee can go. */
-@Composable fun DeleteCoffee(v: CoffeeView, close: () -> Unit, delete: () -> Unit) { val with = listOf(v.purchases.size to "purchase", v.brews.size to "brew").filter { it.first > 0 }
+@Composable fun DeleteCoffee(v: CoffeeView, close: () -> Unit, delete: () -> Unit) { val with = listOf(v.purchases.size to "purchase", v.all.size to "brew").filter { it.first > 0 }
     Sure("Delete this coffee?", with.joinToString(" and ") { some(it.first, it.second) } + if (with.sumOf { it.first } == 1) " goes with it" else " go with it", close) { Answer("Delete") { close(); delete() } }
 }
 @Composable fun Two(a: @Composable (Modifier) -> Unit, b: @Composable (Modifier) -> Unit) = Pairs(listOf(a, b)) { f, m -> f(m) }
@@ -147,7 +147,7 @@ private fun some(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp), Arrangement.spacedBy(10.dp)) { Title("Which one stays?", below = 4.dp)
                 listOf(v, o).forEach { x -> CoffeeBox(x, today, x.coffee.id == stays) { stays = x.coffee.id } }
                 fun many(n: Int, one: String, more: String) = if (n == 1) "1 $one" else "$n $more"
-                T("It gets the other one's " + listOf(o, v).first { it.coffee.id != stays }.let { listOfNotNull(many(it.purchases.size, "purchase", "purchases"), it.brews.size.takeIf { n -> n > 0 }?.let { n -> many(n, "brew", "brews") }).joinToString(" and ") }, 17, C.mut, height = 1.3, modifier = Modifier.padding(4.dp, 8.dp))
+                T("It gets the other one's " + listOf(o, v).first { it.coffee.id != stays }.let { listOfNotNull(many(it.purchases.size, "purchase", "purchases"), it.all.size.takeIf { n -> n > 0 }?.let { n -> many(n, "brew", "brews") }).joinToString(" and ") }, 17, C.mut, height = 1.3, modifier = Modifier.padding(4.dp, 8.dp))
             }
             Big("Make them one", Modifier.fillMaxWidth().padding(18.dp, 10.dp, 18.dp, 18.dp)) { merge(stays, if (stays == v.coffee.id) o.coffee.id else v.coffee.id) }
         }

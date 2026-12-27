@@ -1,6 +1,5 @@
 package coffee.app
 
-import androidx.core.content.edit
 import android.app.Application
 import android.content.Context
 import android.content.Intent
@@ -27,8 +26,7 @@ class CoffeeApp : Application() {
         super.onCreate()
         Channels.create(this)
         val kept = getSharedPreferences("server", MODE_PRIVATE)
-        // starting empty it no longer knows the server's copy, so that one isn't replaced without asking
-        val db = Repo.open(this) { kept.edit(commit = true) { remove("rev") } }; repo = Repo(db, scope); reminder = Reminder(this)
+        val db = Repo.open(this); repo = Repo(db, scope); reminder = Reminder(this)
         val charges = Charges(getSharedPreferences("devices", MODE_PRIVATE))
         scale = Scale(BleWire(this, scope, "TIMEMORE", Dot.SERVICE, listOf(Dot.NOTIFY), true, { repo.library.value.settings.scale }) { a -> repo.settings { it.copy(scale = a) } }, scope, charge = charges.last("scale"))
         thermometer = Thermometer(BleWire(this, scope, Thermo.NAME, Thermo.SERVICE, listOf(Thermo.EVENTS, Thermo.TEMPS), false, { repo.library.value.settings.thermometer }) { a -> repo.settings { it.copy(thermometer = a) } }, scope, charge = charges.last("thermometer"))

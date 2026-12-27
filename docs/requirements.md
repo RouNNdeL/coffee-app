@@ -386,15 +386,27 @@ A fresh reviewer went through the whole mockup. These fix what it found; they ar
 
 Not changed: "Take it out" has no undo (asked on 25 Dec, fine for now).
 
+## 6c. Several people
+
+Agreed with the user on 27 Dec, mock-up in `docs/mockups/two`. Two for now, made for more.
+
+- One phone belongs to one person, no login. With a server, a phone asks once "Whose phone is this?": the names there are, or a new one. The first name gets all brews from before. Settings, This phone changes it or corrects the name.
+- Shared: coffees, bags, tags, purchases, prices, currency, brewers, grinders, profiles, taste words, extra water. Per person: brews, ratings, tastes, notes on a brew, starting values, animations, rating reminder, whose brews the month's cost counts. Per phone: the scale and thermometer it found.
+- Brews shows only the own ones and doesn't change its looks. The last row on the filter page leads to the others': with one other person to their brews, with more to a list of names first. Their page is the same list, only to look at, without costs.
+- Join is where Edit is on an own brew. It asks for the rating, taste words and a note; nothing happens before one of Bad, OK, Great and Done. Then it's among the own brews like any other. Its page says who made it, Edit only changes the own rating, and "Remove from my brews" is where Delete is.
+- What others think of a brew is on its page, a line each, never on the list.
+- Starting values come from brews made by the person. A joined one shows on the dial but doesn't count. For a coffee they never brewed, everyone's count.
+- The month's cost counts everyone's brews (the user: "all but make it a setting somewhere").
+
 ## 7. Server and backup
 
 - A server you host on your NAS, run with Docker.
 - The phone keeps a full copy and works fully without the server. It syncs when it can reach it.
 - Away from home, the phone reaches it through your VPN, so nothing is opened to the internet.
 - Built 26 Dec: the phone sends everything it keeps whenever something changed and the server can be reached, and again when the app is opened. The server holds the newest copy and earlier ones by date (the last 20, one a day for a month, one a month for good).
-- If the server has data this phone doesn't know, nothing is overwritten: Settings, Server asks which one to keep. A new phone restores that way. What was on the phone before is kept in a file.
+- If the phone and the server never had a copy in common and both have data, nothing is overwritten: Settings, Server asks which one to keep. An empty phone takes what the server has. What was on the phone before a choice is kept in a file.
 - Until version 1.0 nothing is converted (26 Dec, the user): when what's stored changes, the app starts empty and older copies can't be read. The server's copy is never replaced without asking then.
-- One phone writes at a time; two phones aren't merged. (proposed)
+- Several phones (27 Dec, the user: "One household shared coffee"). Each remembers the last copy it had in common with the server. If both have changed since, the phone puts the changes together, field by field; the later one wins when it's the same field. Grams taken from one bag on two phones both count. What's thrown away on one phone and brewed on the other stays. Not during a brew or a split. While the app is open it asks the server every 5 seconds whether there's something new.
 - No password, because it's only reachable at home and through the VPN. (proposed)
 - The server asks the model to read websites and bags; camera and page text are collected on the phone.
 

@@ -71,10 +71,12 @@ fun List<Bag>.inOrder() = sortedWith(compareByDescending<Bag> { it.startTenths }
     T(title, TITLE, weight = W6, height = 1.2, spacing = -.01, modifier = Modifier.asTitle()); Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = right)
 }
 /** Without [onBack] there's only what's on the right. */
-@Composable fun BackBar(onBack: (() -> Unit)?, right: String? = null, onRight: () -> Unit = {}) = Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-    if (onBack == null) Spacer(Modifier) else Box(Modifier.height(58.dp).widthIn(90.dp).tap("Back", onClick = onBack), Alignment.CenterStart) { T("← Back", 17, weight = W5) }
-    if (right != null) Box(Modifier.height(58.dp).widthIn(70.dp).tap(onClick = onRight), Alignment.CenterEnd) { T(right, 17, weight = W5) }
+@Composable fun BackBar(onBack: (() -> Unit)?, right: String? = null, onRight: () -> Unit = {}) = BackBar(onBack, right, true, onRight)
+@Composable fun BackBar(onBack: (() -> Unit)?, right: String?, /** What's on the right can be tapped. */ can: Boolean, onRight: () -> Unit) = Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+    if (onBack == null) Spacer(Modifier) else GoBack(onBack)
+    if (right != null) Box(Modifier.height(58.dp).widthIn(70.dp).tap(enabled = can, onClick = onRight), Alignment.CenterEnd) { T(right, 17, if (can) C.ink else C.off, W5) }
 }
+@Composable fun GoBack(onBack: () -> Unit) = Box(Modifier.height(58.dp).widthIn(90.dp).tap("Back", onClick = onBack), Alignment.CenterStart) { T("← Back", 17, weight = W5) }
 /** What a page is about, as large everywhere. */
 @Composable fun Title(s: String, modifier: Modifier = Modifier, below: Dp = 14.dp) = T(s, TITLE, weight = W6, height = 1.14, modifier = modifier.padding(top = 2.dp, bottom = below).asTitle())
 const val TITLE = 27

@@ -63,9 +63,9 @@ class MainActivity : ComponentActivity() {
     }
     override fun onPause() { super.onPause(); adapter?.disableReaderMode(this) }
     /** Nothing keeps the scale awake when the app isn't in use. */
-    override fun onStop() { super.onStop(); if (!isChangingConfigurations) rest() }
+    override fun onStop() { super.onStop(); app.server.shown.value = false; if (!isChangingConfigurations) rest() }
     private fun rest() { if (app.holder.brew.value?.live != true && app.tea.tea.value?.pouring != true) { app.scale.disconnect(); app.thermometer.disconnect() } }
-    override fun onStart() { super.onStart(); app.server.retry(); app.scale.need.resume(); app.thermometer.need.resume() }
+    override fun onStart() { super.onStart(); app.server.shown.value = true; app.server.retry(); app.scale.need.resume(); app.thermometer.need.resume() }
 
     private fun ready() {
         val need = (BleWire.PERMISSIONS + android.Manifest.permission.POST_NOTIFICATIONS).filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }

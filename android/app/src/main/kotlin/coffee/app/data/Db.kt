@@ -67,8 +67,15 @@ data class BrewRow(
     val strength: Int, val mixed: Int?, val leftover: Boolean, val target: Int, val kettle: Int?,
     val seconds: Double, val tenths: Int, val atLeast: Boolean, val pours: List<Poured>,
     val ageDays: Int?, val wasFrozen: Boolean,
-    val rating: Rating? = null, /** Ids of [TasteWord]. */ val words: List<Long> = emptyList(), val note: String = "",
+    /** What the [Person] who made it thinks. */ val rating: Rating? = null, /** Ids of [TasteWord]. */ val words: List<Long> = emptyList(), val note: String = "", val by: Long = Person.FIRST,
 )
+
+/** What someone else who had a brew thinks of it. */
+@Serializable @Entity(primaryKeys = ["brewId", "person"], foreignKeys = [ForeignKey(BrewRow::class, ["id"], ["brewId"], onDelete = ForeignKey.CASCADE)])
+data class Review(val brewId: Long, val person: Long, val rating: Rating, val words: List<Long> = emptyList(), val note: String = "")
+
+/** Someone in the household, with what's set for them on whichever phone they use. The first one is there from the start and has no [name] until there's a server. */
+@Serializable @Entity data class Person(@PrimaryKey val id: Long, val name: String = "", val motion: Boolean = true, val reminderMin: Int? = 10, val everyone: Boolean = true) { companion object { const val FIRST = 1L } }
 
 /** Which bag gave how much to a brew. [finished]: it was empty after that. */
 @Serializable @Entity(primaryKeys = ["brewId", "bagId"], indices = [Index("bagId")], foreignKeys = [
@@ -110,6 +117,8 @@ class Converters {
     @Query("select * from ProfileRow order by position, id") fun profiles(): Flow<List<ProfileRow>>
     @Query("select * from TasteWord order by position, id") fun words(): Flow<List<TasteWord>>
     @Query("select * from SettingRow") fun settings(): Flow<List<SettingRow>>
+    @Query("select * from Person") fun people(): Flow<List<Person>>
+    @Query("select * from Review order by brewId, person") fun reviews(): Flow<List<Review>>
 
     @Query("select * from DrawRow") fun drawn(): Flow<List<DrawRow>>
     @Query("select * from DrawRow") suspend fun draws(): List<DrawRow>
@@ -130,7 +139,9 @@ class Converters {
     @Query("update BrewRow set coffeeId = :to where coffeeId = :from") suspend fun moveBrews(from: Long, to: Long)
     @Query("delete from ProfileRow") suspend fun dropProfiles()
     @Query("delete from TasteWord") suspend fun dropWords()
-    @Query("delete from SettingRow") suspend fun dropSettings()
+    @Query("delete from SettingRow where name = :name") suspend fun dropSetting(name: String)
+    @Query("delete from Person") suspend fun dropPeople()
+    @Query("delete from Review where brewId = :brew and person = :person") suspend fun dropReview(brew: Long, person: Long)
 
     @Query("select * from Purchase where id = :id") suspend fun purchase(id: Long): Purchase?
     @Query("select * from BagRow where id = :id") suspend fun bag(id: Long): BagRow?
@@ -138,6 +149,8 @@ class Converters {
     @Query("select * from Coffee where name = :name collate nocase limit 1") suspend fun named(name: String): Coffee?
     @Query("select * from Coffee where id = :id") suspend fun coffee(id: Long): Coffee?
     @Query("select * from BrewRow where id = :id") suspend fun brew(id: Long): BrewRow?
+    @Query("select * from Review where brewId = :brew and person = :person") suspend fun review(brew: Long, person: Long): Review?
+    @Query("select value from SettingRow where name = :name") suspend fun setting(name: String): String?
     @Query("select id from BrewRow where mixed is not null order by at desc limit 1") suspend fun mixedLast(): Long?
     @Query("select * from ProfileRow where id = :id") suspend fun profile(id: Long): ProfileRow?
     @Query("select count(*) from ProfileRow") suspend fun profileCount(): Int
@@ -155,11 +168,13 @@ class Converters {
     @Update suspend fun set(b: BrewRow)
     @Update suspend fun set(p: ProfileRow)
     @Upsert suspend fun set(s: SettingRow)
+    @Upsert suspend fun set(p: Person)
+    @Upsert suspend fun set(r: Review)
     @Upsert suspend fun set(w: List<TasteWord>)
     @Query("delete from ProfileRow where id = :id") suspend fun dropProfile(id: Long)
 }
 
 /** Until 1.0 another version starts empty, nothing is converted. */
-@Database(entities = [Coffee::class, Purchase::class, BagRow::class, BrewRow::class, DrawRow::class, RecordRow::class, ProfileRow::class, SettingRow::class, TasteWord::class], version = 8, exportSchema = false)
+@Database(entities = [Coffee::class, Purchase::class, BagRow::class, BrewRow::class, DrawRow::class, RecordRow::class, ProfileRow::class, SettingRow::class, TasteWord::class, Person::class, Review::class], version = 9, exportSchema = false)
 @TypeConverters(Converters::class)
 abstract class Db : RoomDatabase() { abstract fun rows(): Rows }

@@ -27,7 +27,7 @@ class ServerLine(val address: String, val state: Sync, val today: LocalDate, val
 private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp to "1.3.0, 1.3.1, 1.3.2, 1.4.0", Grinder.C40 to "23, 24, 25", Grinder.KUltra to "7.4, 7.5, 7.6", Grinder.Encore to "21, 22, 23", Grinder.K6 to "89, 90, 91")
 
 /** One box per group, a line per setting. A tap folds the setting out in place, one at a time. */
-@Composable fun SettingsPage(lib: Library, scale: Device, thermometer: Device, server: ServerLine, room: Dp, set: ((Settings) -> Settings) -> Unit, profile: (Long) -> Unit, newProfile: () -> Unit, words: () -> Unit, currency: () -> Unit) = Column(Modifier.fillMaxSize()) {
+@Composable fun SettingsPage(lib: Library, scale: Device, thermometer: Device, server: ServerLine, room: Dp, set: ((Settings) -> Settings) -> Unit, profile: (Long) -> Unit, newProfile: () -> Unit, words: () -> Unit, currency: () -> Unit, person: () -> Unit) = Column(Modifier.fillMaxSize()) {
     var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }; val s = lib.settings
     TopBar("Settings")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 18.dp + room).imePadding()) {
@@ -55,6 +55,8 @@ private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp t
         head("App"); Column(box) {
             Switch("Animations", R.drawable.ic_set_motion, s.motion) { set { it.copy(motion = !it.motion) } }
             Rule(C.seam); OpensOut("currency", C.tile, Modifier.fillMaxWidth().tap(onClick = currency)) { SetRow("Currency", { icon(R.drawable.ic_set_money) }) { text(s.currency); Ic(R.drawable.ic_right, 20, C.mut) } }
+            if (lib.others.isNotEmpty()) { Rule(C.seam); Switch("Month’s cost for everyone", R.drawable.ic_people, s.everyone) { set { it.copy(everyone = !it.everyone) } } }
+            if (!lib.nobody) { Rule(C.seam); SetRow("This phone", { icon(R.drawable.ic_set_phone) }, Modifier.tap(onClick = person)) { text(lib.name(lib.who)); Ic(R.drawable.ic_right, 20, C.mut) } }
             line("Server", { icon(R.drawable.ic_set_server) }, { ServerState(server) }) { ServerBody(server) }
         }
     }
@@ -70,6 +72,17 @@ private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp t
                 Row(Modifier.fillMaxWidth().heightIn(54.dp).tap(selected = c == now) { set(c) }.padding(vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { T(name, 17, weight = if (c == now) W6 else W5, modifier = Modifier.weight(1f), height = 1.15); T(c, 16, C.label, font = Mono, lines = 1); Box(Modifier.size(20.dp).then(if (c == now) Modifier.background(C.ink, CircleShape).drawBehind { tick(C.dark) } else Modifier)) }
             } }
         }
+    }
+}
+/** Asked once there's a server, and to see or change in the settings, then with [back]. */
+@Composable fun WhosePage(lib: Library, back: (() -> Unit)?, pick: (Long) -> Unit, new: (String) -> Unit, rename: (String) -> Unit) = Column(Modifier.fillMaxSize().imePadding()) { val l = lib.people.filter { it.name.isNotEmpty() }
+    if (back != null) BackBar(back) else Spacer(Modifier.height(58.dp))
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 24.dp)) { Title("Whose phone is this?", below = 16.dp)
+        if (l.isNotEmpty()) { Column(Modifier.fillMaxWidth().background(C.tile, RoundedCornerShape(18.dp)).padding(horizontal = 15.dp, vertical = 4.dp)) { l.forEachIndexed { i, p -> val on = back != null && p.id == lib.who; if (i > 0) Rule()
+            Row(Modifier.fillMaxWidth().heightIn(58.dp).tap(selected = on) { pick(p.id) }.padding(vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { T(p.name, 18, weight = if (on) W6 else W5, modifier = Modifier.weight(1f)); Box(Modifier.size(20.dp).then(if (on) Modifier.background(C.ink, CircleShape).drawBehind { tick(C.dark) } else Modifier)) }
+        } }; T("Someone new", 21, weight = W6, modifier = Modifier.padding(top = 24.dp).asTitle()) }
+        WordInput("Name", 16, onAdd = new)
+        if (back != null) { T("Correct the name", 21, weight = W6, modifier = Modifier.padding(top = 24.dp).asTitle()); Field("Name", lib.name(lib.who), most = 16, last = true, onChange = rename) }
     }
 }
 /** A line of a box: what it is, and on the right how it is. */

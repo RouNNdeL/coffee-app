@@ -32,7 +32,7 @@ private val ORDER = listOf(Page.Coffees, Page.Purchases, Page.Brews, Page.Scale,
 /** [deep] grows out of something on [from]: a coffee out of its card, a brew out of its row. */
 /** The coffees and the purchases are under the same titles, which stay where they are. */
 private val HOME = setOf(Page.Coffees, Page.Purchases)
-private fun grows(deep: Page, from: Page) = when (deep) { is Page.One -> from is Page.Coffees || from is Page.Archive; is Page.Brew -> from is Page.Brews || from is Page.One; is Page.Archive -> from is Page.Coffees; is Page.Pours, is Page.Words, is Page.Currency -> from is Page.Settings; else -> false }
+private fun grows(deep: Page, from: Page) = when (deep) { is Page.One -> from is Page.Coffees || from is Page.Archive; is Page.Brew -> from is Page.Brews || from is Page.One || from is Page.Theirs; is Page.Archive -> from is Page.Coffees; is Page.Pours, is Page.Words, is Page.Currency -> from is Page.Settings; else -> false }
 /** What grows does so over a page that fades. Tabs go sideways in their order. All others come in from the right over the page before, and leave to the right on the way back. */
 private fun change(moves: Boolean, from: Pair<Int, Page>, to: Pair<Int, Page>): ContentTransform {
     val (d0, a) = from; val (d1, b) = to; val t = tween<IntOffset>(TIME, easing = FastOutSlowInEasing); val top = d1.toFloat()

@@ -31,14 +31,26 @@ class RepoTest {
         Brew(c, "Kenya Kiambu", bag, Brewer.V60, Grinder.Ode2, Profile.defaults[0], 16, 60, 93, step = Step.Done, parts = parts, weighed = parts.sumOf { it.tenths }, dose = parts.sumOf { it.tenths } - 5,
             mixed = Mixed(2350, 63), kettleAt = kettle, track = Track(phase = Phase.Ended, t0 = 1, starts = listOf(0.0, 35.0), stops = listOf(9.0, 45.0), totals = listOf(46.0, 90.0), ended = Ended(120.0, 900, false)))
 
-    @Test fun `what another version saved is gone, and that's told`() = runBlocking {
+    @Test fun `what another version saved is gone`() = runBlocking {
         val c = RuntimeEnvironment.getApplication(); android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(c.getDatabasePath("old.db").apply { parentFile!!.mkdirs() }, null).use { it.execSQL("create table Coffee(id integer primary key, name text)"); it.execSQL("insert into Coffee values(1, 'Kenya')"); it.version = 4 }
-        var told = 0; repeat(2) { val now = Repo.open(c, "old.db") { told++ }; try { if (it == 0) assertEquals(0, now.copy().coffees.size) else assertEquals("Brazil", now.copy().coffees.single().name); if (it == 0) now.rows().add(Coffee(name = "Brazil")) } finally { now.close() } }
-        assertEquals("only the first time", 1, told); c.deleteDatabase("old.db"); Unit
+        repeat(2) { val now = Repo.open(c, "old.db"); try { if (it == 0) assertEquals(0, now.copy().coffees.size) else assertEquals("Brazil", now.copy().coffees.single().name); if (it == 0) now.rows().add(Coffee(name = "Brazil")) } finally { now.close() } }
+        c.deleteDatabase("old.db"); Unit
     }
     @Test fun `only a copy from this version is read`() { val c = Copy(coffees = listOf(Coffee(4, "Kenya")), purchases = listOf(Purchase(2, 4, 2500, 3, day, shop = "Kofio")), bags = emptyList(), brews = emptyList(), draws = emptyList(), profiles = emptyList(), words = TasteWord.PRESETS, settings = emptyList()); val s = json.encodeToString(Copy.serializer(), c); assertEquals(c, Copy.read(s))
-        listOf("[]", "{}", "{\"format\":1}", "x", s.replace("\"format\":5", "\"format\":2"), s.replace("\"format\":5", "\"format\":4")).forEach { try { Copy.read(it); fail(it) } catch (_: IllegalArgumentException) { } }
+        listOf("[]", "{}", "{\"format\":1}", "x", s.replace("\"format\":6", "\"format\":4"), s.replace("\"format\":6", "\"format\":7")).forEach { try { Copy.read(it); fail(it) } catch (_: IllegalArgumentException) { } }
     }
+    @Test fun `someone else's brews, and joining one`() = run { repo.prepare(); val c = kenya(); val b = bagOf(c).id; val own = repo.save(brew(c, b)); repo.rate(own.id, Rating.OK); repo.belongsTo("Ola"); repo.belongsTo("Maja")
+        val m = lib { it.name(it.who) == "Maja" }; assertEquals("what was there is the first one's", 0, m.brews.size); assertEquals(1, m.others.size); assertEquals(1, m.all.size)
+        assertEquals("never brewed it: from the other one's", 90 + 3, m.start(c)!!.target)
+        val hers = repo.save(brew(c, b, kettle = 80)); repo.join(hers.id, Rating.Bad, emptyList(), ""); assertTrue("not one's own", lib { it.brews.size == 1 }.opinions(hers.id, 0).isEmpty())
+        repo.join(own.id, Rating.Great, listOf(1), "mm"); val j = lib { it.brews.size == 2 }; j.brews.first { it.id == own.id }.let { assertEquals(Rating.Great, it.rating); assertEquals(listOf(1L), it.words); assertEquals(1L, it.by) }
+        assertEquals("the one who made it keeps theirs", Rating.OK, j.all.first { it.id == own.id }.rating); assertEquals(listOf(Rating.OK), j.opinions(own.id, j.who).map { it.rating })
+        repo.rate(own.id, Rating.Bad); repo.word(own.id, "Soapy"); repo.taste(own.id, lib { l -> l.brews.any { it.rating == Rating.Bad && it.words.size == 2 } }.brews.first { it.id == own.id }.words, "no"); assertEquals("no", lib { l -> l.brews.any { it.note == "no" } }.opinions(own.id, 1).single().note)
+        val ola = lib().seenBy(1); assertEquals(listOf(own.id), ola.brews.map { it.id }); assertEquals(Rating.OK, ola.brews[0].rating); assertEquals(1, ola.coffee(c)!!.brews.size)
+        repo.settings { it.copy(motion = false, everyone = false) }; repo.belongsTo(1); assertTrue(lib { it.who == 1L }.settings.motion); repo.belongsTo("maja"); assertFalse(lib { it.who != 1L }.settings.motion); assertEquals(2, lib().people.size)
+        repo.rename("Maya"); lib { it.name(it.who) == "Maya" }; repo.leave(own.id); assertEquals(listOf(hers.id), lib { it.brews.size == 1 }.brews.map { it.id }); assertEquals(2, lib().all.size); repo.deleteCoffee(c); lib { it.all.isEmpty() }; Unit
+    }
+    @Test fun `numbers go up`() { val l = List(1000) { Ids.next(5) } + Ids.next(6); assertEquals(l.sorted(), l); assertEquals(l.size, l.toSet().size) }
     @Test fun `a month costs what was drunk`() = run {
         val c = repo.addCoffee(Coffee(name = "Kenya"), 2500, null, null, "72 PLN")!!; val large = bagOf(c); val buy = large.purchase; assertEquals(7200, lib().paid(large.id).price!!.cents); val small = repo.split(large.id, 500, null)!!; val again = repo.split(small, 100, null)!!; repo.takeOut(small)
         val free = repo.addBag(c, 2000, null, null); val a = repo.save(brew(c, large.id)); val b = repo.save(brew(c, small)); val x = repo.save(brew(c, free))
@@ -177,6 +189,6 @@ class RepoTest {
     }
     @Test fun `settings are kept`() = run {
         repo.settings { it.copy(extraG = 20, reminderMin = null, grinders = listOf(Grinder.K6)) }
-        lib { it.settings.extraG == 20 }.settings.run { assertNull(reminderMin); assertEquals(listOf(Grinder.K6), grinders) }
+        lib { it.settings.extraG == 20 && it.settings.reminderMin == null }.settings.run { assertNull(reminderMin); assertEquals(listOf(Grinder.K6), grinders) }
     }
 }
