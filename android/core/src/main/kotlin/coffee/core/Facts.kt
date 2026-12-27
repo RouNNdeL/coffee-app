@@ -101,9 +101,9 @@ object Facts {
     fun fix(i: Info, s: String, country: String = ""): String? = when (i) {
         Info.Country -> country(s); Info.Process -> process(s); Info.RoastedFor -> roast(s); Info.Variety -> varieties(s).joinToString().ifEmpty { null }; Info.Region -> region(s, country)
         Info.Altitude -> altitude(s); Info.Score -> score(s); Info.Harvest -> harvest(s); Info.Taste -> Label.tidyList(s).ifBlank { null }; Info.Weight -> s.trim().toIntOrNull()?.takeIf { it in 50..3000 }?.toString()
-        Info.Date -> runCatching { java.time.LocalDate.parse(s.trim()).toString() }.getOrNull(); Info.Decaf -> s.trim().ifEmpty { null }?.let { "Decaf" }; Info.Name, Info.Farm, Info.Roaster -> Label.tidy(s).ifBlank { null }
+        Info.Price -> Money.read(s); Info.Date -> runCatching { java.time.LocalDate.parse(s.trim()).toString() }.getOrNull(); Info.Decaf -> s.trim().ifEmpty { null }?.let { "Decaf" }; Info.Name, Info.Farm, Info.Roaster -> Label.tidy(s).ifBlank { null }
     }
-    /** For people: metres with their unit. */
-    fun shown(i: Info, v: String) = if (i == Info.Altitude) metres(v).joinToString("–") { "%,d".format(java.util.Locale.US, it) }.let { if (it.isEmpty()) "" else "$it m" } else v
+    /** For people: metres and money with their unit. */
+    fun shown(i: Info, v: String) = if (i == Info.Price) "${v.substringBefore(' ')} ${Money.sign(v.substringAfter(' ', ""))}" else if (i == Info.Altitude) metres(v).joinToString("–") { "%,d".format(java.util.Locale.US, it) }.let { if (it.isEmpty()) "" else "$it m" } else v
     internal fun near(metres: Int, feet: Int) = abs(feet * .3048 - metres) < 30
 }

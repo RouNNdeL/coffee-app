@@ -27,12 +27,15 @@ fun checked(told: Map<Info, Told>, ask: Ask): Map<Info, String> {
     val today = LocalDate.parse(ask.today); val page = Seen2(ask.text); val bag = Seen2(ask.bag.joinToString("\n")); val country = told[Info.Country]?.let { Facts.country(it.value) }.orEmpty()
     return told.mapNotNull { (i, t) ->
         val v = Facts.fix(i, t.value, country)?.takeIf { it.length <= if (i == Info.Taste || i == Info.Variety) 160 else 80 } ?: return@mapNotNull null; val from = if (i == Info.Date) bag else page
-        val fits = from.holds(t.quote) && when (i) { Info.Date -> LocalDate.parse(v).let { it <= today && it > today.minusYears(2) }; Info.Score -> v.split('.').all { it in from.numbers }
+        val fits = from.holds(t.quote) && when (i) { Info.Date -> LocalDate.parse(v).let { it <= today && it > today.minusYears(2) }; Info.Score -> v.split('.').all { it in from.numbers }; Info.Price -> Money.cents(v) in from.amounts
             Info.Altitude -> Facts.metres(v).all { m -> "$m" in from.numbers || from.numbers.any { n -> n.length in 4..5 && Facts.near(m, n.toInt()) } }; else -> true }
         if (fits) i to v else null
     }.toMap()
 }
-private class Seen2(text: String) {
+private class Seen2(private val text: String) {
     private val words = Label.words(text).toSet(); val numbers = Regex("\\d+").findAll(text.replace(Regex("(?<=\\d)[ .,'\u00a0](?=\\d{3}\\b)"), "") + " " + text).map { it.value }.toSet()
+    /** What could be a price, in hundredths. */
+    val amounts by lazy { AMOUNT.findAll(text).mapNotNull { Money.cents(it.value) }.toSet() }
     fun holds(quote: String): Boolean { val w = Label.words(quote); return w.isNotEmpty() && w.count { it in words } >= w.size * .8 }
+    private companion object { val AMOUNT = Regex("(?<!\\d)(?:\\d{1,3}(?:[ .,'’\u00a0\u202f]\\d{3})+|\\d+)(?:[.,]\\d{1,2})?(?!\\d)") }
 }

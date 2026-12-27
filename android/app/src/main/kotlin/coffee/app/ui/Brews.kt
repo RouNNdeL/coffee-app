@@ -33,7 +33,7 @@ private fun Library.hits(f: Filters) = brews.filter { f.fits(it, coffee(it.coffe
         @Composable fun one(s: String, n: Filters) = Row(Modifier.background(C.ink, RoundedCornerShape(11.dp)).tap("Without $s") { set(n) }.padding(12.dp, 7.dp, 10.dp, 7.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { T(s, 15, C.dark, W5); Ic(R.drawable.ic_cross, 13, C.dark) }
         f.brewers.forEach { one(it.title, f.copy(brewers = f.brewers - it)) }; f.grinders.forEach { one(it.title, f.copy(grinders = f.grinders - it)) }; f.countries.forEach { one(it, f.copy(countries = f.countries - it)) }
     }
-    val l = remember(lib, f, today) { lines(lib.hits(f), lib.coffees.associate { it.coffee.id to it.coffee.name }, today, false) }
+    val l = remember(lib, f, today) { lines(lib.hits(f), lib.coffees.associate { it.coffee.id to it.coffee.name }, today, false, Money.sign(lib.settings.currency), lib::cost) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp, 0.dp, 18.dp, 18.dp + room)) {
         if (l.isEmpty() && lib.loaded) item { T("No brews", 19, C.mut, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 90.dp)) }
         items(l, { it.key }, { it::class }) { LineView(it, today, coffee, brew) }

@@ -24,7 +24,7 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
         val bags = g.groupBy { it.coffeeId }; val brews = b.groupBy { it.coffeeId }
         Library(c.map { CoffeeView(it, bags[it.id].orEmpty().map(BagRow::bag), brews[it.id].orEmpty()) }, b,
             p.map { Profile(it.id, it.pours) }, s.settings(), loaded = true)
-    }.combine(rows.words()) { l, w -> l.copy(words = w) }.stateIn(scope, SharingStarted.Eagerly, Library())
+    }.combine(rows.words()) { l, w -> l.copy(words = w) }.combine(rows.drawn()) { l, d -> l.copy(draws = d.groupBy { it.brewId }) }.stateIn(scope, SharingStarted.Eagerly, Library())
 
     /** The profiles and taste words the app starts with. Only on the very first start: deleted ones stay deleted. */
     suspend fun prepare() = db.withTransaction {
@@ -42,11 +42,11 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     // coffees and bags
 
     /** A new coffee with its first bag. Null if there's one of that name already. */
-    suspend fun addCoffee(c: Coffee, startTenths: Int, roasted: LocalDate?, tag: String?): Long? = db.withTransaction {
-        if (rows.named(c.name) != null) null else rows.add(c.copy(id = 0)).also { addBag(it, startTenths, roasted, tag) }
+    suspend fun addCoffee(c: Coffee, startTenths: Int, roasted: LocalDate?, tag: String?, price: String = ""): Long? = db.withTransaction {
+        if (rows.named(c.name) != null) null else rows.add(c.copy(id = 0)).also { addBag(it, startTenths, roasted, tag, price) }
     }
-    suspend fun addBag(coffeeId: Long, startTenths: Int, roasted: LocalDate?, tag: String?): Long = db.withTransaction {
-        freeTag(tag); rows.add(BagRow(coffeeId = coffeeId, startTenths = startTenths, roasted = roasted, tag = tag, lastUsed = now()))
+    suspend fun addBag(coffeeId: Long, startTenths: Int, roasted: LocalDate?, tag: String?, price: String = ""): Long = db.withTransaction {
+        freeTag(tag); rows.add(BagRow(coffeeId = coffeeId, startTenths = startTenths, roasted = roasted, tag = tag, lastUsed = now(), price = Price.of(price, today())))
     }
     /** The page a coffee was read from. A newer one takes its place. */
     suspend fun website(coffeeId: Long, url: String) = db.withTransaction { rows.coffee(coffeeId)?.let { rows.set(it.copy(website = url)) } }
@@ -56,6 +56,10 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
         if (c.name.isBlank() || other != null && other.id != c.id) false else { rows.set(c); true }
     }
     suspend fun roasted(bagId: Long, day: LocalDate?) = bag(bagId) { it.copy(roasted = day) }
+    /** [text]: "18.50 EUR", or empty for none. */
+    suspend fun price(bagId: Long, text: String) = bag(bagId) { b -> b.copy(price = b.price?.with(text, today()) ?: Price.of(text, today())) }
+    /** What the currency it was paid in was worth in [to]. Not if the price has changed since. */
+    suspend fun rate(bagId: Long, p: Price, to: String, rate: Double) = bag(bagId) { b -> if (b.price?.currency == p.currency && b.price.day == p.day) b.copy(price = b.price.copy(to = to, rate = rate)) else b }
     suspend fun pick(bagId: Long) = bag(bagId) { it.copy(lastUsed = now()) }
     suspend fun takeOut(bagId: Long) = bag(bagId) { if (it.frozen != null && it.thawed == null) it.copy(thawed = today(), lastUsed = now()) else it }
     suspend fun empty(bagId: Long) = bag(bagId) { it.copy(emptied = today(), lastUsed = now()) }
@@ -67,7 +71,7 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     suspend fun split(fromBag: Long, tenths: Int, tag: String?): Long? = db.withTransaction {
         val b = rows.bag(fromBag) ?: return@withTransaction null
         freeTag(tag); rows.set(b.copy(usedTenths = b.usedTenths + tenths))
-        rows.add(BagRow(coffeeId = b.coffeeId, startTenths = tenths, roasted = b.roasted, frozen = today(), tag = tag))
+        rows.add(BagRow(coffeeId = b.coffeeId, startTenths = tenths, roasted = b.roasted, frozen = today(), tag = tag, source = b.source ?: b.id))
     }
     /** Tags are used again: the bag that had this one lets go of it. */
     private suspend fun freeTag(tag: String?) { if (tag != null) rows.tagged(tag)?.let { rows.set(it.copy(tag = null)) } }

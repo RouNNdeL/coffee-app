@@ -30,7 +30,7 @@ import java.time.*
     @Serializable data class One(val id: Long, val look: Long? = null) : Page
     @Serializable data class Edit(val id: Long) : Page
     @Serializable data class Brew(val id: Long, val edit: Boolean = false) : Page
-    @Serializable data class Pours(val id: Long) : Page; @Serializable data object Words : Page
+    @Serializable data class Pours(val id: Long) : Page; @Serializable data object Words : Page; @Serializable data object Currency : Page
     @Serializable data object Flow : Page; @Serializable data class New(val tag: String? = null, val link: String? = null) : Page; @Serializable data object Split : Page
 }
 private val TABS = setOf(Page.Coffees, Page.Brews, Page.Scale, Page.Settings)
@@ -110,11 +110,12 @@ private fun place(depth: Int, p: Page) = "$depth $p"
                 Page.Brews -> BrewsPage(lib, filters, day, room, { filters = it }, { nav.go(Page.Filter) }, { nav.go(Page.One(it)) }) { nav.go(Page.Brew(it)) }
                 Page.Filter -> FilterPage(lib, filters, { filters = it }, nav::back)
                 Page.Settings -> { val sb by k.scale.battery.collectAsState(); val tb by k.thermometer.battery.collectAsState(); val tl by k.thermometer.link.collectAsState(); val sync by k.server.state.collectAsState(); val at by k.server.address.collectAsState()
-                    SettingsPage(lib, Device("Timemore Dot", link, sb) { if (it) { k.ready(); k.scale.connect() } else k.scale.disconnect() }, Device("Deiss TMWR1516U", tl, tb) { if (it) { k.ready(); k.thermometer.connect() } else k.thermometer.disconnect() }, ServerLine(at, sync, day, running, k.server::connect, k.server::disconnect, { k.server.keepPhone() }, { k.server.takeServer() }, { k.server.retry() }), room, { f -> launch { k.repo.settings(f) } }, { nav.go(Page.Pours(it)) }, { launch { nav.go(Page.Pours(k.repo.saveProfile(Profile(0, listOf(Pour(3.0, 30), Pour(15.0, 90)))))) } }) { nav.go(Page.Words) } }
+                    SettingsPage(lib, Device("Timemore Dot", link, sb) { if (it) { k.ready(); k.scale.connect() } else k.scale.disconnect() }, Device("Deiss TMWR1516U", tl, tb) { if (it) { k.ready(); k.thermometer.connect() } else k.thermometer.disconnect() }, ServerLine(at, sync, day, running, k.server::connect, k.server::disconnect, { k.server.keepPhone() }, { k.server.takeServer() }, { k.server.retry() }), room, { f -> launch { k.repo.settings(f) } }, { nav.go(Page.Pours(it)) }, { launch { nav.go(Page.Pours(k.repo.saveProfile(Profile(0, listOf(Pour(3.0, 30), Pour(15.0, 90)))))) } }, { nav.go(Page.Words) }) { nav.go(Page.Currency) } }
                 Page.Scale -> ScaleTab(k, link, room, running) { stop = true }
+                Page.Currency -> CurrencyPage(lib.settings.currency, nav::back) { c -> launch { k.repo.settings { it.copy(currency = c) } }; nav.back() }
                 Page.Words -> if (lib.loaded) WordsPage(lib.words, nav::back) { launch { k.repo.words(it) } }
                 is Page.Pours -> lib.profiles.find { it.id == page.id }?.let { p -> ProfilePage(p, lib.profiles.size == 1, nav::back, { launch { k.repo.saveProfile(it) } }) { launch { k.repo.deleteProfile(p.id)?.let { row -> nav.back(); notice = Notice("Deleted ${p.name}", "Undo") { launch { k.repo.restore(row) } } } } } }
-                is Page.One -> lib.coffee(page.id)?.let { v -> CoffeePage(v, lib.latest?.coffee?.id == v.coffee.id, page.look, day, room, object : CoffeeActions {
+                is Page.One -> lib.coffee(page.id)?.let { v -> CoffeePage(v, lib.latest?.coffee?.id == v.coffee.id, page.look, day, lib.settings.currency, room, object : CoffeeActions {
                     override fun back() = nav.back(); override fun edit() = nav.go(Page.Edit(page.id)); override fun brew() = brewNow(page.id)
                     override fun split(b: Bag): Boolean { if (running) stop = true else { k.ready(); k.tea.giveWay(); k.splitter.start(b); nav.go(Page.Split) }; return !running }
                     override fun takeOut(b: Bag) = launch { k.repo.takeOut(b.id) }; override fun pick(b: Bag) = launch { k.repo.pick(b.id) }; override fun openBrew(id: Long) = nav.go(Page.Brew(id))
@@ -234,11 +235,12 @@ private class Reads(private val k: Kitchen, private val day: LocalDate, lib: Lib
 }
 /** Correcting a coffee. A bag or a website can be read for what's missing; what's there already stays. */
 @Composable private fun EditCoffee(k: Kitchen, nav: Nav, lib: Library, day: LocalDate, v: CoffeeView, inUse: Long?) {
-    var c by remember { mutableStateOf(v.coffee) }; var taken by remember { mutableStateOf(false) }; var filled by remember { mutableStateOf<Filled?>(null) }; val main by rememberUpdatedState(v.main)
+    var c by remember { mutableStateOf(v.coffee) }; var taken by remember { mutableStateOf(false) }; var filled by remember { mutableStateOf<Filled?>(null) }; val main by rememberUpdatedState(v.main); val paid by rememberUpdatedState(v.purchase)
     var step by remember { mutableStateOf<Add?>(null) }; var link by remember { mutableStateOf("") }; var web by remember { mutableStateOf(emptyMap<Info, String>()) }; var scans by remember { mutableIntStateOf(0) }
     val io = rememberCoroutineScope(); var reads by remember { mutableStateOf(Reads(k, day, lib, io)) }
     fun save(n: Coffee) { c = n; k.scope.launch { taken = !k.repo.edit(n) && n.name.isNotBlank() } }
     fun roasted(b: Bag, d: LocalDate?) { k.scope.launch { k.repo.roasted(b.id, d) } }
+    fun price(b: Bag, text: String) { k.scope.launch { k.repo.price(b.id, text) } }
     /** Whatever was read and not used is forgotten. */
     fun forget() { reads.stop(); reads = Reads(k, day, lib, io); web = emptyMap() }
     fun back() { forget(); step = null }
@@ -246,6 +248,7 @@ private class Reads(private val k: Kitchen, private val day: LocalDate, lib: Lib
         val found = reads.reader.over(web); val page = reads.site?.url?.let(::kept).orEmpty(); val old = c; var n = old.filled(found); val site = old.website.isEmpty() && page.isNotEmpty(); if (site) n = n.copy(website = page)
         val new = Info.entries.filter { old.fact(it).isEmpty() && n.fact(it).isNotEmpty() }.toMutableSet(); val b = main; val d = found[Info.Date]?.let(LocalDate::parse)
         if (b != null && b.roasted == null && d != null && Info.Date !in filled?.facts.orEmpty()) { roasted(b, d); new += Info.Date }
+        val bag = paid; val cost = bag?.let { found.priceFor(wholeGrams(it.startTenths), web) }; if (bag != null && bag.price == null && cost != null && Info.Price !in filled?.facts.orEmpty()) { price(bag, cost); new += Info.Price }
         if (n != old) save(n); filled = Filled(filled?.facts.orEmpty() + new, filled?.website == true || site)
     }
     fun ask(page: Site?) { if (page != null && reads.site.let { it != null && it.url != page.url }) web = emptyMap(); reads.ask(page) { web = web + it; if (step == null) fill() } }
@@ -257,11 +260,12 @@ private class Reads(private val k: Kitchen, private val day: LocalDate, lib: Lib
     EditPage(v, c, taken, lib, day, inUse, reads.reading, filled, object : EditActions {
         override fun done() = nav.back()
         // what's changed by hand isn't undone any more
-        override fun set(n: Coffee) { val old = c; filled = filled?.let { f -> Filled(f.facts.filter { it == Info.Date || n.fact(it) == old.fact(it) }.toSet(), f.website && n.website == old.website) }; save(n) }
+        override fun set(n: Coffee) { val old = c; filled = filled?.let { f -> Filled(f.facts.filter { it == Info.Date || it == Info.Price || n.fact(it) == old.fact(it) }.toSet(), f.website && n.website == old.website) }; save(n) }
         override fun roasted(b: Bag, d: LocalDate?) { filled = filled?.let { Filled(it.facts - Info.Date, it.website) }; roasted(b, d) }
+        override fun price(b: Bag, text: String) { filled = filled?.let { Filled(it.facts - Info.Price, it.website) }; price(b, text) }
         override fun empty(b: Bag) { k.scope.launch { k.repo.empty(b.id) }; nav.back() }; override fun undo(b: Bag) { k.scope.launch { k.repo.undoEmpty(b.id) }; nav.back() }
         override fun scan() { scans++; step = Add.Scan }; override fun web() { val u = link(c.website); link = u.orEmpty(); step = if (u == null) Add.Link else Add.Web }
-        override fun unfill() { val f = filled ?: return; forget(); filled = null; if (Info.Date in f.facts) main?.let { roasted(it, null) }; save(f.facts.fold(c) { x, i -> x.with(i, "") }.let { if (f.website) it.copy(website = "") else it }) }
+        override fun unfill() { val f = filled ?: return; forget(); filled = null; if (Info.Date in f.facts) main?.let { roasted(it, null) }; if (Info.Price in f.facts) paid?.let { price(it, "") }; save(f.facts.fold(c) { x, i -> x.with(i, "") }.let { if (f.website) it.copy(website = "") else it }) }
     })
 }
 @Composable private fun AddPage(k: Kitchen, nav: Nav, lib: Library, day: LocalDate, tag: String?, link: String?) {
@@ -270,7 +274,7 @@ private class Reads(private val k: Kitchen, private val day: LocalDate, lib: Lib
     val n = if (camera == null && bag.step == Add.Scan) bag.copy(step = Add.Form) else bag
     fun finish(x: NewBag) { if (saving) return; saving = true; k.scope.launch {
         val d = x.day?.let(LocalDate::ofEpochDay); val same = x.same
-        val id = if (same != null) { k.repo.addBag(same, x.grams * 10, d, x.tag); if (x.page.isNotEmpty()) k.repo.website(same, x.page); same } else k.repo.addCoffee(x.toCoffee(), x.grams * 10, d, x.tag)
+        val id = if (same != null) { k.repo.addBag(same, x.grams * 10, d, x.tag, x.price); if (x.page.isNotEmpty()) k.repo.website(same, x.page); same } else k.repo.addCoffee(x.toCoffee(), x.grams * 10, d, x.tag, x.price)
         if (id == null) { saving = false; bag = x.copy(step = Add.Same) } else { k.repo.library.first { it.coffee(id)?.large != null }; nav.swap(Page.One(id)) }
     } }
     val io = rememberCoroutineScope(); val reads = remember { Reads(k, day, lib, io) }; val reader = reads.reader; val reading = reads.reading

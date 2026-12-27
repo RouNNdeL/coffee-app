@@ -21,14 +21,14 @@ val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     val decaf: Boolean = false, val score: Double? = null, /** Where it was read. */ val website: String = "",
 ) {
     fun fact(i: Info): String = when (i) { Info.Name -> name; Info.Taste -> taste.joinToString().replaceFirstChar(Char::uppercase); Info.Process -> process; Info.Country -> country; Info.Region -> region; Info.Farm -> farm; Info.Variety -> variety.joinToString()
-        Info.Altitude -> listOfNotNull(altitude, altitudeTo).joinToString("-"); Info.Harvest -> harvest; Info.Roaster -> roaster; Info.RoastedFor -> roastedFor; Info.Score -> score?.let(Facts::number).orEmpty(); Info.Decaf -> if (decaf) "Decaf" else ""; Info.Date, Info.Weight -> "" }
+        Info.Altitude -> listOfNotNull(altitude, altitudeTo).joinToString("-"); Info.Harvest -> harvest; Info.Roaster -> roaster; Info.RoastedFor -> roastedFor; Info.Score -> score?.let(Facts::number).orEmpty(); Info.Decaf -> if (decaf) "Decaf" else ""; Info.Date, Info.Weight, Info.Price -> "" }
     /** Only what's missing, from what was [found]. A region of another country doesn't count. */
     fun filled(found: Map<Info, String>): Coffee = Info.entries.fold(this) { c, i -> val x = found[i]
         if (x == null || i == Info.Name || c.fact(i).isNotEmpty() || i == Info.Region && found[Info.Country].let { it != null && it != c.country }) c else c.with(i, x) }
     /** [v] as it was typed or read. What can't be the fact leaves it empty. */
     fun with(i: Info, v: String): Coffee { val x = Facts.fix(i, v, country).orEmpty(); fun parts(s: String) = s.split(',').map { it.trim() }.filter { it.isNotEmpty() }
         return when (i) { Info.Name -> copy(name = v.trim()); Info.Taste -> copy(taste = parts(v).map { it.replaceFirstChar(Char::lowercase) }.distinct()); Info.Process -> copy(process = x); Info.Country -> copy(country = x); Info.Region -> copy(region = x); Info.Farm -> copy(farm = v.trim()); Info.Variety -> copy(variety = parts(x))
-            Info.Altitude -> Facts.metres(v).let { copy(altitude = it.firstOrNull(), altitudeTo = it.getOrNull(1)) }; Info.Harvest -> copy(harvest = x.ifEmpty { v.trim() }); Info.Roaster -> copy(roaster = v.trim()); Info.RoastedFor -> copy(roastedFor = x); Info.Score -> copy(score = x.toDoubleOrNull()); Info.Decaf -> copy(decaf = x.isNotEmpty()); Info.Date, Info.Weight -> this } }
+            Info.Altitude -> Facts.metres(v).let { copy(altitude = it.firstOrNull(), altitudeTo = it.getOrNull(1)) }; Info.Harvest -> copy(harvest = x.ifEmpty { v.trim() }); Info.Roaster -> copy(roaster = v.trim()); Info.RoastedFor -> copy(roastedFor = x); Info.Score -> copy(score = x.toDoubleOrNull()); Info.Decaf -> copy(decaf = x.isNotEmpty()); Info.Date, Info.Weight, Info.Price -> this } }
 }
 
 @Serializable @Entity(indices = [Index("coffeeId"), Index("tag", unique = true)],
@@ -36,8 +36,8 @@ val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 data class BagRow(
     @PrimaryKey(autoGenerate = true) val id: Long = 0, val coffeeId: Long, val startTenths: Int, val usedTenths: Int = 0,
     val roasted: LocalDate? = null, val frozen: LocalDate? = null, val thawed: LocalDate? = null, val emptied: LocalDate? = null,
-    val tag: String? = null, val lastUsed: Long = 0,
-) { fun bag() = Bag(id, coffeeId, startTenths, usedTenths, roasted, frozen, thawed, emptied, tag, lastUsed) }
+    val tag: String? = null, val lastUsed: Long = 0, /** For the whole bag. */ val price: Price? = null, /** The bag this one was split off, which has the price. */ val source: Long? = null,
+) { fun bag() = Bag(id, coffeeId, startTenths, usedTenths, roasted, frozen, thawed, emptied, tag, lastUsed, price, source) }
 
 /** A finished brew. It keeps its own copy of the profile. Wanted: [strength], [target]. Measured, or null: [mixed], [kettle]. */
 @Serializable @Entity(indices = [Index("coffeeId"), Index("at")],
@@ -65,6 +65,8 @@ class Converters {
     @TypeConverter fun day(v: LocalDate?) = v?.toEpochDay()
     @TypeConverter fun profile(v: String) = json.decodeFromString<Profile>(v)
     @TypeConverter fun profile(v: Profile) = json.encodeToString(Profile.serializer(), v)
+    @TypeConverter fun price(v: String?) = v?.let { json.decodeFromString<Price>(it) }
+    @TypeConverter fun price(v: Price?) = v?.let { json.encodeToString(Price.serializer(), it) }
     @TypeConverter fun pours(v: String) = json.decodeFromString(ListSerializer(Pour.serializer()), v)
     @TypeConverter fun pours(v: List<Pour>) = json.encodeToString(ListSerializer(Pour.serializer()), v)
     @TypeConverter fun poured(v: String) = json.decodeFromString(ListSerializer(Poured.serializer()), v)
@@ -83,6 +85,7 @@ class Converters {
     @Query("select * from TasteWord order by position, id") fun words(): Flow<List<TasteWord>>
     @Query("select * from SettingRow") fun settings(): Flow<List<SettingRow>>
 
+    @Query("select * from DrawRow") fun drawn(): Flow<List<DrawRow>>
     @Query("select * from DrawRow") suspend fun draws(): List<DrawRow>
     @Query("delete from DrawRow") suspend fun dropDraws()
     @Query("select * from DrawRow where brewId = :id") suspend fun draws(id: Long): List<DrawRow>
@@ -119,6 +122,6 @@ class Converters {
 }
 
 /** Until 1.0 another version starts empty, nothing is converted. */
-@Database(entities = [Coffee::class, BagRow::class, BrewRow::class, DrawRow::class, ProfileRow::class, SettingRow::class, TasteWord::class], version = 5, exportSchema = false)
+@Database(entities = [Coffee::class, BagRow::class, BrewRow::class, DrawRow::class, ProfileRow::class, SettingRow::class, TasteWord::class], version = 6, exportSchema = false)
 @TypeConverters(Converters::class)
 abstract class Db : RoomDatabase() { abstract fun rows(): Rows }

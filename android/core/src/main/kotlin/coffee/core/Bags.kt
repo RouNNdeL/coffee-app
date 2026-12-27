@@ -6,7 +6,7 @@ import java.time.temporal.ChronoUnit
 data class Bag(
     val id: Long, val coffeeId: Long, val startTenths: Int, val usedTenths: Int = 0,
     val roasted: LocalDate? = null, val frozen: LocalDate? = null, val thawed: LocalDate? = null,
-    val emptied: LocalDate? = null, val tag: String? = null, val lastUsed: Long = 0,
+    val emptied: LocalDate? = null, val tag: String? = null, val lastUsed: Long = 0, val price: Price? = null, /** The bag it was split off. */ val source: Long? = null,
 ) {
     val isFrozen get() = frozen != null && thawed == null
     val wasFrozen get() = frozen != null

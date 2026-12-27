@@ -45,10 +45,10 @@ class Store(private val dir: File, private val now: () -> Instant = Instant::now
     }
 }
 
-/** GET /about, GET and PUT /copy, POST /read, and a small page for people. */
-fun serve(store: Store, port: Int, gemini: Gemini = Gemini({ null })): HttpServer = HttpServer.create(InetSocketAddress(port), 0).apply {
+/** GET /about, GET and PUT /copy, POST /read, GET /rate, and a small page for people. */
+fun serve(store: Store, port: Int, gemini: Gemini = Gemini({ null }), rates: Rates = Rates()): HttpServer = HttpServer.create(InetSocketAddress(port), 0).apply {
     executor = Executors.newVirtualThreadPerTaskExecutor()
-    createContext("/") { x -> val t = System.nanoTime(); var note = ""; try { answer(store, gemini, x) { note = ", $it" } } catch (e: Exception) { System.err.println("${x.requestMethod} ${x.requestURI.path}: $e"); runCatching { x.send(500, "text/plain", "Something went wrong, see the log\n") } } finally { x.close(); println(line(store, x, (System.nanoTime() - t) / 1_000_000) + note) } }
+    createContext("/") { x -> val t = System.nanoTime(); var note = ""; try { answer(store, gemini, rates, x) { note = ", $it" } } catch (e: Exception) { System.err.println("${x.requestMethod} ${x.requestURI.path}: $e"); runCatching { x.send(500, "text/plain", "Something went wrong, see the log\n") } } finally { x.close(); println(line(store, x, (System.nanoTime() - t) / 1_000_000) + note) } }
     start()
 }
 /** Who asked for what, and how it went. A refused copy also says what each side has. */
@@ -56,7 +56,7 @@ private fun line(store: Store, x: HttpExchange, ms: Long): String { val put = x.
     val path = x.requestURI.path.filter { !it.isISOControl() }.take(80); val on = x.requestHeaders.getFirst("Based-On").orEmpty().filter { it.isLetterOrDigit() }.take(8)
     return "${x.remoteAddress.address.hostAddress} ${x.requestMethod} $path ${x.responseCode} ${ms}ms" + if (a != null) ", has ${a.coffees} coffees, ${a.brews} brews, ${a.rev.take(8)}" + (if (x.responseCode == 409) ", phone knew ${on.ifEmpty { "none" }}" else "") else "" }
 private const val LIMIT = 100L shl 20
-private fun answer(store: Store, gemini: Gemini, x: HttpExchange, note: (String) -> Unit) {
+private fun answer(store: Store, gemini: Gemini, rates: Rates, x: HttpExchange, note: (String) -> Unit) {
     val path = x.requestURI.path; val m = x.requestMethod; val about = { Json.encodeToString(About.serializer(), store.about().copy(model = if (gemini.ready) gemini.model else "")) }
     when {
         m == "GET" && path == "/about" -> x.send(200, "application/json", about())
@@ -68,6 +68,10 @@ private fun answer(store: Store, gemini: Gemini, x: HttpExchange, note: (String)
         m == "POST" && path == "/read" -> {
             val ask = x.requestBody.readNBytes(400_001).takeIf { it.size <= 400_000 }?.let { b -> runCatching { Json.decodeFromString<Ask>(b.decodeToString()).also { java.time.LocalDate.parse(it.today) } }.getOrNull() }?.takeIf { it.text.length < 90_000 }
             if (ask == null) x.send(400, "text/plain", "That isn't a page\n") else { val (a, n) = gemini.read(ask); note(n); x.send(200, "application/json", Json.encodeToString(Answer.serializer(), a)) }
+        }
+        m == "GET" && path == "/rate" -> { val q = x.requestURI.query.orEmpty().split('&').associate { it.substringBefore('=') to it.substringAfter('=', "") }
+            val r = try { rates.rate(q["from"].orEmpty(), q["to"].orEmpty(), q["day"].orEmpty()) } catch (e: java.io.IOException) { note(e.message ?: e.javaClass.simpleName); return x.send(502, "text/plain", "No rates now\n") }
+            if (r == null) x.send(404, "text/plain", "No such rate\n") else x.send(200, "application/json", Json.encodeToString(Rate.serializer(), Rate(r)))
         }
         m == "GET" && path.startsWith("/older/") -> store.older().find { it.name == path.removePrefix("/older/") }?.let { x.send(200, "application/json", it.readBytes()) } ?: x.send(404, "text/plain", "Not here\n")
         m == "GET" && path == "/" -> x.send(200, "text/html; charset=utf-8", page(store))

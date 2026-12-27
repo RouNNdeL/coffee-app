@@ -27,7 +27,7 @@ object DaySerializer : KSerializer<LocalDate> {
 @Serializable data class Copy(
     val format: Int = FORMAT, val coffees: List<Coffee>, val bags: List<BagRow>, val brews: List<BrewRow>, val draws: List<DrawRow>, val profiles: List<ProfileRow>, val words: List<TasteWord>, val settings: List<SettingRow>,
 ) { companion object {
-    const val FORMAT = 3
+    const val FORMAT = 4
     /** Only what this version of the app wrote. */
     fun read(text: String): Copy = json.decodeFromString(serializer(), text).also { require(it.format == FORMAT) { "another version" } }
 } }
@@ -66,6 +66,14 @@ class Server(private val db: Db, private val repo: Repo, private val kept: Share
     suspend fun sync() = guarded {
         val there = about(); val my = mine()
         when (there.rev) { my.rev -> done(my.rev); "", rev -> put(my, there.rev); else -> ask(there) }
+        if (state.value is Sync.Done) convert()
+    }
+    /** Prices in another currency. What can't be converted now is tried again with the next sync. */
+    private suspend fun convert() { val l = repo.library.value; val home = l.settings.currency
+        l.coffees.flatMap { it.bags }.mapNotNull { b -> b.price?.takeIf { it.inside(home) == null }?.let { b.id to it } }.groupBy { (_, p) -> p.currency to p.day }.forEach { (k, bags) ->
+            val rate = try { val (code, body) = call("GET", "/rate?from=${k.first}&to=$home&day=${LocalDate.ofEpochDay(k.second)}"); if (code == 200) json.decodeFromString<Rate>(body).rate else null } catch (_: IOException) { return } catch (_: SerializationException) { null }
+            if (rate != null) bags.forEach { (id, p) -> repo.rate(id, p, home, rate) }
+        }
     }
     fun retry() = scope.launch { sync() }
     /** The phone's data counts. The server puts its own away under its date. */

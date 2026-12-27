@@ -8,7 +8,7 @@ import kotlin.math.roundToInt
 /** A line of text the camera sees, and where. */
 data class Seen(val text: String, val left: Float, val top: Float, val right: Float, val bottom: Float) { val height get() = bottom - top }
 /** What can be known about a coffee and its bag, in the order it has everywhere. */
-enum class Info { Name, Date, Weight, Taste, Process, Country, Region, Farm, Variety, Altitude, Harvest, Roaster, RoastedFor, Score, Decaf;
+enum class Info { Name, Date, Weight, Price, Taste, Process, Country, Region, Farm, Variety, Altitude, Harvest, Roaster, RoastedFor, Score, Decaf;
     companion object { /** What's below the name and the taste. */ val FACTS = entries.filter { it in Process..Score } }
 }
 /** [value]: a date as 2026-12-14, a weight in grams, otherwise text. */

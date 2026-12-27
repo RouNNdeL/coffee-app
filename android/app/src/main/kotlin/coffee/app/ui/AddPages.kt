@@ -29,13 +29,16 @@ import java.time.LocalDate
 /** The steps of adding a bag. [Same]: this coffee is already there. */
 enum class Add { Scan, Link, Web, Form, Weight, Same, Tag }
 /** What's known about a new bag so far. */
-@kotlinx.serialization.Serializable data class NewBag(val coffee: Map<String, String> = emptyMap(), val decaf: Boolean = false, val day: Long? = null, val noDay: Boolean = false, val grams: Int = 0, val same: Long? = null, val tag: String? = null, val step: Add = Add.Form, val mine: Set<String> = emptySet(), /** From the shop's page. */ val web: Map<Info, String> = emptyMap(), val link: String? = null, /** The page that was opened in the end. */ val page: String = "") {
+@kotlinx.serialization.Serializable data class NewBag(val coffee: Map<String, String> = emptyMap(), val decaf: Boolean = false, val day: Long? = null, val noDay: Boolean = false, val grams: Int = 0, val same: Long? = null, val tag: String? = null, val step: Add = Add.Form, val mine: Set<String> = emptySet(), /** From the shop's page. */ val web: Map<Info, String> = emptyMap(), val link: String? = null, /** The page that was opened in the end. */ val page: String = "", /** "72.50 PLN" */ val price: String = "") {
     fun with(found: Map<Info, String>): NewBag { fun open(k: String) = k !in mine
-        return copy(coffee = coffee + found.mapNotNull { (i, v) -> KEYS[i]?.takeIf(::open)?.let { it to v } }, decaf = if (open("decaf")) Info.Decaf in found || decaf else decaf,
-            day = if (open("day")) found[Info.Date]?.let { LocalDate.parse(it).toEpochDay() } ?: day else day, grams = if (open("grams")) found[Info.Weight]?.toInt() ?: grams else grams)
+        val g = if (open("grams")) found[Info.Weight]?.toInt() ?: grams else grams
+        return copy(price = if (open("price")) found.priceFor(g, web) ?: price else price, coffee = coffee + found.mapNotNull { (i, v) -> KEYS[i]?.takeIf(::open)?.let { it to v } }, decaf = if (open("decaf")) Info.Decaf in found || decaf else decaf,
+            day = if (open("day")) found[Info.Date]?.let { LocalDate.parse(it).toEpochDay() } ?: day else day, grams = g)
     }
+    /** The weight was picked. The price of another size is no longer right. */
+    fun weighing(g: Int) = copy(grams = g, step = Add.Form, mine = mine + "grams", price = if ("price" in mine) price else mapOf(Info.Price to price).priceFor(g, web).orEmpty())
     /** For another page: only what was typed stays. */
-    fun fresh() = copy(web = emptyMap(), coffee = coffee.filterKeys { it in mine }, decaf = decaf && "decaf" in mine)
+    fun fresh() = copy(web = emptyMap(), coffee = coffee.filterKeys { it in mine }, decaf = decaf && "decaf" in mine, price = if ("price" in mine) price else "")
     operator fun get(k: String) = coffee[k].orEmpty()
     val ready get() = this["name"].isNotBlank() && (day != null || noDay) && grams > 0
     fun toCoffee() = KEYS.entries.fold(Coffee(name = this["name"].trim(), decaf = decaf, website = page)) { c, (i, k) -> c.with(i, this[k]) }
@@ -81,15 +84,18 @@ interface NewActions { fun link(); fun back(); fun finish(n: NewBag); fun turnOn
                     if (n.day == null && !n.noDay) Rare("No date on the bag") { set(n.copy(noDay = true, mine = n.mine + "day")) }
                     if (n.same == null) {
                         FactFields({ n[KEYS.getValue(it)] }, { i, v -> put2(KEYS.getValue(i), v) }) { pick = it }
-                        Small("Decaf", Modifier.padding(top = 16.dp, bottom = 10.dp), selected = n.decaf, color = C.tile) { set(n.copy(decaf = !n.decaf, mine = n.mine + "decaf")) }
                     }
+                    // a bag of a known coffee only has a price of its own
+                    val price: @Composable (Modifier) -> Unit = { m -> PriceField(n.price, lib.settings.currency, m) { set(now.copy(price = it, mine = now.mine + "price")) } }
+                    if (n.same != null) price(Modifier.fillMaxWidth()) else Pairs(listOf(Info.Price, Info.Decaf)) { i, m -> if (i == Info.Price) price(m) else Check("Decaf", n.decaf, m) { set(now.copy(decaf = !now.decaf, mine = now.mine + "decaf")) } }
+                    Spacer(Modifier.height(10.dp))
                 }
                 Big("Save", Modifier.fillMaxWidth().padding(18.dp, 10.dp, 18.dp, 18.dp), enabled = n.ready) { if (n.same == null && lib.named(n["name"]) != null) set(n.copy(step = Add.Same)) else if (n.tag != null || nfc == null) on.finish(n) else set(n.copy(step = Add.Tag)) }
             }
             Add.Weight -> Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp), Arrangement.spacedBy(10.dp)) {
                 Title("Bag weight"); var t by remember { mutableStateOf("") }
-                Pairs(WEIGHTS) { x, m -> Box(m.height(78.dp).background(C.tile, RoundedCornerShape(18.dp)).tap { set(n.copy(grams = x, step = Add.Form, mine = n.mine + "grams")) }, Alignment.Center) { T(unit("$x", "g", 18.sp), 32, weight = W5, font = Mono, spacing = -.05) } }
-                val done = { t.toIntOrNull()?.takeIf { it > 0 }?.let { set(n.copy(grams = it, step = Add.Form, mine = n.mine + "grams")) }; Unit }
+                Pairs(WEIGHTS) { x, m -> Box(m.height(78.dp).background(C.tile, RoundedCornerShape(18.dp)).tap { set(n.weighing(x)) }, Alignment.Center) { T(unit("$x", "g", 18.sp), 32, weight = W5, font = Mono, spacing = -.05) } }
+                val done = { t.toIntOrNull()?.takeIf { it > 0 }?.let { set(n.weighing(it)) }; Unit }
                 BasicTextField(t, { x -> t = x.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth().semantics { contentDescription = "Other weight in grams" }, textStyle = TextStyle(C.ink, 30.sp, W5, fontFamily = Mono), cursorBrush = SolidColor(C.ink), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = androidx.compose.ui.text.input.ImeAction.Done), keyboardActions = KeyboardActions { done() }) { inner ->
                     Row(Modifier.fillMaxWidth().height(78.dp).background(C.tile, RoundedCornerShape(18.dp)).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f), Alignment.CenterStart) { if (t.isEmpty()) T("Other", 21, C.mut, W5); inner() }; if (t.isEmpty()) T("g", 18, C.mut) else Small("Done", chosen = true, onClick = done) }
                 }

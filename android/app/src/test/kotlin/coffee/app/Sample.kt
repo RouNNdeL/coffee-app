@@ -2,6 +2,7 @@ package coffee.app
 
 import coffee.app.data.*
 import coffee.core.*
+import kotlinx.coroutines.flow.first
 import java.time.*
 
 /** Lifelike data: long names, several bags, months of brews. */
@@ -17,9 +18,9 @@ object Sample {
         val rwanda = r.add(Coffee(name = "Rwanda Nyamasheke", process = "Washed", country = "Rwanda"))
         val words0 = TasteWord.PRESETS + listOf("Sweet", "Juicy", "Floral").mapIndexed { i, w -> TasteWord(7L + i, w, position = 6 + i, archived = true) }; r.set(words0)
         fun d(back: Long) = today.minusDays(back)
-        r.add(BagRow(1, kenya, 2500, 1020, d(14), tag = "KENYAAAA", lastUsed = 90)); r.add(BagRow(2, kenya, 500, 310, d(40), d(30), d(3), lastUsed = 50)); listOf(503, 498, 511).forEachIndexed { i, g -> r.add(BagRow(3L + i, kenya, g, 0, d(14), d(6), tag = if (i == 0) "FROZENAA" else null)) }
-        r.add(BagRow(6, ethiopia, 10000, 40, d(5), tag = "GUJIAAAA", lastUsed = 80)); r.add(BagRow(7, colombia, 2000, 1890, null, lastUsed = 60)); (0..5).forEach { r.add(BagRow(8L + it, brazil, 500 + it * 7, 0, d(60), d(50))) }
-        r.add(BagRow(20, rwanda, 2500, 2500, d(300), emptied = d(200), lastUsed = 10))
+        r.add(BagRow(1, kenya, 2500, 1020, d(14), tag = "KENYAAAA", lastUsed = 90, price = Price(7200, "PLN", d(12).toEpochDay()))); r.add(BagRow(2, kenya, 500, 310, d(40), d(30), d(3), lastUsed = 50)); listOf(503, 498, 511).forEachIndexed { i, g -> r.add(BagRow(3L + i, kenya, g, 0, d(14), d(6), tag = if (i == 0) "FROZENAA" else null, source = 1)) }
+        r.add(BagRow(6, ethiopia, 10000, 40, d(5), tag = "GUJIAAAA", lastUsed = 80, price = Price(6450, "EUR", d(3).toEpochDay()))); r.add(BagRow(7, colombia, 2000, 1890, null, lastUsed = 60)); (0..5).forEach { r.add(BagRow(8L + it, brazil, 500 + it * 7, 0, d(60), d(50))) }
+        r.add(BagRow(20, rwanda, 2500, 2500, d(300), emptied = d(200), lastUsed = 10, price = Price(4800, "PLN", d(290).toEpochDay())))
         var id = 1L
         suspend fun brew(c: Long, back: Long, hour: Int, grind: Int, rating: Rating?, vararg words: String, brewer: Brewer = Brewer.V60, grinder: Grinder = Grinder.Ode2, mixed: Int? = 62) = r.add(BrewRow(id++, c, d(back).atTime(hour, 12).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), brewer, grinder, grind,
             if (brewer.pourOver) p else Profile(3, emptyList()), 150, 5, 148, 60, mixed, false, 280, if (mixed == null) null else 92, 128.0, 2241, false, if (brewer.pourOver) listOf(Poured(0.0, 9.0, 452), Poured(35.0, 46.0, 903), Poured(66.0, 98.0, 2241)) else emptyList(), 12, c == kenya && back < 4, rating, words.map { w -> words0.named(w)!!.id }, if (id == 4L) "Let it cool a little first, it opens up a lot." else ""))
@@ -27,5 +28,7 @@ object Sample {
         repeat(9) { brew(kenya, 15L + it, 9, 16, if (it % 3 == 0) Rating.Great else Rating.OK) }
         brew(ethiopia, 0, 11, 42, Rating.Great, "Floral", brewer = Brewer.Deep27, grinder = Grinder.C3Esp); brew(ethiopia, 1, 11, 18, Rating.Bad, "Dry", "Bitter")
         brew(colombia, 2, 20, 14, Rating.OK, brewer = Brewer.Aeropress, mixed = null); brew(rwanda, 210, 9, 16, Rating.OK); brew(rwanda, 360, 9, 16, Rating.Great, "Sweet")
+        // the bags' numbers already have these in them. They know nothing of the fifth.
+        r.add(r.brews().first().filter { it.id != 5L }.map { b -> DrawRow(b.id, mapOf(kenya to 1L, ethiopia to 6L, colombia to 7L, rwanda to 20L).getValue(b.coffeeId), b.dose + b.purge, false) })
     }
 }

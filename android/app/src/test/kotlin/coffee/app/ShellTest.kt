@@ -243,6 +243,19 @@ class ShellTest {
         open(Page.One(3)); tap("Edit"); c.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Kenya Kiambu Gititu Peaberry"); see("Another coffee has this name"); c.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Colombia Huila Decaf"); until("renamed") { lib.coffee(3)!!.coffee.name == "Colombia Huila Decaf" }
         c.onNodeWithText("This bag is empty").performScrollTo(); tap("This bag is empty"); until("archived") { lib.coffee(3)!!.archived }; see("finished"); tap("Edit"); c.onNodeWithText("isn't empty", substring = true).performScrollTo().performClick(); until("back") { !lib.coffee(3)!!.archived }
     }
+    @Test fun `what the coffee costs, and decaf`() {
+        open(Page.One(1)); tap("Details"); see("288 zł/kg"); tap("Edit"); see("Website"); val price = c.onNodeWithContentDescription("Price"); price.performScrollTo(); c.picture("app/10b-edit-price"); price.performTextReplacement("80,5"); until("the new price") { lib.bag(1)!!.price?.text == "80.50 PLN" }
+        fun box() = c.onNode(hasText("Decaf") and hasClickAction())
+        box().assertIsOff().performClick(); until("decaf") { lib.coffee(1)!!.coffee.decaf }; box().assertIsOn(); c.picture("app/10c-decaf"); backKey(); tap("Details"); see("322 zł/kg"); see("Decaf")
+        // the small bags were bought with the large one
+        price.assertDoesNotExist(); nav.go(Page.One(1, 3)); see("Take it out"); assertEquals("80.50 PLN", lib.coffee(1)!!.let { v -> v.bought(v.bags.first { it.id == 3L }) }.price!!.text)
+        nav.go(Page.One(2)); tap("Details"); see("65 €/kg"); c.picture("app/05b-euros"); nav.tab(Page.Brews); see("December"); val had = "Coffee for ${Math.round(lib.cost(lib.brews.filter { it.date.monthValue == 12 && it.date.year == 2026 })!!)} zł"; until(had) { c.onAllNodesWithContentDescription(had).fetchSemanticsNodes().isNotEmpty() }
+        nav.tab(Page.Settings); tap("Currency"); see("Czech koruna"); c.picture("app/17b-currency"); tap("Euro"); until("euros") { lib.settings.currency == "EUR" }; assertEquals(Page.Settings, nav.page); nav.tab(Page.Brews); see("December"); c.picture("app/11b-brews-euros"); assertEquals("only the coffee from the euro bag", 2 * 15.5 / 1000 * 64.5, lib.cost(lib.brews)!!, .001)
+    }
+    @Test fun `a new bag of a known coffee has its own price`() {
+        open(Page.New()); c.onNodeWithContentDescription("Name").performTextInput("Colombia Huila"); tap("No date on the bag"); tap("Bag weight"); tap("250 g"); c.onNodeWithContentDescription("Price").performScrollTo().performTextInput("48"); c.picture("app/40-new-price")
+        tap("Save"); tap("Add as a new bag"); see("Roast date"); c.onNode(hasText("Decaf")).assertDoesNotExist(); c.onNodeWithContentDescription("Price").assertTextContains("48"); c.picture("app/41-same-price"); tap("Save"); see("Scan tag"); scan("NEWTAGAA"); until("added") { lib.coffee(3)!!.purchase!!.price?.text == "48 PLN" }; assertEquals(2, lib.coffee(3)!!.count)
+    }
     @Test fun `the coffee brewed last is large and brews with one tap`() {
         open(); see("Kenya"); assertEquals(1L, lib.latest!!.coffee.id); c.onAllNodesWithText("Brew").assertCountEquals(1); c.onNodeWithText("Freezer").assertDoesNotExist(); see("Only in the freezer")
         tap("Brew"); see("Weigh beans"); assertEquals(Page.Flow, nav.page); assertEquals(1L, holder.brew.value!!.coffeeId)

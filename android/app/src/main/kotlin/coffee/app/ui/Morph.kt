@@ -30,7 +30,7 @@ private val MOVE = BoundsTransform { _, _ -> tween(TIME, easing = FastOutSlowInE
 
 private val ORDER = listOf(Page.Coffees, Page.Brews, Page.Scale, Page.Settings)
 /** [deep] grows out of something on [from]: a coffee out of its card, a brew out of its row. */
-private fun grows(deep: Page, from: Page) = when (deep) { is Page.One -> from is Page.Coffees || from is Page.Archive; is Page.Brew -> from is Page.Brews || from is Page.One; is Page.Archive -> from is Page.Coffees; is Page.Pours, is Page.Words -> from is Page.Settings; else -> false }
+private fun grows(deep: Page, from: Page) = when (deep) { is Page.One -> from is Page.Coffees || from is Page.Archive; is Page.Brew -> from is Page.Brews || from is Page.One; is Page.Archive -> from is Page.Coffees; is Page.Pours, is Page.Words, is Page.Currency -> from is Page.Settings; else -> false }
 /** What grows does so over a page that fades. Tabs go sideways in their order. All others come in from the right over the page before, and leave to the right on the way back. */
 private fun change(moves: Boolean, from: Pair<Int, Page>, to: Pair<Int, Page>): ContentTransform {
     val (d0, a) = from; val (d1, b) = to; val t = tween<IntOffset>(TIME, easing = FastOutSlowInEasing); val top = d1.toFloat()
@@ -46,7 +46,7 @@ private fun change(moves: Boolean, from: Pair<Int, Page>, to: Pair<Int, Page>): 
     AnimatedContent(depth to page, Modifier.fillMaxSize(), { change(moves, initialState, targetState) }, contentKey = { it.toString() }) { (d, p) -> CompositionLocalProvider(LocalMorph provides if (moves) Morph(this@SharedTransitionLayout, this) else null) {
         // without animations the page before is still there for a single frame, but never seen
         val seen = moves || d == depth && p == page; Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (seen) 1f else 0f }.background(Color.Black)) {
-            when (p) { is Page.Brew -> Opened("brew ${p.id}", Color.Black) { content(d, p) }; is Page.Archive -> Opened("archive", C.tile, 18.dp) { content(d, p) }; is Page.Pours -> Opened("profile ${p.id}", C.inner) { content(d, p) }; is Page.Words -> Opened("words", C.tile) { content(d, p) }; else -> content(d, p) }
+            when (p) { is Page.Brew -> Opened("brew ${p.id}", Color.Black) { content(d, p) }; is Page.Archive -> Opened("archive", C.tile, 18.dp) { content(d, p) }; is Page.Pours -> Opened("profile ${p.id}", C.inner) { content(d, p) }; is Page.Words -> Opened("words", C.tile) { content(d, p) }; is Page.Currency -> Opened("currency", C.tile) { content(d, p) }; else -> content(d, p) }
         }
     } }
 }

@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.*
@@ -25,6 +26,7 @@ import coffee.app.data.*
 import coffee.core.*
 import java.time.*
 import kotlinx.coroutines.*
+import kotlin.math.roundToInt
 
 fun age(days: Int?) = when (days) { null -> null; 1 -> "1 day old"; else -> "$days days old" }
 fun g(tenths: Int) = wholeGrams(tenths)
@@ -95,14 +97,26 @@ private const val TITLE = 27
 }
 
 /** A line of text to fill in. What's typed counts at once. */
-@Composable fun Field(label: String, value: String, modifier: Modifier = Modifier, big: Boolean = false, single: Boolean = true, /** For numbers: what's left of what was typed. */ keep: ((String) -> String)? = null, most: Int = 2000, /** Nothing comes after it. */ last: Boolean = false, focus: FocusRequester? = null, onChange: (String) -> Unit) = Column(modifier.padding(top = 9.dp)) {
+@Composable fun Field(label: String, value: String, modifier: Modifier = Modifier, big: Boolean = false, single: Boolean = true, /** For numbers: what's left of what was typed. */ keep: ((String) -> String)? = null, most: Int = 2000, /** Nothing comes after it. */ last: Boolean = false, /** Behind a number. */ unit: String = "", focus: FocusRequester? = null, onChange: (String) -> Unit) = Column(modifier.padding(top = 9.dp)) {
     T(label, 14, C.mut); val style = TextStyle(C.ink, (if (big) 26 else 18).sp, W6, fontFamily = Geist, lineHeight = 1.2.em)
     // once typed in, the field keeps its own text, so a slow save can't make letters jump
     var own by remember { mutableStateOf<String?>(null) }; val t = own ?: value
     BasicTextField(t, { x -> val t = (keep?.invoke(x) ?: if (single) x.replace('\n', ' ') else x).take(most); if (own != null || t != value) { own = t; onChange(t.trim()) } }, Modifier.fillMaxWidth().then(if (focus != null) Modifier.focusRequester(focus) else Modifier).padding(top = 2.dp, bottom = 9.dp).semantics { contentDescription = label }, textStyle = style, cursorBrush = SolidColor(C.ink), singleLine = false,
-        keyboardOptions = if (keep != null) KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next) else KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = if (last) ImeAction.Done else if (single) ImeAction.Next else ImeAction.Default)) { inner -> Box(Modifier.heightIn(if (big) 32.dp else 23.dp)) { if (t.isEmpty()) BasicText("Add", style = style.copy(C.off)); inner() } }
+        keyboardOptions = if (keep != null) KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next) else KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = if (last) ImeAction.Done else if (single) ImeAction.Next else ImeAction.Default)) { inner -> Box(Modifier.heightIn(if (big) 32.dp else 23.dp)) { if (t.isEmpty()) BasicText("Add", style = style.copy(C.off)); if (unit.isEmpty() || t.isEmpty()) inner() else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Box(Modifier.weight(1f, false).width(IntrinsicSize.Min)) { inner() }; T(unit, 16, C.mut, lines = 1, modifier = Modifier.alignByBaseline()) } } }
     Rule()
 }
+/** What the bag cost. [value]: "18.50 EUR" or empty. It's typed in the [home] currency, one that was read keeps its own. */
+@Composable fun PriceField(value: String, home: String, modifier: Modifier = Modifier, set: (String) -> Unit) { val c = value.substringAfter(' ', home)
+    Field("Price", value.substringBefore(' '), modifier, keep = { x -> x.filter { it.isDigit() || it == '.' || it == ',' }.take(9) }, unit = Money.sign(c)) { set(Money.read("$it $c").orEmpty()) }
+}
+/** Yes or no, in line with the fields beside it. */
+@Composable fun Check(label: String, on: Boolean, modifier: Modifier = Modifier, tap: () -> Unit) = Column(modifier.semantics { role = Role.Checkbox; toggleableState = ToggleableState(on) }.tap(onClick = tap)) {
+    Row(Modifier.weight(1f).heightIn(60.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Box(Modifier.size(26.dp).then(if (on) Modifier.background(C.ink, RoundedCornerShape(8.dp)) else Modifier.border(2.dp, C.off, RoundedCornerShape(8.dp))).drawBehind { if (on) tick(C.dark) }); T(label, 18, weight = W6, lines = 1)
+    }
+    Rule()
+}
+fun DrawScope.tick(color: Color) = drawPath(Path().apply { moveTo(size.width * .28f, size.height * .52f); lineTo(size.width * .44f, size.height * .68f); lineTo(size.width * .73f, size.height * .35f) }, color, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
 /** A box to type one line into. */
 @Composable fun Entry(t: String, hint: String, modifier: Modifier, keys: KeyboardOptions, label: String = hint, go: () -> Unit, change: (String) -> Unit) =
     BasicTextField(t, change, modifier.semantics { contentDescription = label }, textStyle = TextStyle(C.ink, 17.sp, W5, fontFamily = Geist), cursorBrush = SolidColor(C.ink), singleLine = true, keyboardOptions = keys, keyboardActions = KeyboardActions { go() }) { inner ->
@@ -139,7 +153,7 @@ private const val TITLE = 27
 // the timeline, the same everywhere
 
 sealed interface Line { val key: String
-    data class Month(val title: String) : Line { override val key get() = "m$title" }
+    data class Month(val title: String, /** What was drunk in it. */ val cost: String = "", val sign: String = "") : Line { override val key get() = "m$title" }
     data class Name(val coffee: Long, val name: String, val brewer: Brewer, val first: Long) : Line { override val key get() = "n$first" }
     data class Gear(val brewer: Brewer, val before: Long, val top: Boolean) : Line { override val key get() = "g$before" }
     data class One(val b: BrewRow, val last: Boolean) : Line { override val key get() = "b${b.id}" }
@@ -155,10 +169,10 @@ val LocalGone = compositionLocalOf<Long?> { null }
     return if (h == 1f) this else clipToBounds().graphicsLayer { alpha = h }.layout { m, c -> val p = m.measure(c); layout(p.width, (p.height * h).toInt()) { p.place(0, 0) } }
 }
 /** [own]: on a coffee's page, where the brewer takes the place of the coffee's name. */
-fun lines(brews: List<BrewRow>, names: Map<Long, String>, today: LocalDate, own: Boolean): List<Line> = buildList {
-    var month = -1
+fun lines(brews: List<BrewRow>, names: Map<Long, String>, today: LocalDate, own: Boolean, sign: String = "", cost: (List<BrewRow>) -> Double? = { null }): List<Line> = buildList {
+    var month = -1; val months = brews.groupBy { it.date.year * 12 + it.date.monthValue - 1 }
     timeline(brews, { it.date.toEpochDay() }, { it.date.year * 12 + it.date.monthValue - 1 }, { it.coffeeId }).forEach { r ->
-        if (r.month != month) { month = r.month; add(Line.Month(monthTitle(month, today))) }
+        if (r.month != month) { month = r.month; add(Line.Month(monthTitle(month, today), months[month]?.let(cost)?.let { "%,d".format(java.util.Locale.US, it.roundToInt()) }.orEmpty(), sign)) }
         var gear = r.brews[0].brewer; val f = r.brews[0].id
         add(if (own) Line.Gear(gear, f, true) else Line.Name(r.coffee, names[r.coffee].orEmpty(), gear, f))
         r.brews.forEachIndexed { i, b -> if (b.brewer != gear) { gear = b.brewer; add(Line.Gear(gear, b.id, false)) }; add(Line.One(b, i == r.brews.lastIndex)) }
@@ -166,7 +180,8 @@ fun lines(brews: List<BrewRow>, names: Map<Long, String>, today: LocalDate, own:
 }
 private fun Modifier.thread(up: Boolean, down: Boolean) = drawBehind { val x = 13.5.dp.toPx(); drawLine(C.edge, Offset(x, if (up) 0f else size.height / 2), Offset(x, if (down) size.height else size.height / 2), 2.dp.toPx()) }
 @Composable fun LineView(l: Line, today: LocalDate, openCoffee: (Long) -> Unit, openBrew: (Long) -> Unit) = when (l) {
-    is Line.Month -> T(l.title, 17, C.mut, W5, Modifier.padding(top = 18.dp, bottom = 4.dp), Mono)
+    is Line.Month -> Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 4.dp), Arrangement.SpaceBetween) { T(l.title, 17, C.mut, W5, Modifier.alignByBaseline(), Mono)
+        if (l.cost.isNotEmpty()) T(unit(l.cost, l.sign, 15.sp), 19, weight = W5, modifier = Modifier.alignByBaseline().semantics { contentDescription = "Coffee for ${l.cost} ${l.sign}" }, font = Mono, lines = 1) }
     is Line.Name -> Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(46.dp).thread(false, true).tap(onClick = { openCoffee(l.coffee) }), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
         Box(Modifier.width(27.dp).background(C.black), Alignment.Center) { Ic(l.brewer.icon, 29, modifier = Modifier.requiredSize(29.dp)) }; T(l.name, 18, weight = W6, height = 1.18, modifier = Modifier.weight(1f)); Ic(R.drawable.ic_right, 20, C.off)
     }

@@ -59,7 +59,7 @@ Track how good or bad a coffee was when brewed a certain way, with as little eff
 - (open, shown in the preview) Adding a coffee: any number of photos and a link, together or on their own, or typing. Photos and link are collected first and then read together. Going back to add another photo or the link keeps what was corrected by hand. The details fill in while they are read, and each can be tapped and changed. Roast date and bag weight are marked yellow while missing. Roast date opens the system date picker, with "No date on the bag" below it. Weight has its own page with common sizes and any other weight. If the bag and the website disagree, the bag counts. A coffee you've had before is recognised and then only asks for roast date and weight. Last step is the tag, or "No tag". Taste from the label is an optional detail.
 - Roast date is recorded.
   - Needed: name, roast date and bag weight.
-  - Optional: taste, process, variety, country, region, farm or station, altitude, harvest, roaster, roasted for (filter or espresso), Q score, and decaf, which only shows when it applies. Origin is split so coffees can later be filtered by country. Left out for now: lot number, price, the roaster's own recipe. No special handling for blends.
+  - Optional: taste, process, variety, country, region, farm or station, altitude, harvest, roaster, roasted for (filter or espresso), Q score, and decaf, which only shows when it applies. Origin is split so coffees can later be filtered by country. Left out for now: lot number, the roaster's own recipe. No special handling for blends.
 - The app works out days since roast, grams left, and how its brews were rated.
 - Scanning a frozen bag never takes it out of the freezer by itself, because the scan is often just to see what it is before putting it back. It opens the coffee's page with that bag large and marked "Frozen", with no question first. "Take it out" stands where Brew usually is; leaving the page changes nothing. Tapping a frozen bag on the coffee's page shows it the same way (open, shown in the preview).
 - Age stops counting while a bag is frozen and carries on once it's taken out. Each brew records the age and whether the beans had been frozen.
@@ -295,10 +295,18 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
   - While the clock runs, a notification counts down, with Finish. It asks for Android's place at the top of the screen (Samsung's Now Bar). On the other pages the strip above the tabs shows the time.
   - Coffee goes first: starting a brew or a split ends tea that hasn't got its water yet; a running clock goes on. During a brew the page shows the weight, and Tare asks "Stop this brew?".
   - (open) Whether a coffee brew also goes to the Now Bar, and with what.
+- **Decaf and cost** (27 Dec, the user; mockup: `mockups/cost/`, "B"):
+  - Decaf is a checkbox beside the price, in line with the other fields.
+  - The price is what was paid for the bag. Small bags split off it share it. It's typed in the currency from the settings.
+  - The coffee's page shows it per kilogram, under Details ("288 zł/kg").
+  - Each month in the list of brews has its cost at the right: the coffee drunk in it, so each brew's share of its bag, with the purge. Coffee without a price isn't counted. With a filter on, it's the cost of the brews that are shown.
+  - No page of its own for costs, and no cost on a brew or a cup.
+  - A price in another currency is kept as it was paid and converted at the rate of the day it was entered, so past months don't change. The server gets the rate (European Central Bank, through frankfurter.dev: free, no account). Until it's converted, the coffee's page shows the price in its own currency and the month leaves it out. Another currency in the settings converts everything again, each price at its own day's rate.
+  - Websites are read for the price too. It's only used if the size on the page is the size of the bag.
 - **Settings** (content agreed 25 Dec):
   - Gear: brewers and grinders (add, remove, reorder; grinders also show how they count), scale and thermometer (connected or not, battery percent, connect). The last battery level is remembered and shown with its day while they're off (26 Dec, the user).
   - Brewing: pour profiles (pours, targets, times, "Lasts" or "Ends at" for each pour), extra water (10 g), rating reminder (10 minutes, can be off), taste words (the presets plus your own, on a page of their own).
-  - App: dark or light (later), the server's address and when it last synced.
+  - App: dark or light (later), the currency (a page with a list, 27 Dec), the server's address and when it last synced.
   - Not in settings: strength, temperature, grind and dose. They start at the last value and are changed while brewing.
   - Profiles aren't named by hand: their name is their targets ("3x 6x 15x"). (proposed)
   - The main page: one box each for Gear, Brewing and App, with a line per setting: icon, name and current value (how many, 10 g, 10 min, Dark). A tap folds the setting out in place, one at a time, and scrolls it into view. Only a single pour profile has its own page. Scale and thermometer have a line each, with a dot and the battery percent. (Tiles, shelves, tabs, along the brew steps, a dial, separate cards, and pictures instead of counts were tried and not chosen.)
@@ -371,6 +379,7 @@ Not changed: "Take it out" has no undo (asked on 25 Dec, fine for now).
 
 - A web page for viewing your history on a computer.
 - Graphs.
+- Reading order emails on the server, to add the delivery to the cost (27 Dec, the user's idea).
 - Tracking the TWW concentrate (batches, amount left, age).
 - Aeropress, French press and moka pot.
 - Concentrates other than TWW. Must not add a step or a field to a normal brew.

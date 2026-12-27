@@ -57,6 +57,7 @@ class Gemini(private val key: () -> String?, val model: String = MODEL, private 
             Field(Info.Altitude, "Metres above sea level. One number, or the lowest and the highest.", many(type("integer"))), Field(Info.Harvest, "When it was harvested, in English, like 'Oct 2025', 'Oct–Dec 2025' or '2025'.", type("string")),
             Field(Info.Roaster, "Who roasted it, only the name. On a page of a shop that sells other roasters' coffee, not the shop.", type("string")), Field(Info.RoastedFor, "What it's roasted for, if the text says it.", oneOf(Facts.roasts)),
             Field(Info.Score, "The cupping, SCA or Q score, like 86.75, otherwise 0. Not ratings by customers.", type("number")), Field(Info.Weight, "Grams in the bag, otherwise 0. From a page only if it's sold in one size.", type("integer")),
+            Field(Info.Price, "What one bag costs now, with the currency's ISO code, like '18.50 EUR'. The lower price if it's on sale. If there are several sizes, the price of the one with the weight printed on the bag, and empty if that isn't known. Not per kilogram, for a subscription, a set of bags, or delivery.", type("string")),
             Field(Info.Date, "The roast date as YYYY-MM-DD, only if it's printed on the bag. Not a best before date.", type("string")), Field(Info.Decaf, "Whether it's decaffeinated.", oneOf(listOf("Decaf"))))
         internal val SCHEMA = buildJsonObject {
             put("type", "object"); putJsonArray("required") { FIELDS.forEach { add(it.info.name) } }

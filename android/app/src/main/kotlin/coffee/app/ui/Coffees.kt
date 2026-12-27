@@ -148,10 +148,10 @@ private fun fits(bags: List<Bag>, large: Boolean) = bags.sumOf { "${it.shownLeft
 }
 
 interface CoffeeActions { fun back(); fun edit(); fun brew(); /** False: not now, a brew is running. */ fun split(b: Bag): Boolean; fun takeOut(b: Bag); fun pick(b: Bag); fun openBrew(id: Long) }
-private fun CoffeeView.details(today: LocalDate) = (Info.FACTS.map { it.title to Facts.shown(it, coffee.fact(it)) } + listOf("In all" to if (count > 1) "$totalG g in $count bags" else "", "Decaf" to if (coffee.decaf) "Yes" else "", "Roasted" to ((main ?: bags.maxByOrNull { it.id })?.roasted?.short(today) ?: ""))).filter { it.second.isNotBlank() }
+private fun CoffeeView.details(today: LocalDate, home: String) = (Info.FACTS.map { it.title to Facts.shown(it, coffee.fact(it)) } + listOf("In all" to if (count > 1) "$totalG g in $count bags" else "", "Price" to purchase?.takeIf { it.startTenths > 0 }?.let { it.price?.perKg(it.startTenths, home) }.orEmpty(), "Decaf" to if (coffee.decaf) "Yes" else "", "Roasted" to ((main ?: bags.maxByOrNull { it.id })?.roasted?.short(today) ?: ""))).filter { it.second.isNotBlank() }
 
 /** One coffee: its bags, what can be done with them, and all its brews. [look0]: a frozen bag that's only looked at. [latest]: it's the large card on the first page. */
-@Composable fun CoffeePage(v: CoffeeView, latest: Boolean, look0: Long?, today: LocalDate, room: Dp, on: CoffeeActions) {
+@Composable fun CoffeePage(v: CoffeeView, latest: Boolean, look0: Long?, today: LocalDate, home: String, room: Dp, on: CoffeeActions) {
     var look by remember(look0) { mutableStateOf(look0) }; var details by remember { mutableStateOf(false) }; var ratings by remember { mutableStateOf(setOf<Rating>()) }; var ask by remember { mutableStateOf(false) }
     // a coffee that's only in the freezer shows one of its frozen bags large
     val frozen = v.frozen.find { it.id == look } ?: v.main.takeIf { v.large == null }
@@ -168,7 +168,7 @@ private fun CoffeeView.details(today: LocalDate) = (Info.FACTS.map { it.title to
                     val outside = if (frozen != null) v.open else v.others; val cold = v.frozen.filter { it.id != frozen?.id }.sortedBy { it.id }
                     if (outside.isNotEmpty()) BagTaps(v, outside.inOrder(), false, latest) { look = null; on.pick(it) }; if (cold.isNotEmpty()) BagTaps(v, cold, true, latest) { look = it.id }
                 } }
-                val facts = v.details(today); val web = link(v.coffee.website); val splittable = v.open.filter { !it.wasFrozen && it.leftTenths > 0 }
+                val facts = v.details(today, home); val web = link(v.coffee.website); val splittable = v.open.filter { !it.wasFrozen && it.leftTenths > 0 }
                 item {
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(9.dp)) {
                         if (frozen == null && splittable.isNotEmpty()) Tile(Modifier.weight(1f).origin(C.tile).onGloballyPositioned { c -> page?.takeIf { it.isAttached }?.let { button = it.localBoundingBoxOf(c) } }, onClick = { if (v.open.count { it.leftTenths > 0 } > 1) ask = true else on.split(splittable[0]) }) { Ic(R.drawable.ic_flake, 21, C.soft); T("Split", 17, weight = W5) }
@@ -198,7 +198,7 @@ private fun CoffeeView.details(today: LocalDate) = (Info.FACTS.map { it.title to
     } }
 }
 
-interface EditActions { fun done(); fun set(c: Coffee); fun roasted(b: Bag, d: LocalDate?); fun empty(b: Bag); fun undo(b: Bag); /** Read what's missing. */ fun scan(); fun web(); fun unfill() }
+interface EditActions { fun done(); fun set(c: Coffee); fun roasted(b: Bag, d: LocalDate?); fun price(b: Bag, text: String); fun empty(b: Bag); fun undo(b: Bag); /** Read what's missing. */ fun scan(); fun web(); fun unfill() }
 /** What was filled in by reading the bag or a website. Null: nothing was read yet. */
 class Filled(val facts: Set<Info> = emptySet(), val website: Boolean = false) { val names get() = facts.sorted().map { it.title } + listOfNotNull("Website".takeIf { website }) }
 /** Everything typed counts at once. [taken]: another coffee has the name. Marking a bag as empty is rare, so it's at the very end. */
@@ -208,7 +208,7 @@ class Filled(val facts: Set<Info> = emptySet(), val website: Boolean = false) { 
     Column(Modifier.fillMaxSize().imePadding()) {
     BackBar(null, "Done", on::done)
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(18.dp, 0.dp, 18.dp, 18.dp)) {
-        if (filled != null || (Info.FACTS + Info.Taste).any { c.fact(it).isEmpty() }) Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), Arrangement.spacedBy(8.dp)) {
+        val paid = v.purchase; if (filled != null || paid != null && paid.price == null || (Info.FACTS + Info.Taste).any { c.fact(it).isEmpty() }) Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), Arrangement.spacedBy(8.dp)) {
             Tile(Modifier.weight(1f), onClick = on::scan) { Ic(R.drawable.ic_camera, 21, C.soft); T("Scan bag", 17, weight = W5) }; Tile(Modifier.weight(1f), onClick = on::web) { Ic(R.drawable.ic_web, 21, C.soft); T("Website", 17, weight = W5) }
         }
         if (reading.on || reading.trouble.isNotEmpty()) ReadingLine(reading, Modifier.padding(bottom = 12.dp))
@@ -220,8 +220,8 @@ class Filled(val facts: Set<Info> = emptySet(), val website: Boolean = false) { 
         val b = v.main
         if (b != null) Picked("Roasted", b.roasted?.short(today).orEmpty(), Modifier.fillMaxWidth()) { pickDate(context, b.roasted, today) { on.roasted(b, it) } }
         FactFields({ c.fact(it) }, { i, x -> set(c.with(i, x)) }) { pick = it }
+        Pairs(listOfNotNull(paid, "")) { x, m -> if (x is Bag) PriceField(x.price?.text.orEmpty(), lib.settings.currency, m) { on.price(x, it) } else Check("Decaf", c.decaf, m) { set(c.copy(decaf = !c.decaf)) } }
         Field("Website", c.website) { set(c.copy(website = it.trim())) }
-        Small("Decaf", Modifier.padding(top = 16.dp), selected = c.decaf, color = C.tile) { set(c.copy(decaf = !c.decaf)) }
         v.large?.let { l -> if (l.id != inUse) Rare(if (v.count > 1) "The bag with ${l.shownLeft} g is empty" else "This bag is empty", Modifier.padding(top = 22.dp)) { on.empty(l) } }
         v.lastEmptied?.let { e -> Rare("The bag isn't empty, ${e.shownLeft} g left") { on.undo(e) } }
     }
