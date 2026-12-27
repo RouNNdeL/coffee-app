@@ -25,6 +25,7 @@ class BleWire(
 ) : Wire {
     private val _link = MutableStateFlow(Link.Off)
     override val link: StateFlow<Link> = _link
+    @Volatile override var reason: Int? = null; private set
     private val _data = MutableSharedFlow<Pair<String, ByteArray>>(extraBufferCapacity = 256)
     override val data: SharedFlow<Pair<String, ByteArray>> = _data
     private val adapter get() = context.getSystemService(BluetoothManager::class.java)?.adapter
@@ -73,7 +74,7 @@ class BleWire(
         private val cb = object : BluetoothGattCallback() {
             override fun onConnectionStateChange(g: BluetoothGatt, status: Int, state: Int) {
                 if (state == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) steps.trySend(status)
-                else if (state == BluetoothProfile.STATE_DISCONNECTED) { gone.complete(Unit); steps.close() }
+                else if (state == BluetoothProfile.STATE_DISCONNECTED) { reason = status; gone.complete(Unit); steps.close() }
             }
             override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) { steps.trySend(status) }
             override fun onServicesDiscovered(g: BluetoothGatt, status: Int) { steps.trySend(status) }

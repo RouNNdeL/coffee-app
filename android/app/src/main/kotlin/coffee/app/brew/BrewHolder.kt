@@ -25,6 +25,7 @@ class BrewHolder(
     /** A bag with next to nothing left after the brew. */
     val askEmpty = MutableStateFlow<Bag?>(null)
     private var tracker: PourTracker? = null
+    private var recorder: Recorder? = null; private val recorded = File(file.path + ".record"); private var keptAt = 0L
     private var arming = false
     /** The scale was told to wait for the first pour. Stays true over a lost connection, because the scale goes on by itself. */
     private var armed = false
@@ -35,14 +36,26 @@ class BrewHolder(
     init {
         runCatching { json.decodeFromString<Brew>(file.readText()) }.getOrNull()?.let { b ->
             _brew.value = b
+            val old = runCatching { json.decodeFromString<Record>(recorded.readText()) }.getOrNull(); recorder = Recorder(old?.start ?: now(), old); mark("restart, ${b.step}")
             armed = b.step == Step.Pour
             if (armed) tracker = PourTracker(b.profile, b.pourDose, b.track ?: Track()).also { it.lost(now()) }
         }
         scope.launch { scale.events.collect { (at, e) -> event(at, e) } }
         scope.launch { thermo.readings.collect(::temperature) }
         scope.launch { scale.link.collect { l -> if (l != Link.On) lost() } }
+        scope.launch { scale.link.collect { link("scale", it, scale.reason) } }; scope.launch { thermo.link.collect { link("thermometer", it, thermo.reason) } }
+        scope.launch { scale.events.collect { (at, e) -> if (e is DotEvent.Weight) recording?.weight(at, e.tenths, _brew.value?.step == Step.Pour) } }
+        scope.launch { thermo.readings.collect { t -> if (t != null) recording?.temperature(now(), t) } }
         scope.launch { _brew.map { it?.step == Step.Pour }.distinctUntilChanged().collectLatest { if (it) while (true) { delay(250); tick() } } }
     }
+
+    // the record
+
+    private val recording get() = recorder.takeIf { _brew.value.let { it != null && it.step != Step.Done } }
+    private fun mark(what: String, at: Long = now()) { recording?.mark(at, what) }
+    /** A restart shouldn't lose it. */
+    private fun keep() { val r = recorder ?: return; if (_brew.value?.live != true) return; keptAt = now(); runCatching { recorded.writeText(json.encodeToString(Record.serializer(), r.record())) } }
+    private fun link(what: String, l: Link, reason: Int?) { mark("$what " + when (l) { Link.On -> "on"; Link.Off -> "off"; Link.Connecting -> "looking" + reason?.let { ", $it" }.orEmpty() }); keep() }
 
     // from the devices
 
@@ -88,7 +101,7 @@ class BrewHolder(
         scope.launch {
             try {
                 armed = false; t.reset(); set(b.copy(hold = Hold(), track = t.track))
-                val ok = scale.arm(b.pourDose)
+                val ok = scale.arm(b.pourDose); mark(if (ok) "ready for water" else "not ready for water")
                 if (tracker === t) armed = ok else scale.rest()
             }
             finally { arming = false }
@@ -104,7 +117,7 @@ class BrewHolder(
         val l = repo.library.value; val c = l.coffee(coffeeId) ?: return false; val bag = c.large ?: return false; val s = l.start(coffeeId) ?: return false
         last.value = null; askEmpty.value = null
         val n = Brew(coffeeId, c.coffee.name, bag.id, s.brewer, s.grinder, s.profile, s.grind, s.strength, s.target, l.settings.extraG, best(l, coffeeId, s.brewer, s.grinder), l.settings.lastMix)
-        set(thermo.temp.value?.let { n.thermometer(it, now()) } ?: n); hold()
+        recorder = Recorder(now()); set(thermo.temp.value?.let { n.thermometer(it, now()) } ?: n); link("scale", scale.link.value, null); link("thermometer", thermo.link.value, null); hold()
         return true
     }
     private fun best(l: Library, coffee: Long, b: Brewer, g: Grinder) = bestGrinds(l.past().filter { it.coffeeId == coffee && it.brewer == b && it.grinder == g })
@@ -118,7 +131,7 @@ class BrewHolder(
     fun strength(by: Int) = change { it.copy(strength = (it.strength + by).coerceIn(Water.strengths)) }
     fun target(by: Int) = change { it.copy(target = (it.target + by).coerceIn(80, 100)) }
 
-    fun tare() { scope.launch { val b = _brew.value ?: return@launch; if (b.canTare && scale.tare()) change { if (it.step == b.step) it.tare() else it } } }
+    fun tare() { scope.launch { val b = _brew.value ?: return@launch; if (b.canTare && scale.tare().also { mark(if (it) "tare" else "tare failed") }) change { if (it.step == b.step) it.tare() else it } } }
     /** One step back, at any time. A finished brew leaves the history again, and its beans go back into the bag. */
     fun back() {
         val b = _brew.value ?: return; val n = b.back(); if (n === b) return
@@ -151,7 +164,7 @@ class BrewHolder(
         // finished a moment ago: it's saved first
         if (b.step == Step.Done && b.savedId == null) scope.launch { saving.withLock { if (_brew.value?.step == Step.Done) clear() } } else { clear(); release() }
     }
-    private fun clear() { _brew.value = null; tracker = null; armed = false; file.delete() }
+    private fun clear() { _brew.value = null; tracker = null; recorder = null; armed = false; file.delete(); recorded.delete() }
     private fun hold() { scale.need.hold(this); thermo.need.hold(this) }
     /** Not if the next brew has begun by now. */
     private fun release() { if (_brew.value.let { it == null || it.step == Step.Done }) { scale.need.letGo(this); thermo.need.letGo(this) } }
@@ -161,7 +174,7 @@ class BrewHolder(
         scope.launch {
             saving.withLock {
                 if (_brew.value?.savedId != null || _brew.value?.step != Step.Done) return@launch
-                val row = repo.save(b); _brew.value?.let { set(it.copy(savedId = row.id)) }; last.value = row; tracker = null; armed = false
+                val row = repo.save(b, recorder?.record()); _brew.value?.let { set(it.copy(savedId = row.id)) }; last.value = row; tracker = null; armed = false
                 askEmpty.value = repo.bag(b.bagId)?.takeIf { it.emptied == null && it.leftTenths < ASK_EMPTY }
                 onSaved(row)
             }
@@ -173,8 +186,11 @@ class BrewHolder(
     private fun change(f: (Brew) -> Brew) { val b = _brew.value ?: return; val n = f(b); if (n != b) set(n) }
     /** [quiet]: only a new reading, so writing to disk once a second is enough. */
     private fun set(b: Brew, quiet: Boolean = false) {
-        _brew.value = b
-        val t = now(); if (quiet && t - written < 1000) return
+        val was = _brew.value; _brew.value = b
+        if (b.step != was?.step) recorder?.mark(now(), b.step.name)
+        if (b.track?.phase == Phase.Running && was?.track?.phase != Phase.Running) mark("first water", b.track!!.t0)
+        val t = now(); if (!quiet || t - keptAt >= 10_000) keep()
+        if (quiet && t - written < 1000) return
         written = t
         if (b.live || b.step == Step.Done) runCatching { val tmp = File(file.path + ".new"); tmp.writeText(json.encodeToString(Brew.serializer(), b)); tmp.renameTo(file) }
     }

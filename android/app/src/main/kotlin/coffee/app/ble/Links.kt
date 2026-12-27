@@ -14,6 +14,8 @@ enum class Link { Off, Connecting, On }
 /** Bytes to and from one device. The real one is [BleWire]; tests use made-up ones. */
 interface Wire {
     val link: StateFlow<Link>
+    /** Android's number for why the connection broke last, 8 for one that timed out. */
+    val reason: Int? get() = null
     /** Characteristic and bytes. */
     val data: SharedFlow<Pair<String, ByteArray>>
     /** Keeps trying until [stop]. */
@@ -46,6 +48,7 @@ class Need(private val wire: Wire, private val scope: CoroutineScope) {
 /** The Timemore Dot. Every byte that goes to it passes [send], which only lets known, harmless commands through. */
 class Scale(private val wire: Wire, private val scope: CoroutineScope, private val now: () -> Long = System::currentTimeMillis, charge: Charge? = null) {
     val link get() = wire.link
+    val reason get() = wire.reason
     val need = Need(wire, scope)
     /** The last one known, also while it's not connected. */
     val battery = MutableStateFlow(charge)
@@ -115,6 +118,7 @@ class Scale(private val wire: Wire, private val scope: CoroutineScope, private v
 /** The Deiss thermometer: one probe in the kettle. */
 class Thermometer(private val wire: Wire, scope: CoroutineScope, private val now: () -> Long = System::currentTimeMillis, charge: Charge? = null) {
     val link get() = wire.link
+    val reason get() = wire.reason
     val need = Need(wire, scope)
     /** The last one known, also while it's not connected. */
     val battery = MutableStateFlow(charge)

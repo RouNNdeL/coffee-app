@@ -102,7 +102,7 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     // brews
 
     /** Saves a finished brew and takes its beans off the bags. Saving it twice does nothing. */
-    suspend fun save(b: Brew): BrewRow = db.withTransaction {
+    suspend fun save(b: Brew, record: Record? = null): BrewRow = db.withTransaction {
         b.savedId?.let { rows.brew(it) }?.let { return@withTransaction it }
         val at = now(); val e = b.track?.ended ?: Ended(0.0, 0, false); val used = take(b, at)
         val bags = used.sortedByDescending { it.tenths }.mapNotNull { bag(it.bagId) }
@@ -114,7 +114,7 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
             target = b.target, kettle = b.kettleAt, seconds = e.seconds, tenths = e.tenths, atLeast = e.atLeast,
             pours = PourTracker(b.profile, b.pourDose, b.track ?: Track()).poured, ageDays = main?.ageDays(today(at)), wasFrozen = main?.wasFrozen == true,
         )
-        val id = rows.add(row); rows.add(used.map { DrawRow(id, it.bagId, it.tenths, it.finished) })
+        val id = rows.add(row); rows.add(used.map { DrawRow(id, it.bagId, it.tenths, it.finished) }); record?.let { rows.add(RecordRow(id, it)) }
         b.mixed?.let { m -> settings { it.copy(lastMix = m.strength) } }
         row.copy(id = id)
     }

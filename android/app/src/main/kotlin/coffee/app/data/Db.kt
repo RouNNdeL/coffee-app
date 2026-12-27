@@ -75,6 +75,10 @@ data class BrewRow(
     ForeignKey(BrewRow::class, ["id"], ["brewId"], onDelete = ForeignKey.CASCADE), ForeignKey(BagRow::class, ["id"], ["bagId"], onDelete = ForeignKey.CASCADE)])
 data class DrawRow(val brewId: Long, val bagId: Long, val tenths: Int, val finished: Boolean)
 
+/** What the devices said during a brew. Not part of the [Library]: it's long, and only read for one brew. */
+@Serializable @Entity(foreignKeys = [ForeignKey(BrewRow::class, ["id"], ["brewId"], onDelete = ForeignKey.CASCADE)])
+data class RecordRow(@PrimaryKey val brewId: Long, val record: Record)
+
 @Serializable @Entity data class ProfileRow(@PrimaryKey(autoGenerate = true) val id: Long = 0, val pours: List<Pour>, val position: Int)
 @Serializable @Entity data class SettingRow(@PrimaryKey val name: String, val value: String)
 
@@ -83,6 +87,8 @@ class Converters {
     @TypeConverter fun day(v: LocalDate?) = v?.toEpochDay()
     @TypeConverter fun profile(v: String) = json.decodeFromString<Profile>(v)
     @TypeConverter fun profile(v: Profile) = json.encodeToString(Profile.serializer(), v)
+    @TypeConverter fun record(v: String) = json.decodeFromString<Record>(v)
+    @TypeConverter fun record(v: Record) = json.encodeToString(Record.serializer(), v)
     @TypeConverter fun price(v: String?) = v?.let { json.decodeFromString<Price>(it) }
     @TypeConverter fun price(v: Price?) = v?.let { json.encodeToString(Price.serializer(), it) }
     @TypeConverter fun pours(v: String) = json.decodeFromString(ListSerializer(Pour.serializer()), v)
@@ -108,6 +114,8 @@ class Converters {
     @Query("select * from DrawRow") fun drawn(): Flow<List<DrawRow>>
     @Query("select * from DrawRow") suspend fun draws(): List<DrawRow>
     @Query("delete from DrawRow") suspend fun dropDraws()
+    @Query("select * from RecordRow order by brewId") suspend fun records(): List<RecordRow>
+    @Query("select * from RecordRow where brewId = :id") suspend fun record(id: Long): RecordRow?
     @Query("select * from DrawRow where brewId = :id") suspend fun draws(id: Long): List<DrawRow>
     @Query("delete from DrawRow where brewId = :id") suspend fun dropDraws(id: Long)
     @Query("delete from BrewRow where id = :id") suspend fun dropBrew(id: Long)
@@ -139,6 +147,7 @@ class Converters {
     @Insert suspend fun add(b: BagRow): Long
     @Insert suspend fun add(b: BrewRow): Long
     @Insert suspend fun add(d: List<DrawRow>)
+    @Insert suspend fun add(r: RecordRow)
     @Insert suspend fun add(p: ProfileRow): Long
     @Update suspend fun set(c: Coffee)
     @Update suspend fun set(p: Purchase)
@@ -151,6 +160,6 @@ class Converters {
 }
 
 /** Until 1.0 another version starts empty, nothing is converted. */
-@Database(entities = [Coffee::class, Purchase::class, BagRow::class, BrewRow::class, DrawRow::class, ProfileRow::class, SettingRow::class, TasteWord::class], version = 8, exportSchema = false)
+@Database(entities = [Coffee::class, Purchase::class, BagRow::class, BrewRow::class, DrawRow::class, RecordRow::class, ProfileRow::class, SettingRow::class, TasteWord::class], version = 8, exportSchema = false)
 @TypeConverters(Converters::class)
 abstract class Db : RoomDatabase() { abstract fun rows(): Rows }

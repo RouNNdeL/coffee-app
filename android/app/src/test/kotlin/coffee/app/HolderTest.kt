@@ -70,10 +70,20 @@ class HolderTest {
         assertEquals(listOf(45, 89, 223), r.pours.map { it.tenths / 10 }); assertEquals(125.0, r.seconds, 1.0); assertFalse(r.atLeast)
         assertEquals(92, r.kettle); assertEquals(148, r.ground); assertEquals(5, r.purge); assertEquals(1, saved.size)
         assertEquals(2345, repo.library.first { it.bag(bag)!!.usedTenths > 0 }.bag(bag)!!.leftTenths)
-        assertEquals(1, dot.stage); h.leave(); assertNull(h.brew.value); assertFalse(file.exists())
+        val rec = db.rows().record(r.id)!!.record; val w = Record.points(rec.weight); val c = Record.points(rec.temperature); assertEquals(listOf(60, 98, 99), c.map { it.second }.take(3)); assertEquals(71, c.last().second); assertEquals(2230.0, w.dropLast(1).last().second.toDouble(), 5.0)
+        assertTrue("${rec.marks}", rec.marks.map { it.what }.containsAll(listOf("scale on", "thermometer on", "tare", "Heat", "Pour", "ready for water", "first water", "Done"))); assertTrue("${rec.weight.length} letters", rec.weight.length in 1000..20_000)
+        val poured = rec.marks.last { it.what == "first water" }.at; assertEquals("45 g in the first ten seconds", 450.0, w.last { it.first <= poured + 150 }.second.toDouble(), 6.0)
+        assertEquals(rec, db.copy().records.single().record); val all = db.copy(); db.restore(all); assertEquals(all, db.copy())
+        assertEquals(1, dot.stage); h.leave(); assertNull(h.brew.value); assertFalse(file.exists()); assertFalse(File(file.path + ".record").exists())
+        repo.delete(r.id, true); assertNull("gone with its brew", db.rows().record(r.id))
         assertEquals(Link.On, dot.link.value); wait(61.0); assertEquals(Link.Off, dot.link.value)
     }
 
+    @Test fun `a lost scale and a restart are in the record`() = kitchen {
+        open(); toHeat(); dot.reason = 8; dot.inRange = false; wait(3.0); dot.inRange = true; wait(2.0); wait(12.0); restart(); next(); put(180.0); tare(); put(194.8); next(); put(520.0, 4.0); pour(45.0); until(33.0); pour(44.0); until(64.0); pour(134.0); until(125.0); dot.load = 0.0; wait(4.0)
+        val m = db.rows().record(row().id)!!.record.marks; val lost = m.indexOfFirst { it.what == "scale looking, 8" }; assertTrue("$m", lost > 0); assertEquals("scale on", m[lost + 1].what); assertEquals(30.0, m[lost + 1].at - m[lost].at + 0.0, 5.0)
+        assertTrue("$m", m.any { it.what == "restart, Heat" })
+    }
     @Test fun `putting the dripper on doesn't start the brew`() = kitchen {
         open(); toHeat(); next(); next(.2)   // straight on without weighing the ground coffee
         put(700.0, 5.0); assertEquals(Phase.Armed, b.track!!.phase); assertEquals(2, dot.stage)

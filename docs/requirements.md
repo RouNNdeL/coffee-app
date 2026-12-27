@@ -410,6 +410,7 @@ Decided 26 Dec: a tag the app doesn't know offers "New coffee".
 
 Decided 26 Dec after the design reviews:
 - One size for all page titles, one look for all minus and plus buttons, and the same red button for deleting a brew or a profile.
+- Every brew keeps a record of all weights and temperatures, and of steps, tares and lost connections with Android's reason (27 Dec, the user: for later graphs and for finding faults). Nothing shows it yet. It goes to the server with the rest, and it's deleted with its brew. Tea and splitting aren't recorded.
 - The scale is asked for Bluetooth's fast connection, so the weight arrives a little sooner, for a bit more battery (27 Dec, the user). The thermometer isn't.
 - **Deleting** (27 Dec, the user picked "at the end of its page"): the purchase's page ends with "Delete purchase", Edit with "Delete coffee", both like "Delete brew" and asking in the same popup. (proposed) Deleting a purchase says which bags go with it and asks whether its brews stay; those that stay have no cost any more. A brew from two purchases belongs to the one that gave more beans. If it's the coffee's only purchase, the button is "Delete coffee". A coffee takes all its purchases, bags and brews with it. It can't be undone, and not while a brew is running.
 - Tags are given to bags on the bag's own page, opened from Edit (27 Dec, the user: "The tags should be assigned in edit I think"). They're called "tags", not "bag tags" (the user).

@@ -12,6 +12,7 @@ class FakeDot(private val scope: CoroutineScope, private val now: () -> Long) : 
     val written = mutableListOf<DotFrame>()
     /** Grams on the plate. */
     var load = 0.0
+    override var reason: Int? = null
     var inRange = true; var deaf = false
     private var zero = 0.0; var mode = 1; var stage = 0; private var t0 = 0L; private var top = 0.0
     private var job: Job? = null

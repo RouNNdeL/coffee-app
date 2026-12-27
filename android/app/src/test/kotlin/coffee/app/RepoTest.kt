@@ -89,7 +89,7 @@ class RepoTest {
     }
     @Test fun `notes of two that become one are both kept`() = run {
         val a = repo.addCoffee(Coffee(name = "A", note = "Finer than usual"), 2500, day, null)!!; val b = repo.addCoffee(Coffee(name = "B", note = "Better after three weeks"), 2500, day, null)!!; val c = repo.addCoffee(Coffee(name = "C"), 2500, day, null)!!
-        repo.merge(b, a); assertEquals("Better after three weeks\nFiner than usual", lib { it.coffees.size == 2 }.coffee(b)!!.coffee.note); repo.merge(c, b); assertEquals("Better after three weeks\nFiner than usual", lib { it.coffees.size == 1 }.coffee(c)!!.coffee.note)
+        lib { it.coffees.size == 3 }; repo.merge(b, a); assertEquals("Better after three weeks\nFiner than usual", lib { it.coffees.size == 2 }.coffee(b)!!.coffee.note); repo.merge(c, b); assertEquals("Better after three weeks\nFiner than usual", lib { it.coffees.size == 1 }.coffee(c)!!.coffee.note)
     }
     @Test fun `beans from two bags are as old as the older ones`() = run {
         val c = kenya(); val young = bagOf(c); val old = repo.addBag(c, 2500, LocalDate.of(2026, 11, 20), null)
