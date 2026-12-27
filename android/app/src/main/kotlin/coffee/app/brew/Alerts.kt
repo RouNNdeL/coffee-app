@@ -78,6 +78,6 @@ class ReminderReceiver : BroadcastReceiver() {
         if (i.action != Reminder.RATE) return
         val r = Rating.entries.find { it.name == i.getStringExtra(Reminder.RATING) } ?: return
         val wait = goAsync()
-        app.scope.launch { try { app.repo.rate(id, r); if (app.holder.last.value?.id == id) app.holder.last.value = null; app.reminder.cancel(id) } finally { wait.finish() } }
+        app.scope.launch { try { app.holder.rate(id, r, away = true) } finally { wait.finish() } }
     }
 }

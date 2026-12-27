@@ -24,8 +24,6 @@ fun TeaHolder.actions(connect: () -> Unit) = object : ScaleActions {
 /** The dial: how far it turns per gram, a line every, a number every. Each step keeps its own, so it never zooms while weighing. */
 private val FINE = Triple(9.2, .2, 1.0); private val COARSE = Triple(.72, 5.0, 25.0)
 
-/** "2:41" while it runs, "+0:12" once it's up. */
-fun teaClock(left: Double) = if (left > 0) clock(ceil(left)) else "+" + clock(-left)
 /** What's left of the time, moving on by itself. */
 @Composable fun teaLeft(t: Tea, now: () -> Long): Double {
     var at by remember { mutableLongStateOf(now()) }; val run = t.start != null; LaunchedEffect(run) { while (run) { at = now(); delay(100) } }
@@ -35,7 +33,7 @@ fun teaClock(left: Double) = if (left > 0) clock(ceil(left)) else "+" + clock(-l
 /** The scale by itself, and tea on it. A dial, one large number, one more reading below it. Every part keeps its place on every step. */
 @Composable fun ScalePage(tea: Tea?, hold: Hold, temp: Int?, link: Link, now: () -> Long, on: ScaleActions) = FixedText {
     val linked = link == Link.On; val step = tea?.step; val steep = step == TeaStep.Steep; val runs = tea?.start != null; val left = if (tea != null) teaLeft(tea, now) else 0.0
-    val leaves = step == TeaStep.Leaves; val add = if (leaves) tea.removed else 0; val g = hold.now + add; val off = linked && g < -10; val was = (hold.held + add).takeIf { off && it > 3 }
+    val leaves = step == TeaStep.Leaves; val scale = tea.reads(hold, linked); val (g, off, was) = scale
     val tone = if (leaves) Tone.Leaf else if (step == TeaStep.Water) Tone.Water else Tone.Time
     val ring = if (steep) Ring(max(0.0, left), .48, 10.0, 30.0, bands = listOf(1e4 to Tone.Tea), time = true)
         else (if (leaves) FINE else COARSE).let { (per, tick, label) -> Ring(if (linked) max(0, g) / 10.0 else 0.0, per, tick, label, was?.div(10.0) ?: 0.0, listOfNotNull(was?.div(10.0)), listOf(1e4 to tone), keep = tone) }
@@ -66,7 +64,7 @@ fun teaClock(left: Double) = if (left > 0) clock(ceil(left)) else "+" + clock(-l
                     else if (!linked) Big(if (link == Link.Connecting) "Connecting" else "Connect scale", Modifier.weight(1f), enabled = link != Link.Connecting, height = if (small) 50.dp else 58.dp, onClick = on::connect)
                     else if (tea == null) { key("Tare", true, tap = on::tare); key("Tea", false, R.drawable.ic_leaf, on::tea) }
                     // with a cup on the scale Tare comes first, with leaves in it Next
-                    else if (leaves) (g > 500).let { cup -> key("Tare", cup, tap = on::tare); key("Next", !cup, tap = on::next) }
+                    else if (leaves) scale.cup.let { cup -> key("Tare", cup, tap = on::tare); key("Next", !cup, tap = on::next) }
                     else { key("Tare", false, tap = on::tare); key("Start", false, tap = on::start) }
                 }
             }

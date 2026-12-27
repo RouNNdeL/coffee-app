@@ -1,10 +1,19 @@
 package coffee.core
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.*
 import java.time.LocalDate
 
 /** What an opened web page says, as plain text. [about] is what it tells search engines. */
 data class Site(val url: String, val host: String = "", val title: String = "", val about: String = "", val lines: List<String> = emptyList())
+
+/** From what read-page.js answers. */
+fun site(answer: String?): Site? = runCatching {
+    val o = Json.parseToJsonElement(Json.parseToJsonElement(answer!!).jsonPrimitive.content).jsonObject; fun s(k: String) = o[k]?.jsonPrimitive?.contentOrNull.orEmpty()
+    Site(s("url"), s("host"), s("title"), s("about"), o["lines"]!!.jsonArray.map { it.jsonPrimitive.content })
+}.getOrNull()
+/** The first web address in a text, always over https. */
+fun link(s: String?): String? = Regex("(?i)\\b(?:https?://)?((?:[a-z0-9-]+\\.)+[a-z]{2,}(?::\\d+)?(?:[/?#][^\\s]*)?)").find(s.orEmpty())?.takeIf { it.value.startsWith("http", true) || '/' in it.value || it.value.startsWith("www.", true) || it.value.length == s!!.trim().length }?.let { "https://" + it.groupValues[1] }
 
 /** An address worth keeping: without what only says where the visitor came from. */
 fun kept(url: String): String { val u = url.substringBefore('#'); val q = u.substringAfter('?', "").split('&').filter { it.isNotEmpty() && !Regex("(?i)(utm_\\w*|fbclid|gclid|gad_\\w*|gbraid|wbraid|msclkid|srsltid|igshid|mc_[ce]id|_ga|_gl)(=.*)?").matches(it) }; return u.substringBefore('?') + if (q.isEmpty()) "" else q.joinToString("&", "?") }

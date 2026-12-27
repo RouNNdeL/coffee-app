@@ -115,6 +115,8 @@ enum class Alert { Boil, Near, Ready }
         else -> 0
     }.takeIf { off && it >= 10 }
     val beansNow get() = if (weighing) max(0, hold.shown) else weighed
+    /** In this bag after what's been weighed, in tenths. Null: it's finished, because the next one was opened. */
+    fun leftIn(b: Bag): Int? = (b.leftTenths - fromBag(b.id)).takeIf { b.id == bagId || it >= SMALL_LEFTOVER }?.let { max(0, it) }
     fun fromBag(id: Long) = parts.filter { it.bagId == id }.sumOf { it.tenths } +
         if (id == bagId && weighing) max(0, beansNow - parts.sumOf { it.tenths }) else 0
 

@@ -1,7 +1,17 @@
 package coffee.core
 
 import kotlinx.serialization.Serializable
+import kotlin.math.ceil
 import kotlin.math.max
+
+/** "2:41" while it runs, "+0:12" once it's up. */
+fun teaClock(left: Double) = if (left > 0) clock(ceil(left)) else "+" + clock(-left)
+
+/** More than this, in tenths, is a cup. */
+private const val MOST_LEAVES = 500
+/** What the scale says to whoever looks. [g]: tenths, with the leaves that were tared away. [off]: something was taken off it. [was]: what was there before that, if it's worth showing. [cup]: too heavy for leaves, so it has to be tared first. */
+data class OnScale(val g: Int, val off: Boolean, val was: Int?) { val cup get() = g > MOST_LEAVES }
+fun Tea?.reads(h: Hold, linked: Boolean): OnScale { val add = if (this?.step == TeaStep.Leaves) removed else 0; val g = h.now + add; val off = linked && g < -10; return OnScale(g, off, (h.held + add).takeIf { off && it > 3 }) }
 
 enum class TeaStep { Leaves, Water, Steep }
 
@@ -32,7 +42,7 @@ enum class TeaStep { Leaves, Water, Steep }
     /** The scale is at zero now. [by]: how many leaves went with it. */
     fun tared(at: Long, by: Int = if (step == TeaStep.Leaves) 0 else removed) = copy(removed = by, last = emptyList(), base = 0, steadyAt = at)
     /** On to the water, with [now] on the scale. A cup isn't leaves. */
-    fun next(now: Int) = copy(step = TeaStep.Water, leaves = if (now in 3..500) now else leaves, last = emptyList(), base = null)
+    fun next(now: Int) = copy(step = TeaStep.Water, leaves = if (now in 3..MOST_LEAVES) now else leaves, last = emptyList(), base = null)
     /** By hand, if the water wasn't noticed. */
     fun start(at: Long) = if (step == TeaStep.Water && start == null) copy(start = at, base = base ?: last.lastOrNull(), last = emptyList()) else this
     /** The scale is gone, or wanted for something else: the time goes on. */

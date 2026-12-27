@@ -8,6 +8,10 @@ object Water {
     private const val FULL = 3785.0 / 500 * 100
     const val STEP = 5
     val strengths = 20..200
+    /** What a brew can be noted with. */
+    val noted = 0..200
+    /** In °C: what can be aimed for, and what the kettle can have had. */
+    val targets = 80..100; val degrees = 20..100
 
     fun concentrate(totalG: Double, strength: Int): Double = totalG * strength / FULL
     fun strength(concentrateG: Double, totalG: Double): Int = if (totalG <= 0) 0 else (concentrateG / totalG * FULL).roundToInt()

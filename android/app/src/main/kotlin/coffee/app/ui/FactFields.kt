@@ -17,7 +17,6 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.*
-import coffee.app.data.Library
 import coffee.core.*
 import kotlinx.coroutines.launch
 
@@ -110,5 +109,3 @@ private const val RAIL = 20
     FixedText { Column(Modifier.width(40.dp).fillMaxHeight().padding(vertical = 8.dp).semantics { contentDescription = "Letters" }.pointerInput(letters) { awaitEachGesture { var c: PointerInputChange? = awaitFirstDown(); while (c != null && c.pressed) { to(letters[(c.position.y / size.height * letters.size).toInt().coerceIn(letters.indices)]); c.consume(); val id = c.id; c = awaitPointerEvent().changes.firstOrNull { it.id == id } } } }) {
         letters.forEach { Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) { T("$it", 13, C.mut, W5) } } } }
 }
-/** What the library's coffees have there, the most used first. */
-fun Library.had(i: Info, country: String): List<String> = coffees.filter { i != Info.Region || country.isEmpty() || it.coffee.country == country }.flatMap { v -> if (i == Info.Variety) v.coffee.variety else listOf(v.coffee.fact(i)) }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }.take(8)

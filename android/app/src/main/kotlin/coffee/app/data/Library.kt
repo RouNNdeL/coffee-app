@@ -42,6 +42,11 @@ data class CoffeeView(val coffee: Coffee, val bags: List<Bag>, /** The ones of w
     /** The large bag is nearly empty: hardly enough for one more brew. */
     val low get() = large.let { it != null && it.shownLeft < LOW }
     val others get() = open.drop(1)
+    /** Out of the freezer and not empty yet, by the scale. */
+    val filled get() = open.filter { it.leftTenths > 0 }
+    /** The day the last bag was emptied. Null: there's still some, or never was. */
+    val finished get() = if (archived) bags.mapNotNull { it.emptied }.maxOrNull() else null
+    val last get() = brews.firstOrNull()
     val totalG get() = wholeGrams((open + frozen).sumOf { it.leftTenths.coerceAtLeast(0) })
     val count get() = open.size + frozen.size
     /** The bag emptied last, for undoing it. */
@@ -80,6 +85,8 @@ data class Library(val coffees: List<CoffeeView> = emptyList(), /** Made by [who
     fun shop(url: String, roaster: String) = if (url.isEmpty()) "" else shopOf(url, roaster, purchases.sortedBy { it.id }.filter { it.shop.isNotEmpty() && it.website.isNotEmpty() }.associate { host(it.website) to it.shop })
     fun named(name: String) = coffees.find { it.coffee.name.equals(name.trim(), true) }
     private fun used(c: CoffeeView) = maxOf(c.brews.firstOrNull()?.at ?: 0, c.bags.maxOfOrNull { it.lastUsed } ?: 0)
+    /** What the coffees have there, the most used first. */
+    fun had(i: Info, country: String): List<String> = coffees.filter { i != Info.Region || country.isEmpty() || it.coffee.country == country }.flatMap { v -> if (i == Info.Variety) v.coffee.variety else listOf(v.coffee.fact(i)) }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }.take(8)
     val open get() = coffees.filter { it.open.isNotEmpty() }.sortedByDescending(::used)
     val frozenOnly get() = coffees.filter { it.open.isEmpty() && it.frozen.isNotEmpty() }.sortedByDescending(::used)
     /** The coffee brewed last, large on the first page. Without any brews it's the one used last. */

@@ -174,8 +174,8 @@ private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_
         val ids = (b.parts.filter { it.tenths > 0 }.map { it.bagId } + b.bagId).distinct()
         if (ids.size > 1) Row(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally)) {
             ids.forEach { id -> bags.find { it.id == id }?.let { bag ->
-                val left = bag.leftTenths - b.fromBag(id); val gone = id != b.bagId && left < SMALL_LEFTOVER
-                MiniBag(if (gone) 0 else wholeGrams(max(0, left)), modifier = Modifier.graphicsLayer { alpha = if (gone) .38f else 1f })
+                val left = b.leftIn(bag)
+                MiniBag(wholeGrams(left ?: 0), modifier = Modifier.graphicsLayer { alpha = if (left == null) .38f else 1f })
             } }
         }
         Unit

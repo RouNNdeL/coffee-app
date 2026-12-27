@@ -442,7 +442,7 @@ class ShellTest {
     private fun house(vararg others: String) = runBlocking { val r = db.rows(); repo.belongsTo("Ola"); others.forEachIndexed { i, n -> r.set(Person(i + 2L, n)) }; val w = lib.words
         lib.all.forEachIndexed { i, b -> if (i % 3 != 0) r.set(b.copy(by = 2L + i % others.size, note = if (i == 1) "Best one this week." else b.note)) }
         val l = r.brews().first(); val hers = l.first { it.by != 1L }; val own = l.first { it.by == 1L }; if (others.size > 1) r.set(Review(hers.id, others.indices.map { it + 2L }.first { it != hers.by }, Rating.OK, listOf(w[3].id))); r.set(Review(own.id, 2, Rating.OK, listOf(w[0].id, w[1].id), "A bit thin for me."))
-        repo.library.first { x -> x.others.size == others.size && x.brews.size < l.size && x.opinions(own.id, 1).isNotEmpty() }; hers to own }
+        repo.library.first { x -> x.others.size == others.size && x.all.toSet() == l.toSet() && x.opinions(own.id, 1).isNotEmpty() }; hers to own }
     @Test fun `with two people, looking at a brew and joining it`() { open(Page.Brews); val (_, own) = house("Maja"); val mine = lib.brews.size; val hers = lib.seenBy(2).brews.first { it.by == 2L && it.rating != null }
         see("December"); c.picture("app/80-brews"); press("Filter"); see("Maja’s brews"); c.picture("app/80b-filter"); touch("Maja’s brews"); assertEquals(Page.Theirs(2), nav.page); see("Maja"); c.picture("app/81-theirs"); c.onAllNodesWithText("zł", substring = true).assertCountEquals(0)
         press("Only Bad"); c.waitForIdle(); press("Only Bad"); press("Filter"); see("Country"); c.onAllNodesWithText("Maja’s brews").assertCountEquals(0); backKey(); assertEquals(Page.Theirs(2), nav.page)

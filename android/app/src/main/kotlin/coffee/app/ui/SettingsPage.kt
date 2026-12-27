@@ -163,24 +163,22 @@ private fun time(at: Long, today: LocalDate) = Instant.ofEpochMilli(at).atZone(Z
 
 /** One profile: every pour has its target and its time. Each tap is saved. */
 @Composable fun ProfilePage(p: Profile, last: Boolean, back: () -> Unit, save: (Profile) -> Unit, delete: () -> Unit) = Column(Modifier.fillMaxSize()) {
-    BackBar(back); val ends = p.ends(); fun set(i: Int, x: Pour) = save(p.copy(pours = p.pours.mapIndexed { j, y -> if (i == j) x else y }))
+    BackBar(back); val ends = p.ends()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 18.dp)) {
         Title(p.name)
         Row(Modifier.padding(bottom = 16.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) { ProfilePicture(p, 110, 84); if (!p.free) T(clock(ends.last()), 26, weight = W5, font = Digits) }
-        p.pours.forEachIndexed { i, x -> val n = "Pour ${i + 1}"; val before = ends.getOrNull(i - 1)?.toInt() ?: 0
+        p.pours.forEachIndexed { i, x -> val n = "Pour ${i + 1}"
             Rule()
             Column(Modifier.padding(top = 6.dp, bottom = 16.dp), Arrangement.spacedBy(9.dp)) {
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { T(n, 18, weight = W6); Box(Modifier.size(46.dp).tap("Remove pour ${i + 1}") { save(p.copy(pours = p.pours.filterIndexed { j, _ -> j != i })) }, Alignment.Center) { Ic(R.drawable.ic_cross, 18, C.mut) } }
-                val lo = p.pours.getOrNull(i - 1)?.times?.plus(.5) ?: .5; val hi = p.pours.getOrNull(i + 1)?.times?.minus(.5) ?: 20.0
-                Step2("$n target", unit(Profile.times(x.times), "x", 17.sp), C.tile) { d -> set(i, x.copy(times = (x.times + .5 * d).coerceIn(lo, maxOf(lo, hi)))) }
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { T(n, 18, weight = W6); Box(Modifier.size(46.dp).tap("Remove pour ${i + 1}") { save(p.without(i)) }, Alignment.Center) { Ic(R.drawable.ic_cross, 18, C.mut) } }
+                Step2("$n target", unit(Profile.times(x.times), "x", 17.sp), C.tile) { d -> save(p.aim(i, d)) }
                 Row(Modifier.fillMaxWidth().background(C.tile, corner(15)).padding(5.dp), Arrangement.spacedBy(5.dp)) {
-                    listOf("Lasts" to false, "Ends at" to true).forEach { (t, at) -> Box(Modifier.weight(1f).height(42.dp).background(if (x.endsAt == at) C.half else Color.Transparent, corner(11)).tap("$n $t", selected = x.endsAt == at) { if (x.endsAt != at) set(i, Pour(x.times, if (at) ends[i].toInt() else ends[i].toInt() - before, at)) }, Alignment.Center) { T(t, 16, weight = W5) } }
+                    listOf("Lasts" to false, "Ends at" to true).forEach { (t, at) -> Box(Modifier.weight(1f).height(42.dp).background(if (x.endsAt == at) C.half else Color.Transparent, corner(11)).tap("$n $t", selected = x.endsAt == at) { if (x.endsAt != at) save(p.ending(i, at)) }, Alignment.Center) { T(t, 16, weight = W5) } }
                 }
-                val least = if (x.endsAt) before + 5 else 5
-                Step2("$n time", if (x.endsAt) AnnotatedString(clock(x.seconds.toDouble())) else unit("${x.seconds}", "s", 17.sp), C.tile) { d -> set(i, x.copy(seconds = (x.seconds + 5 * d).coerceIn(least, 600))) }
+                Step2("$n time", if (x.endsAt) AnnotatedString(clock(x.seconds.toDouble())) else unit("${x.seconds}", "s", 17.sp), C.tile) { d -> save(p.time(i, d)) }
             }
         }
-        AddRow(listOf("Pour")) { save(p.copy(pours = p.pours + Pour((p.pours.lastOrNull()?.times ?: 0.0) + 3, 30))) }
+        AddRow(listOf("Pour")) { save(p.longer()) }
         if (!last) Delete("Delete profile", onClick = delete)
     }
 }

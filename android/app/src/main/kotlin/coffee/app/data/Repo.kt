@@ -22,6 +22,8 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     private suspend fun phone() = rows.settings().first().phone()
     private suspend fun set(p: Phone) = rows.set(SettingRow(PHONE, json.encodeToString(Phone.serializer(), p)))
     private fun id() = Ids.next(now())
+    /** For something that's saved later. */
+    fun newId() = id()
 
     val library: StateFlow<Library> = combine(rows.coffees(), rows.bagged(), rows.brews().combine(rows.reviews()) { b, r -> b to r.groupBy { it.brewId } }, rows.profiles(), rows.settings().combine(rows.people()) { s, p -> s to p }) { c, g, (all, reviews), p, (s, people) ->
         val phone = s.phone(); val who = phone.who; val b = all.mapNotNull { it.seenBy(who, reviews[it.id].orEmpty()) }; val everyone = all.groupBy { it.coffeeId }
@@ -81,7 +83,7 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     /** It was one bag more, or one less: a closed one goes then, better one without a tag. Not [inUse]. */
     suspend fun count(id: Long, by: Int, inUse: Long? = null) = db.withTransaction { rows.purchase(id)?.let { p ->
         if (by > 0) { rows.set(p.copy(bags = p.bags + 1)); rows.add(BagRow(id(), id, p.tenths)) }
-        else if (p.bags > 1) rows.bags().first().filter { it.purchaseId == id && it.id != inUse && it.bag(p).untouched }.maxWithOrNull(compareBy({ it.tag == null }, { it.id }))?.let { rows.dropBag(it.id); rows.set(p.copy(bags = p.bags - 1)) }
+        else if (p.bags > 1) rows.bags().first().filter { it.purchaseId == id && it.bag(p).spare(inUse) }.maxWithOrNull(compareBy({ it.tag == null }, { it.id }))?.let { rows.dropBag(it.id); rows.set(p.copy(bags = p.bags - 1)) }
     }; Unit }
     /** With its bags. [brews] go too. The others stay, but nobody knows any more what their beans cost. */
     suspend fun deletePurchase(id: Long, brews: List<Long>) = db.withTransaction { brews.forEach { rows.dropBrew(it) }; rows.dropPurchase(id) }
@@ -103,6 +105,8 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     suspend fun empty(bagId: Long) = bag(bagId) { it.copy(emptied = today(), lastUsed = now()) }
     suspend fun undoEmpty(bagId: Long) = bag(bagId) { it.copy(emptied = null, lastUsed = now()) }
     suspend fun tag(tag: String) = rows.tagged(tag)?.whole()
+    /** The bag this tag is still on, with coffee in it. Not [own], which may have it. */
+    suspend fun taken(tag: String, own: Long? = null) = tag(tag)?.takeIf { it.id != own && it.emptied == null && it.leftTenths > 0 }
     suspend fun bag(id: Long) = rows.bag(id)?.whole()
     private suspend fun BagRow.whole() = rows.purchase(purchaseId)?.let(::bag)
 

@@ -29,9 +29,9 @@ class TagsTest {
         assertTrue(route("B", lib, beans.copy(step = Step.Heat)) is TagAction.Show)
     }
     @Test fun `a tag that comes before the app listens waits, once`() = kotlinx.coroutines.test.runTest(kotlinx.coroutines.test.UnconfinedTestDispatcher()) {
-        val d = coffee.app.ui.TagDesk(); val got = mutableListOf<String?>(); d.send(coffee.app.ui.Scan("A", false))
+        val d = coffee.app.nfc.TagDesk(); val got = mutableListOf<String?>(); d.send(coffee.app.nfc.Scan("A", false))
         val one = launch { d.others.collect { got += it.id } }; assertEquals(listOf<String?>("A"), got)
-        d.send(coffee.app.ui.Scan("B", false)); d.send(coffee.app.ui.Scan("C", true)); assertEquals(listOf<String?>("A", "B"), got); one.cancel()
+        d.send(coffee.app.nfc.Scan("B", false)); d.send(coffee.app.nfc.Scan("C", true)); assertEquals(listOf<String?>("A", "B"), got); one.cancel()
         val two = launch { d.others.collect { got += it.id } }; assertEquals("not again", listOf<String?>("A", "B"), got); two.cancel()
     }
     @Test fun `the id survives the tag, and fits the smallest one`() {

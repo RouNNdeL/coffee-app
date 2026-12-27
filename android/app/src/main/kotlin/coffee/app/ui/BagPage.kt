@@ -14,9 +14,6 @@ import java.time.LocalDate
 
 // one bag in the kitchen: what's in it, its tag and where it's from. What the coffee is, and its brews, are on the coffee's own pages
 
-/** With more than this in it, in tenths of a gram, marking a bag as empty asks first. */
-private const val SURE = 100
-
 /** "Frozen for 6 days", or once it's out "27 days in the freezer". */
 private fun Bag.cold(today: LocalDate): String? = coldDays(today)?.let { n -> val days = if (n == 1) "1 day" else "$n days"
     if (isFrozen) (if (n == 0) "Frozen today" else "Frozen for $days") else if (n == 0) null else "$days in the freezer" }
@@ -36,7 +33,7 @@ class BagActions(val back: () -> Unit, val empty: (() -> Unit)?, val undo: () ->
                         Row(Modifier.fillMaxWidth().padding(top = if (old != null || cold != null) 14.dp else 0.dp).heightIn(52.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                             T(unit("${b.shownLeft}", "g", .55.em), 47, weight = W5, modifier = Modifier.weight(1f), font = Digits, height = 1.0, spacing = -.05, lines = 1)
                             if (b.emptied != null) Key("Not empty", tap = on.undo) else if (b.isFrozen) Key("Take it out", tap = on.takeOut)
-                            else on.empty?.let { e -> Key("Empty") { if (b.leftTenths > SURE) sure = true else e() } }
+                            else on.empty?.let { e -> Key("Empty") { if (b.asksBeforeEmpty) sure = true else e() } }
                         }
                     }
                     if (b.tag != null || on.tag != null) Row(Modifier.fillMaxWidth().background(C.raised).heightIn(60.dp).padding(17.dp, 9.dp, 10.dp, 9.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {

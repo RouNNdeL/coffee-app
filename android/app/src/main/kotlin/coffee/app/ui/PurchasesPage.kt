@@ -43,7 +43,7 @@ private sealed interface Bill { val key: String
     data class Shop(val o: Order, /** Only if every price in it is known. */ val total: String?) : Bill { override val key get() = "s${o.items[0].id}" }
 }
 private fun bills(l: List<Purchase>, home: String, today: LocalDate): List<Bill> = l.orders().groupBy { o -> o.day?.let { monthTitle(it.year * 12 + it.monthValue - 1, today) } ?: "No date" }.flatMap { (month, orders) ->
-    listOf(Bill.Month(month, orders.flatMap { it.items }.paid(home)?.let(::money).orEmpty())) + orders.map { o -> Bill.Shop(o, o.items.takeIf { x -> x.size > 1 && x.all { it.price?.inside(home) != null } }?.paid(home)?.let(::money)) }
+    listOf(Bill.Month(month, orders.flatMap { it.items }.paid(home)?.let(::money).orEmpty())) + orders.map { o -> Bill.Shop(o, o.total(home)?.let(::money)) }
 }
 
 /** [added]: the one that was just bought, to be seen when coming back. */

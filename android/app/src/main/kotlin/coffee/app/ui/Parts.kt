@@ -36,11 +36,6 @@ fun LocalDate.short(today: LocalDate) = "$dayOfMonth ${MONTHS[monthValue - 1].ta
 fun LocalDate.near(today: LocalDate) = when (this) { today -> "Today"; today.minusDays(1) -> "Yesterday"; else -> dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() } + " $dayOfMonth" }
 fun LocalDate.dayName(today: LocalDate) = when (this) { today -> "today"; today.minusDays(1) -> "yesterday"; else -> short(today) }
 fun monthTitle(m: Int, today: LocalDate) = MONTHS[m % 12] + if (m / 12 == today.year) "" else " ${m / 12}"
-val BrewRow.date: LocalDate get() = dayOf(at)
-/** Not rated, and older than yesterday: it can still be rated, but doesn't ask for it any more. */
-fun BrewRow.letGo(today: LocalDate) = rating == null && date < today.minusDays(1)
-val BrewRow.grindText get() = grinder.scale.text(grind)
-val CoffeeView.last get() = brews.firstOrNull()
 
 /** The large bag with what's left in it. */
 @Composable fun BagPicture(left: Int, start: Int, frozen: Boolean = false, modifier: Modifier = Modifier) = FixedText { Box(modifier.size(72.dp, 77.dp)) {

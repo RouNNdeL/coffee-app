@@ -15,7 +15,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.*
 import coffee.app.brew.*
 import coffee.app.ble.BleWire
-import coffee.app.nfc.TagIo
+import coffee.app.nfc.*
+import coffee.core.link
 import coffee.app.ui.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -29,7 +30,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
         dress(Look.of(app.looks.name.value)); lifecycleScope.launch { app.looks.name.drop(1).map(Look::of).collect { dress(it); splashScreen.setSplashScreenTheme(it.start) } }
-        val k = Kitchen(app.repo, app.holder, app.scale, app.thermometer, app.splitter, app.tea, app.server, app.scope, tags = tags, looks = app.looks, ready = ::ready, nfc = { adapter?.isEnabled }, turnOnNfc = { startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) }, camera = { camera() }, rated = { app.reminder.cancel(it) })
+        val k = Kitchen(app.repo, app.holder, app.scale, app.thermometer, app.splitter, app.tea, app.server, app.scope, tags = tags, looks = app.looks, ready = ::ready, nfc = { adapter?.isEnabled }, turnOnNfc = { startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) }, camera = { camera() })
         if (saved == null) read(intent)
         // a pour that ended while the app wasn't on the screen
         lifecycleScope.launch { app.tea.tea.map { it?.pouring == true }.distinctUntilChanged().drop(1).collect { if (!it && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) rest() } }
@@ -55,7 +56,7 @@ class MainActivity : ComponentActivity() {
             Intent.ACTION_SEND -> link(i.getStringExtra(Intent.EXTRA_TEXT))?.let { go(Page.New(link = it)) }
             BREW -> if (app.holder.brew.value?.live == true) go(Page.Flow)
             TEA -> go(Page.Scale)
-            RATE -> { app.holder.last.value = null; go(Page.Brew(i.getLongExtra(Reminder.ID, 0), true)) }
+            RATE -> { app.holder.putAway(); go(Page.Brew(i.getLongExtra(Reminder.ID, 0), true)) }
         }
     }
 

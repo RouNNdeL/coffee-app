@@ -23,7 +23,7 @@ import kotlinx.coroutines.delay
 private class Word(val id: Long, saved: String?, hint: String) { constructor(w: TasteWord) : this(w.id, w.name, w.hint); var saved by mutableStateOf(saved); var word by mutableStateOf(saved.orEmpty()); var hint by mutableStateOf(hint) }
 
 /** The taste words, in the order they have on a brew. A tap folds one out to change it, and all that's typed counts at once, on the brews that have it too. Below them the archive: words that aren't offered any more. */
-@Composable fun WordsPage(words: List<TasteWord>, back: () -> Unit, set: ((List<TasteWord>) -> List<TasteWord>) -> Unit) = Column(Modifier.fillMaxSize().imePadding()) {
+@Composable fun WordsPage(words: List<TasteWord>, id: () -> Long, back: () -> Unit, set: ((List<TasteWord>) -> List<TasteWord>) -> Unit) = Column(Modifier.fillMaxSize().imePadding()) {
     val gap = with(LocalDensity.current) { 8.dp.roundToPx() }; val sort = remember { Sorter(words.filter { !it.archived }.map(::Word), gap) }; val rows = sort.list
     val away = remember { words.filter { it.archived }.map(::Word).toMutableStateList() }; var open by remember { mutableStateOf<Word?>(null) }
     // reads the lists only when they're written, so the last ones written are always the newest
@@ -54,7 +54,7 @@ private class Word(val id: Long, saved: String?, hint: String) { constructor(w: 
                 } }
             }
         } }
-        Row(Modifier.fillMaxWidth().heightIn(58.dp).border(1.5.dp, C.edge, corner(18)).tap { close(); Word(Ids.next(System.currentTimeMillis()), null, "").let { rows.add(it); open = it } }, Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { Ic(R.drawable.ic_plus, 18); T("New word", 17, weight = W6) }
+        Row(Modifier.fillMaxWidth().heightIn(58.dp).border(1.5.dp, C.edge, corner(18)).tap { close(); Word(id(), null, "").let { rows.add(it); open = it } }, Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { Ic(R.drawable.ic_plus, 18); T("New word", 17, weight = W6) }
         if (away.isNotEmpty()) T("Archive", 20, weight = W6, modifier = Modifier.padding(top = 18.dp, bottom = 2.dp).asTitle())
         away.forEach { r -> key(r) { Row(Modifier.fillMaxWidth().heightIn(64.dp).background(C.tile, corner(18)).padding(18.dp, 9.dp, 9.dp, 9.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { T(r.word, 18, C.mut, W6, height = 1.2); if (r.hint.isNotEmpty()) T(r.hint, 15, C.faint, height = 1.25, modifier = Modifier.padding(top = 3.dp)) }

@@ -16,12 +16,13 @@ import java.io.File
 class BrewHolder(
     private val repo: Repo, private val scale: Scale, private val thermo: Thermometer, private val file: File,
     private val scope: CoroutineScope, private val now: () -> Long = System::currentTimeMillis,
-    private val onSaved: (BrewRow) -> Unit = {}, private val onWater: (Alert) -> Unit = {}, private val onUndone: (Long) -> Unit = {},
+    private val onSaved: (BrewRow) -> Unit = {}, private val onWater: (Alert) -> Unit = {}, /** Rated or gone: nothing has to ask for it any more. */ private val onSettled: (Long) -> Unit = {},
 ) {
     private val _brew = MutableStateFlow<Brew?>(null)
     val brew: StateFlow<Brew?> = _brew
     /** The brew just saved: shown in the summary and in the "How was it?" strip until rated or put away. */
-    val last = MutableStateFlow<BrewRow?>(null)
+    private val _last = MutableStateFlow<BrewRow?>(null)
+    val last: StateFlow<BrewRow?> = _last
     /** A bag with next to nothing left after the brew. */
     val askEmpty = MutableStateFlow<Bag?>(null)
     private var tracker: PourTracker? = null
@@ -114,7 +115,7 @@ class BrewHolder(
         val b = _brew.value
         if (b?.live == true) return b.coffeeId == coffeeId
         val l = repo.library.value; val c = l.coffee(coffeeId) ?: return false; val bag = c.large ?: return false; val s = l.start(coffeeId) ?: return false
-        last.value = null; askEmpty.value = null
+        _last.value = null; askEmpty.value = null
         val n = Brew(coffeeId, c.coffee.name, bag.id, s.brewer, s.grinder, s.profile, s.grind, s.strength, s.target, l.settings.extraG, best(l, coffeeId, s.brewer, s.grinder), l.settings.lastMix)
         recorder = Recorder(now()); set(thermo.temp.value?.let { n.thermometer(it, now()) } ?: n); link("scale", scale.link.value, null); link("thermometer", thermo.link.value, null); hold()
         return true
@@ -128,7 +129,7 @@ class BrewHolder(
     fun profile(p: Profile) = change { it.copy(profile = p) }
     fun grind(n: Int) = change { it.copy(grind = n.coerceIn(it.grinder.scale.range)) }
     fun strength(by: Int) = change { it.copy(strength = (it.strength + by).coerceIn(Water.strengths)) }
-    fun target(by: Int) = change { it.copy(target = (it.target + by).coerceIn(80, 100)) }
+    fun target(by: Int) = change { it.copy(target = (it.target + by).coerceIn(Water.targets)) }
 
     fun tare() { scope.launch { val b = _brew.value ?: return@launch; if (b.canTare && scale.tare().also { mark(if (it) "tare" else "tare failed") }) change { if (it.step == b.step) it.tare() else it } } }
     /** One step back, at any time. A finished brew leaves the history again, and its beans go back into the bag. */
@@ -142,7 +143,7 @@ class BrewHolder(
         scope.launch {
             saving.withLock {
                 val b = _brew.value?.takeIf { it.savedId == id } ?: return@launch
-                repo.delete(id, true); last.value = null; askEmpty.value = null; set(b.back()); onUndone(id)
+                repo.delete(id, true); _last.value = null; askEmpty.value = null; set(b.back()); onSettled(id)
             }
             hold()
         }
@@ -173,13 +174,21 @@ class BrewHolder(
         scope.launch {
             saving.withLock {
                 if (_brew.value?.savedId != null || _brew.value?.step != Step.Done) return@launch
-                val row = repo.save(b, recorder?.record()); _brew.value?.let { set(it.copy(savedId = row.id)) }; last.value = row; tracker = null; armed = false
-                askEmpty.value = repo.bag(b.bagId)?.takeIf { it.emptied == null && it.leftTenths < ASK_EMPTY }
+                val row = repo.save(b, recorder?.record()); _brew.value?.let { set(it.copy(savedId = row.id)) }; _last.value = row; tracker = null; armed = false
+                askEmpty.value = repo.bag(b.bagId)?.takeIf { it.emptied == null && it.maybeEmpty }
                 onSaved(row)
             }
             scale.rest(); release()
         }
     }
+    /** Rated on its page, in the strip or from the reminder. [away]: the strip needn't show it any more. */
+    suspend fun rate(id: Long, r: Rating, away: Boolean = false) { _last.update { if (it?.id != id) it else if (away) null else it.copy(rating = r) }; repo.rate(id, r); onSettled(id) }
+    fun putAway() { _last.value = null }
+    /** They're deleted, or not among the own ones any more. */
+    fun forget(gone: List<BrewRow>) { if (gone.any { it.id == last.value?.id }) putAway(); gone.filter { it.rating == null }.forEach { onSettled(it.id) } }
+    /** Two coffees are one now, and the last brew was maybe of the one that's gone. */
+    suspend fun merge(stays: Long, goes: Long) { repo.merge(stays, goes); _last.update { if (it?.coffeeId == goes) it.copy(coffeeId = stays) else it } }
+
     fun answerEmpty(yes: Boolean) { val bag = askEmpty.value ?: return; askEmpty.value = null; if (yes) scope.launch { repo.empty(bag.id) } }
 
     private fun change(f: (Brew) -> Brew) { val b = _brew.value ?: return; val n = f(b); if (n != b) set(n) }

@@ -12,6 +12,14 @@ data class Bag(
     val wasFrozen get() = frozen != null
     /** As it was bought. */
     val untouched get() = usedTenths == 0 && frozen == null && emptied == null
+    /** Could be one that was never there, if there was one less. Not the one a brew is made from. */
+    fun spare(inUse: Long?) = untouched && id != inUse
+    /** Into small bags for the freezer. What was frozen before isn't frozen again. */
+    val canSplit get() = !wasFrozen && leftTenths > 0
+    /** Marking it as empty is likely a mistake with this much in it. */
+    val asksBeforeEmpty get() = leftTenths > MUCH
+    /** So little is left that it may be empty. */
+    val maybeEmpty get() = leftTenths < ASK_EMPTY
     /** Can be below zero: the roaster may have put in more, and the scale always counts. Shown as 0. */
     val leftTenths get() = startTenths - usedTenths
     val shownLeft get() = wholeGrams(leftTenths.coerceAtLeast(0))
@@ -27,6 +35,7 @@ data class Bag(
     }
 }
 
+private const val MUCH = 100
 /** Beans taken from one bag for a brew. [finished]: that bag is empty now. */
 data class Draw(val bagId: Long, val tenths: Int, val finished: Boolean)
 

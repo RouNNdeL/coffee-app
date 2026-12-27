@@ -18,13 +18,6 @@ import coffee.app.data.*
 import coffee.core.*
 import java.time.*
 
-data class Filters(val ratings: Set<Rating> = emptySet(), val brewers: Set<Brewer> = emptySet(), val grinders: Set<Grinder> = emptySet(), val countries: Set<String> = emptySet()) {
-    fun fits(b: BrewRow, country: String) = (ratings.isEmpty() || b.rating in ratings) && (brewers.isEmpty() || b.brewer in brewers) && (grinders.isEmpty() || b.grinder in grinders) && (countries.isEmpty() || country in countries)
-    val any get() = brewers.isNotEmpty() || grinders.isNotEmpty() || countries.isNotEmpty()
-}
-private fun <X> Set<X>.flip(x: X) = if (x in this) this - x else this + x
-private fun Library.hits(f: Filters, l: List<BrewRow> = brews) = l.filter { f.fits(it, coffee(it.coffeeId)?.coffee?.country.orEmpty()) }
-
 @OptIn(ExperimentalLayoutApi::class)
 /** The own brews. With [back] it's someone else's page, without what they cost. */
 @Composable fun BrewsPage(lib: Library, f: Filters, today: LocalDate, room: Dp, set: (Filters) -> Unit, filter: () -> Unit, coffee: (Long) -> Unit, back: (() -> Unit)? = null, brew: (Long) -> Unit) = Column(Modifier.fillMaxSize()) {
@@ -34,8 +27,7 @@ private fun Library.hits(f: Filters, l: List<BrewRow> = brews) = l.filter { f.fi
         @Composable fun one(s: String, n: Filters) = Row(Modifier.background(C.button, corner(11)).tap("Without $s") { set(n) }.padding(12.dp, 7.dp, 10.dp, 7.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) { T(s, 15, C.dark, W5); Ic(R.drawable.ic_cross, 13, C.dark) }
         f.brewers.forEach { one(it.title, f.copy(brewers = f.brewers - it)) }; f.grinders.forEach { one(it.title, f.copy(grinders = f.grinders - it)) }; f.countries.forEach { one(it, f.copy(countries = f.countries - it)) }
     }
-    val l = remember(lib, f, today) { val own = lib.brews.associateBy { it.id }; val months = lib.hits(f, lib.all.map { own[it.id] ?: it }).groupBy { YearMonth.from(it.date) }
-        lines(lib.hits(f), lib.coffees.associate { it.coffee.id to it.coffee.name }, today, false, Money.sign(lib.settings.currency)) { l -> if (back != null) null else lib.cost(if (lib.settings.everyone) months[YearMonth.from(l[0].date)].orEmpty() else l) } }
+    val l = remember(lib, f, today) { lines(lib.hits(f), lib.coffees.associate { it.coffee.id to it.coffee.name }, today, false, Money.sign(lib.settings.currency), if (back != null) ({ null }) else lib.monthCost(f)) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp, 0.dp, 18.dp, 18.dp + room)) {
         if (l.isEmpty() && lib.loaded) item { pictures.Nothing("No brews", 90.dp) }
         items(l, { it.key }, { it::class }) { LineView(it, today, coffee, brew) }
@@ -73,8 +65,8 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
     var rating by remember { mutableStateOf(edit0) }; BackHandler(edit && !rating) { edit = false }
     if (pick >= 0) { BackHandler { pick = -1 }
         PickPage(pick, b.brewer, b.grinder, b.profile, lib, Picks({ x -> if (b.brewer.pourOver && !b.profile.free) pours[0] = b.profile; val was = pours[0]
-            on.correct { it.copy(brewer = x, profile = if (x.pourOver && !it.brewer.pourOver && was != null) was else if (it.profile.fits(x)) it.profile else lib.profiles.fitting(x)) }
-        }, { x -> if (x != b.grinder) { grinds[b.grinder] = b.grind; val n = grinds[x] ?: lib.start(b.coffeeId, b.brewer, x)?.grind ?: x.scale.start; on.correct { it.copy(grinder = x, grind = n) } } }, { p -> pours[0] = null; on.correct { it.copy(profile = p) } })) { pick = -1 }
+            on.correct { it.madeIn(x, lib.profiles, was) }
+        }, { x -> if (x != b.grinder) { grinds[b.grinder] = b.grind; val n = grinds[x]; on.correct { it.ground(x, n, lib) } } }, { p -> pours[0] = null; on.correct { it.copy(profile = p) } })) { pick = -1 }
         return
     }
     Box(Modifier.fillMaxSize()) {
@@ -126,7 +118,7 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
 @Composable private fun Taste(b: BrewRow, words: List<TasteWord>, taste: (List<Long>, String) -> Unit, word: (String) -> Unit) {
     // an archived one only where it's on the brew, and it stays when it's tapped off by mistake
     val had = remember(b.id) { b.words }
-    Spacer(Modifier.height(12.dp)); Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Pairs(words.filter { !it.archived || it.id in b.words || it.id in had }.sortedBy { it.archived }) { w, m -> val c = w.id in b.words
+    Spacer(Modifier.height(12.dp)); Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Pairs(words.offered(b.words + had)) { w, m -> val c = w.id in b.words
         Column(m.heightIn(50.dp).background(if (c) C.button else C.tile, corner(14)).tap(selected = c) { taste(if (c) b.words - w.id else b.words + w.id, b.note) }.padding(14.dp, 9.dp), Arrangement.Center) { T(w.name, 17, if (c) C.dark else C.ink, W5, height = 1.15); if (w.hint.isNotEmpty()) T(w.hint, 14, if (c) C.darkSoft else C.label, modifier = Modifier.padding(top = 2.dp)) } } }
     WordInput("Your own word", onAdd = word)
     Field("Note", b.note, Modifier.padding(top = 4.dp), single = false) { taste(b.words, it) }
@@ -140,10 +132,10 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
         else { T(unit(value, u, 15.sp), 25, weight = W5, modifier = Modifier.padding(end = 5.dp).semantics { contentDescription = "$label $value $u".trim() }, font = Digits, spacing = -.05, lines = 1); Bits(label, hold = true, by = by) }
     }
     gear(b.brewer.title, 0) { Ic(b.brewer.icon, 34) }; Rule(); gear(b.grinder.title, 1) { Ic(b.grinder.icon, 34) }; Rule()
-    number("Grind", b.grindText, "", {}) { n -> on.correct { it.copy(grind = (it.grind + n).coerceIn(it.grinder.scale.range)) } }; Rule()
+    number("Grind", b.grindText, "", {}) { n -> on.correct { it.turned(n) } }; Rule()
     gear(b.profile.name, 2) { ProfilePicture(b.profile, 34, 34) }; Rule()
-    number("TWW", b.mixed?.toString(), "%", { on.correct { it.copy(mixed = it.strength) } }) { n -> on.correct { it.copy(mixed = ((it.mixed ?: it.strength) + n).coerceIn(0, 200)) } }; Rule()
-    number("Water temperature", b.kettle?.toString(), "°C", { on.correct { it.copy(kettle = it.target) } }) { n -> on.correct { it.copy(kettle = ((it.kettle ?: it.target) + n).coerceIn(20, 100)) } }
+    number("TWW", b.mixed?.toString(), "%", { on.correct { it.mixed(0) } }) { n -> on.correct { it.mixed(n) } }; Rule()
+    number("Water temperature", b.kettle?.toString(), "°C", { on.correct { it.heated(0) } }) { n -> on.correct { it.heated(n) } }
 }
 @OptIn(ExperimentalLayoutApi::class)
 @Composable private fun Facts(b: BrewRow, /** What the coffee tastes of. */ coffee: List<String>, today: LocalDate, by: String, others: @Composable () -> Unit) {

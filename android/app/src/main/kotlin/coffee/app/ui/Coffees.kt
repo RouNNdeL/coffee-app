@@ -122,7 +122,7 @@ private fun fits(bags: List<Bag>, large: Boolean) = bags.sumOf { "${it.shownLeft
 }
 
 @Composable fun ArchivePage(lib: Library, back: () -> Unit, room: Dp, open: (Long) -> Unit) = Column(Modifier.fillMaxSize()) {
-    BackBar(back); val years = lib.archive.groupBy { v -> v.bags.maxOf { it.emptied!! }.year }
+    BackBar(back); val years = lib.archive.groupBy { it.finished!!.year }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp, 0.dp, 18.dp, 18.dp + room), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Title("Archive") }
         years.forEach { (y, l) ->
@@ -131,7 +131,7 @@ private fun fits(bags: List<Bag>, large: Boolean) = bags.sumOf { "${it.shownLeft
                 CoffeeCard(v.coffee.id, C.archived, round(18), false, Modifier.fillMaxWidth().tap(onClick = { open(v.coffee.id) }), v.color) { Row(Modifier.padding(14.dp, 12.dp), Arrangement.spacedBy(13.dp)) {
                     pictures.Finished()
                     Column(Modifier.weight(1f)) {
-                        Name(v, 17, 1.18, Goes.Narrow); val end = v.bags.maxOf { it.emptied!! }; /* the year is above them */ val d = "finished ${end.short(end)}"
+                        Name(v, 17, 1.18, Goes.Narrow); val end = v.finished!!; /* the year is above them */ val d = "finished ${end.short(end)}"
                         T(if (v.coffee.process.isBlank()) d.replaceFirstChar(Char::uppercase) else "${v.coffee.process}, $d", 14, C.mut, modifier = Modifier.padding(top = 2.dp))
                         Row(Modifier.padding(top = 5.dp), Arrangement.spacedBy(6.dp)) { v.brews.mapNotNull { it.rating }.take(5).forEach { Circle(it, 17) } }
                     }
@@ -154,16 +154,16 @@ interface CoffeeActions { fun back(); fun edit(); fun details(); fun brew(); /**
             BackBar(on::back, "Edit", on::edit)
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp, 0.dp, 18.dp, 18.dp + room)) {
                 item { Column { pictures.Above(v, null); TasteCard(v, round(20), latest, Modifier.fillMaxWidth(), if (v.archived) C.archived else v.color) {
-                    val b = frozen ?: v.large; val end = v.bags.mapNotNull { it.emptied }.maxOrNull()
+                    val b = frozen ?: v.large; val end = v.finished
                     val about = if (b == null && end != null) listOfNotNull(v.coffee.process.ifBlank { null }, "finished ${end.short(today)}").joinToString().replaceFirstChar(Char::uppercase) else v.about(today, b)
                     CardText(v, about, today, b?.shownLeft, frozen != null, if (frozen != null) "Take it out" else if (b != null) "Brew" else null, { if (frozen != null) { on.takeOut(frozen); look = null } else on.brew() }, if (latest) Goes.Same else Goes.Wide, on::openBrew)
                     val outside = if (frozen != null) v.open else v.others; val cold = v.frozen.filter { it.id != frozen?.id }.sortedBy { it.id }
                     if (outside.isNotEmpty()) BagTaps(v, outside.inOrder(), false, latest) { look = null; on.pick(it) }; if (cold.isNotEmpty()) BagTaps(v, cold, true, latest) { look = it.id }
                 } } }
-                val splittable = v.open.filter { !it.wasFrozen && it.leftTenths > 0 }
+                val first = v.open.find { it.canSplit }
                 item {
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(9.dp)) {
-                        if (frozen == null && splittable.isNotEmpty()) Tile(Modifier.weight(1f).origin(C.tile), onClick = { if (v.open.count { it.leftTenths > 0 } > 1) ask = true else on.split(splittable[0]) }) { Ic(R.drawable.ic_flake, 21, C.soft); T("Split", 17, weight = W5) }
+                        if (frozen == null && first != null) Tile(Modifier.weight(1f).origin(C.tile), onClick = { if (v.filled.size > 1) ask = true else on.split(first) }) { Ic(R.drawable.ic_flake, 21, C.soft); T("Split", 17, weight = W5) }
                         Tile(Modifier.weight(1f), onClick = on::details) { T("Details", 17, weight = W5, lines = 1) }
                     }
                 }
@@ -172,7 +172,7 @@ interface CoffeeActions { fun back(); fun edit(); fun details(); fun brew(); /**
                 items(brews, { it.key }, { it::class }) { LineView(it, today, {}, on::openBrew) }
             }
         }
-        if (ask) WhichBag(v.open.filter { it.leftTenths > 0 }.inOrder(), today, { ask = false }) { if (!on.split(it)) ask = false }
+        if (ask) WhichBag(v.filled.inOrder(), today, { ask = false }) { if (!on.split(it)) ask = false }
     }
 }
 /** With several open bags: which one to split. Bags that were frozen before can't be frozen again. */
@@ -186,9 +186,8 @@ interface CoffeeActions { fun back(); fun edit(); fun details(); fun brew(); /**
 }
 
 interface EditActions { fun done(); fun set(c: Coffee); /** Its own page. */ fun bag(b: Bag); /** It wasn't empty. */ fun undo(b: Bag); /** Read what's missing. */ fun scan(); fun web(); fun unfill(); /** Null: not now, a brew is running. */ val merge: (() -> Unit)?; val delete: (() -> Unit)? }
-/** What was filled in by reading the bag or a website. Null: nothing was read yet. */
-class Filled(val facts: Set<Info> = emptySet(), val website: Boolean = false) { val names get() = facts.sorted().map { it.title } + listOfNotNull("Website".takeIf { website }) }
-/** What the coffee is. Its bags and purchases are corrected on pages of their own. Everything typed counts at once. [taken]: another coffee has the name. */
+private val Filled.names get() = facts.sorted().map { it.title } + listOfNotNull("Website".takeIf { website })
+/** What the coffee is. Its bags and purchases are corrected on pages of their own. Everything typed counts at once. [taken]: another coffee has the name. [filled] null: nothing was read yet. */
 @Composable fun EditPage(v: CoffeeView, c: Coffee, taken: Boolean, lib: Library, today: LocalDate, reading: Reading, filled: Filled?, on: EditActions) {
     val scroll = rememberScrollState(); var pick by rememberSaveable { mutableStateOf<Info?>(null) }; val set = on::set
     pick?.let { i -> return PickFact(i, c.fact(i), c.country, lib.had(i, c.country), { set(c.with(i, it)) }) { pick = null } }

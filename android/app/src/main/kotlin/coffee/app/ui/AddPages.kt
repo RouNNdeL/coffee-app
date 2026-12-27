@@ -26,38 +26,8 @@ import coffee.app.data.*
 import coffee.core.*
 import java.time.LocalDate
 
-/** The steps of adding bags. [Same]: this coffee may be there already. */
-enum class Add { Scan, Link, Web, Form, Weight, Same, Tag }
-/** What's known so far about bags that were just bought. [day]: when it was roasted. */
-@kotlinx.serialization.Serializable data class NewBag(val coffee: Map<String, String> = emptyMap(), val decaf: Boolean = false, val day: Long? = null, val noDay: Boolean = false, val grams: Int = 0, val same: Long? = null, /** Looked at the ones much alike: it's none of them. */ val other: Boolean = false, val bags: Int = 1, /** Of the bags so far, null for none. */ val tags: List<String?> = emptyList(), val step: Add = Add.Form, val mine: Set<String> = emptySet(), /** From the shop's page. */ val web: Map<Info, String> = emptyMap(), val link: String? = null, /** The page that was opened in the end. */ val page: String = "", /** "72.50 PLN" */ val price: String = "", /** For a price that isn't typed yet. Empty: the one from the settings. */ val currency: String = "", /** Null: today. */ val bought: Long? = null, val shop: String = "") {
-    fun with(found: Map<Info, String>): NewBag { fun open(k: String) = k !in mine
-        val g = if (open("grams")) found[Info.Weight]?.toInt() ?: grams else grams
-        return copy(price = if (open("price")) found.priceFor(g, web) ?: price else price, coffee = coffee + found.mapNotNull { (i, v) -> KEYS[i]?.takeIf(::open)?.let { it to v } }, decaf = if (open("decaf")) Info.Decaf in found || decaf else decaf,
-            day = if (open("day")) found[Info.Date]?.let { LocalDate.parse(it).toEpochDay() } ?: day else day, grams = g)
-    }
-    /** The weight was picked. The price of another size is no longer right. */
-    fun weighing(g: Int) = copy(grams = g, step = Add.Form, mine = mine + "grams", price = if ("price" in mine) price else mapOf(Info.Price to price).priceFor(g, web).orEmpty())
-    fun paidIn(c: String) = if (price.isEmpty()) copy(currency = c) else copy(currency = c, price = "${price.substringBefore(' ')} $c", mine = mine + "price")
-    /** For another page: only what was typed stays. */
-    fun fresh() = copy(web = emptyMap(), coffee = coffee.filterKeys { it in mine }, decaf = decaf && "decaf" in mine, price = if ("price" in mine) price else "")
-    /** A roaster that was read is written like before. */
-    fun spelled(lib: Library) = if ("roaster" in mine || this["roaster"].isEmpty()) this else copy(coffee = coffee + ("roaster" to lib.roaster(this["roaster"])))
-    fun typed(k: String, v: String) = copy(coffee = coffee + (k to v), mine = mine + k)
-    operator fun get(k: String) = coffee[k].orEmpty()
-    val ready get() = this["name"].isNotBlank() && (day != null || noDay) && grams > 0
-    fun toCoffee() = KEYS.entries.fold(Coffee(name = this["name"].trim(), decaf = decaf)) { c, (i, k) -> c.with(i, this[k]) }
-    fun toPurchase() = Purchase(tenths = grams * 10, bags = bags, roasted = day?.let(LocalDate::ofEpochDay), bought = bought?.let(LocalDate::ofEpochDay), shop = shop, website = page).harvested(this["harvest"])
-    val facts get() = KEYS.entries.associate { (i, k) -> i to this[k] }.filter { it.key != Info.Name && it.value.isNotEmpty() }
-    /** The coffees this could be, with whether it's sure because of the name. */
-    fun known(lib: Library): Pair<List<CoffeeView>, Boolean> = if (same != null) emptyList<CoffeeView>() to false else lib.named(this["name"])?.let { listOf(it) to true } ?: ((if (other) emptyList() else toCoffee().let { c -> lib.like(Look(c.name, c.roaster, c.country, c.process, c.variety, setOf(page) - "")) }.take(4)) to false)
-    companion object { const val MOST = 20; val Saver = androidx.compose.runtime.saveable.Saver<NewBag, String>({ json.encodeToString(serializer(), it) }, { json.decodeFromString(it) }) }
-}
-// the country first, the region is looked up in its list
-private val KEYS = listOf(Info.Name, Info.Country, Info.Taste, Info.Process, Info.Region, Info.Farm, Info.Variety, Info.Altitude, Info.Harvest, Info.Roaster, Info.RoastedFor, Info.Score).associateWith { i -> i.name.replaceFirstChar(Char::lowercase) }
 private val WEIGHTS = listOf(100, 125, 200, 250, 340, 350, 500, 1000)
 
-/** What the model is doing with this coffee. */
-data class Reading(val on: Boolean = false, val trouble: String = "")
 @Composable fun ReadingLine(r: Reading, modifier: Modifier = Modifier, again: (() -> Unit)? = null) {
     if (!r.on && r.trouble.isEmpty()) return
     Row(modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
@@ -67,6 +37,8 @@ data class Reading(val on: Boolean = false, val trouble: String = "")
     }
 }
 
+/** Outlives the app being closed by Android. */
+val NewBagSaver = androidx.compose.runtime.saveable.Saver<NewBag, String>({ json.encodeToString(NewBag.serializer(), it) }, { json.decodeFromString(it) })
 /** How much is in a bag: the common sizes, or any other. */
 @Composable fun Weights(set: (Int) -> Unit) = Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp), Arrangement.spacedBy(10.dp)) {
     Title("Bag weight"); var t by remember { mutableStateOf("") }
@@ -80,11 +52,11 @@ data class Reading(val on: Boolean = false, val trouble: String = "")
 interface NewActions { fun link(); fun back(); /** For the next bag, null for none. */ fun tag(id: String?); fun finish(n: NewBag); fun turnOnNfc() }
 /** Adding bags: details from the camera or typed, weight, then a tag for each. [twice]: the tag is on another one of them. [other]: the scanned tag is still on a bag with coffee in it. */
 @Composable fun NewPage(n: NewBag, set: (NewBag) -> Unit, lib: Library, today: LocalDate, nfc: Boolean?, failed: Boolean, twice: Boolean, first: Int, other: Bag?, reading: Reading, reuse: (Boolean) -> Unit, on: NewActions) {
-    val back = { if (other != null) reuse(false) else if (n.step == Add.Form && n.same != null) set(n.copy(same = null, step = Add.Same)) else if (n.step == Add.Form) on.back() else if (n.step == Add.Tag && n.tags.size > first) set(n.copy(tags = n.tags.dropLast(1))) else set(n.copy(step = Add.Form)) }
+    val back = { if (other != null) reuse(false) else n.back(first)?.let(set) ?: on.back() }
     androidx.activity.compose.BackHandler(onBack = back)
     if (other != null) return NotEmpty(other, lib.coffee(other.coffeeId)?.coffee?.name.orEmpty(), reuse)
     val scroll = rememberScrollState(); var pick by rememberSaveable { mutableStateOf<Info?>(null) }; var shop by rememberSaveable { mutableStateOf(false) }; var money by rememberSaveable { mutableStateOf(false) }; var roasted by rememberSaveable { mutableStateOf(false) }; var bought by rememberSaveable { mutableStateOf(false) }
-    pick?.takeIf { n.step == Add.Form }?.let { i -> val k = KEYS.getValue(i); return PickFact(i, n[k], n["country"], lib.had(i, n["country"]), { set(n.typed(k, it)) }) { pick = null } }
+    pick?.takeIf { n.step == Add.Form }?.let { i -> val k = NewBag.KEYS.getValue(i); return PickFact(i, n[k], n["country"], lib.had(i, n["country"]), { set(n.typed(k, it)) }) { pick = null } }
     if (shop) return PickShop(n.shop, lib.shops, lib.shop(n.page, n["roaster"]), { set(n.copy(shop = it, mine = n.mine + "shop")) }) { shop = false }
     if (money) return CurrencyPage(n.price.substringAfter(' ', n.currency.ifEmpty { lib.settings.currency }), { money = false }) { set(n.paidIn(it)); money = false }
     if (roasted) DateDialog("Roast date", n.day?.let(LocalDate::ofEpochDay), today, { set(n.copy(day = null, mine = n.mine + "day")) }, { roasted = false }) { set(n.copy(day = it.toEpochDay(), noDay = false, mine = n.mine + "day")) }
@@ -110,10 +82,10 @@ interface NewActions { fun link(); fun back(); /** For the next bag, null for no
                     @Composable fun part(s: String) = T(s, 22, weight = W6, modifier = Modifier.padding(top = 26.dp).asTitle())
                     part("Purchase"); BoughtFields(n, lib, today, ::one, { bought = true }, { money = true }) { shop = true }
                     // what it is, is known already if it was there before
-                    if (n.same == null) { part("Beans"); FactFields({ n[KEYS.getValue(it)] }, { i, v -> put(KEYS.getValue(i), v) }, n.decaf, { one("decaf") { it.copy(decaf = !it.decaf) } }) { pick = it } }
+                    if (n.same == null) { part("Beans"); FactFields({ n[NewBag.KEYS.getValue(it)] }, { i, v -> put(NewBag.KEYS.getValue(i), v) }, n.decaf, { one("decaf") { it.copy(decaf = !it.decaf) } }) { pick = it } }
                     Spacer(Modifier.height(10.dp))
                 }
-                Big("Save", Modifier.fillMaxWidth().padding(18.dp, 10.dp, 18.dp, 18.dp), enabled = n.ready) { val x = n.copy(tags = n.tags.take(n.bags)); if (n.known(lib).first.isNotEmpty()) set(x.copy(step = Add.Same)) else if (x.tags.size == x.bags || nfc == null) on.finish(x) else set(x.copy(step = Add.Tag)) }
+                Big("Save", Modifier.fillMaxWidth().padding(18.dp, 10.dp, 18.dp, 18.dp), enabled = n.ready) { val x = n.next(lib, nfc != null); if (x.step == Add.Form) on.finish(x) else set(x) }
             }
             Add.Weight -> Weights { set(n.weighing(it)) }
             Add.Same -> { val (l, sure) = n.known(lib)
@@ -157,7 +129,7 @@ private val SPLIT_ICONS = listOf(R.drawable.ic_split_bag, R.drawable.ic_step_bea
                 if (failed) T(FAILED, 17, C.warn, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp), align = TextAlign.Center)
                 if (!linked) Big(if (link == Link.Connecting) "Connecting" else "Connect scale", Modifier.fillMaxWidth().padding(bottom = 10.dp), enabled = link == Link.Off, onClick = on::connect)
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-                    Big(if (s.made.isEmpty()) "Cancel" else "Finish", Modifier.weight(1f), s.made.isNotEmpty() && !s.canSave && s.left < ASK_EMPTY, size = 17, onClick = on::stop); Big("Save without tag", Modifier.weight(1f), false, s.canSave, 17, onClick = on::keep)
+                    Big(if (s.made.isEmpty()) "Cancel" else "Finish", Modifier.weight(1f), s.finished, size = 17, onClick = on::stop); Big("Save without tag", Modifier.weight(1f), false, s.canSave, 17, onClick = on::keep)
                 }
             }
         }
@@ -170,6 +142,6 @@ private val SPLIT_ICONS = listOf(R.drawable.ic_split_bag, R.drawable.ic_step_bea
         kv("Into the freezer", "${wholeGrams(s.made.sum())}", "g"); if (left < 0) kv("More than expected", "${-left}", "g") else kv("Left in the big bag", "$left", "g"); s.bag.ageDays(today)?.let { kv("Age when frozen", "$it", if (it == 1) "day" else "days") }
     }
     Column(Modifier.padding(18.dp, 10.dp, 18.dp, 18.dp), Arrangement.spacedBy(10.dp)) {
-        if (s.rest < ASK_EMPTY) { T("Is the big bag empty?", 21, weight = W6); Big("Yes, it's empty", Modifier.fillMaxWidth()) { on.done(true) }; Big("No, there's some left", Modifier.fillMaxWidth(), false) { on.done(false) } } else Big("Done", Modifier.fillMaxWidth()) { on.done(false) }
+        if (s.maybeEmpty) { T("Is the big bag empty?", 21, weight = W6); Big("Yes, it's empty", Modifier.fillMaxWidth()) { on.done(true) }; Big("No, there's some left", Modifier.fillMaxWidth(), false) { on.done(false) } } else Big("Done", Modifier.fillMaxWidth()) { on.done(false) }
     }
 }

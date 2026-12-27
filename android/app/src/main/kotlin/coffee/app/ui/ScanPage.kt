@@ -28,9 +28,9 @@ import com.google.mlkit.vision.barcode.*
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import coffee.app.data.Reading
 import coffee.core.*
 import kotlinx.coroutines.*
-import kotlinx.serialization.json.*
 import java.time.LocalDate
 
 /** The camera's picture. Every frame is read on the phone; the lines come with their place on the screen. Nothing is stored or sent. */
@@ -55,9 +55,6 @@ val Info.title get() = when (this) { Info.Date -> "Roast date"; Info.Weight -> "
 private fun shown(i: Info, v: String, today: LocalDate) = when (i) { Info.Altitude, Info.Price -> Facts.shown(i, v); Info.Date -> LocalDate.parse(v).short(today); Info.Weight -> "$v g"; else -> v }
 /** What a tapped line can be; the rest is recognised by its form. */
 private val CHOICES = listOf(Info.Name, Info.Taste) + (Info.FACTS - setOf(Info.Country, Info.Altitude, Info.RoastedFor))
-
-/** The first web address in a text, always over https. */
-fun link(s: String?): String? = Regex("(?i)\\b(?:https?://)?((?:[a-z0-9-]+\\.)+[a-z]{2,}(?::\\d+)?(?:[/?#][^\\s]*)?)").find(s.orEmpty())?.takeIf { it.value.startsWith("http", true) || '/' in it.value || it.value.startsWith("www.", true) || it.value.length == s!!.trim().length }?.let { "https://" + it.groupValues[1] }
 
 /** The picture above, what's known below. The picture keeps its size when the list grows. */
 @Composable private fun Looking(tall: Dp, picture: @Composable BoxScope.() -> Unit, panel: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize()) {
@@ -142,10 +139,6 @@ private val PANEL = 306.dp
     } }, Modifier.fillMaxSize(), onRelease = { if (web === it) web = null; it.destroy() }) }
 }
 private val READ by lazy { Label::class.java.getResource("/read-page.js")!!.readText() }
-fun site(answer: String?): Site? = runCatching {
-    val o = Json.parseToJsonElement(Json.parseToJsonElement(answer!!).jsonPrimitive.content).jsonObject; fun s(k: String) = o[k]?.jsonPrimitive?.contentOrNull.orEmpty()
-    Site(s("url"), s("host"), s("title"), s("about"), o["lines"]!!.jsonArray.map { it.jsonPrimitive.content })
-}.getOrNull()
 
 /** Everything but the recognised text goes darker, which shows on a light bag as well as on a dark one. */
 @Composable private fun Marks(hits: List<Hit>, sure: (Info) -> Boolean) {

@@ -3,7 +3,10 @@ package coffee.app.data
 import java.time.LocalDate
 
 /** What was bought in one shop on one day. */
-data class Order(val day: LocalDate?, val shop: String, val items: List<Purchase>)
+data class Order(val day: LocalDate?, val shop: String, val items: List<Purchase>) {
+    /** Only of several things, and if every price is known. */
+    fun total(home: String) = items.takeIf { l -> l.size > 1 && l.all { it.price?.inside(home) != null } }?.paid(home)
+}
 
 /** When it was bought, or if nobody knows that, when it was roasted. */
 val Purchase.at get() = bought ?: roasted

@@ -10,6 +10,10 @@ import kotlinx.coroutines.flow.*
 data class SplitState(val bag: Bag, val phase: Fill = Fill.Wait, val shown: Int = 0, val canSave: Boolean = false, val now: Int = 0, val off: Boolean = false, val made: List<Int> = emptyList()) {
     /** In the large bag once the small ones are gone from it. */
     val rest get() = bag.leftTenths - made.sum()
+    /** So little is left that the large bag may be empty. */
+    val maybeEmpty get() = rest < ASK_EMPTY
+    /** All of it is in small bags. */
+    val finished get() = made.isNotEmpty() && !canSave && left < ASK_EMPTY
     val left get() = rest - if (phase == Fill.Fill || phase == Fill.Scan) shown else 0
 }
 
