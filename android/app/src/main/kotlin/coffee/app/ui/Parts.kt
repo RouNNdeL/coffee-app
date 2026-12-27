@@ -90,7 +90,10 @@ private const val TITLE = 27
     Box(Modifier.heightIn(46.dp).tap(onClick = onClick).padding(18.dp, 12.dp), Alignment.Center) { T(buildAnnotatedString { withStyle(SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)) { append(text) } }, 16, C.soft) }
 }
 /** At the end of a page: takes away what it's about. */
-@Composable fun Delete(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) = Row(modifier.padding(top = 26.dp).fillMaxWidth().heightIn(58.dp).background(C.goneTile, RoundedCornerShape(16.dp)).tap(onClick = onClick), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { Ic(R.drawable.ic_bin, 24, C.gone); T(text, 18, C.gone, W6) }
+@Composable fun Delete(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) = Last(text, modifier.padding(top = 26.dp).fillMaxWidth(), C.goneTile, C.gone, onClick = onClick) { Ic(R.drawable.ic_bin, 24, C.gone) }
+/** A button for something rare, at the end of a page. */
+@Composable fun Last(text: String, modifier: Modifier = Modifier, color: Color = C.tile, ink: Color = C.ink, label: String? = null, onClick: () -> Unit, picture: @Composable () -> Unit) =
+    Row(modifier.heightIn(58.dp).background(color, RoundedCornerShape(16.dp)).tap(label, onClick = onClick).padding(horizontal = 8.dp), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { picture(); T(text, 18, ink, W6) }
 /** The three ratings as a filter; the ones not picked fade. */
 @Composable fun Ratings(on: Set<Rating>, tap: (Rating) -> Unit) = Row(Modifier.background(C.tile, RoundedCornerShape(14.dp)).padding(3.dp)) {
     listOf(Rating.Great, Rating.OK, Rating.Bad).forEach { r -> Box(Modifier.size(42.dp, 38.dp).tap("Only ${r.name}", selected = r in on) { tap(r) }, Alignment.Center) { Circle(r, 20, Modifier.alpha(if (on.isEmpty() || r in on) 1f else .25f)) } }

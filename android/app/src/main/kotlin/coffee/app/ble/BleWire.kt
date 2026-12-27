@@ -20,6 +20,7 @@ import java.util.UUID
 class BleWire(
     private val context: Context, private val scope: CoroutineScope, private val name: String,
     private val service: String, private val notify: List<String>,
+    /** Ask for the shortest wait between two readings, for what's watched live. */ private val fast: Boolean,
     private val address: () -> String?, private val found: suspend (String) -> Unit,
 ) : Wire {
     private val _link = MutableStateFlow(Link.Off)
@@ -96,6 +97,7 @@ class BleWire(
                 val ok = g.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == BluetoothStatusCodes.SUCCESS
                 if (!ok || step() != BluetoothGatt.GATT_SUCCESS) return
             }
+            if (fast) g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
             ready()
             gone.await()
         }

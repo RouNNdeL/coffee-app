@@ -87,12 +87,9 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
                 } else Facts(b, today)
             }
         }
-        if (ask) Hanging(button, { ask = false }, wide = true) { Column(Modifier.padding(14.dp, 20.dp, 14.dp, 10.dp)) {
-            T("Delete this brew?", 22, weight = W6, modifier = Modifier.padding(horizontal = 6.dp)); T("${b.rating?.name ?: "Not rated"}, ${b.date.dayName(today)}", 16, C.mut, modifier = Modifier.padding(6.dp, 3.dp, 6.dp, 10.dp))
-            @Composable fun way(s: String, right: String?, back: Boolean) = Row(Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(60.dp).background(C.chosen, RoundedCornerShape(15.dp)).tap { ask = false; on.delete(back) }.padding(16.dp, 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { T(s, 17, weight = W6); if (right != null) T(right, 20, weight = W5, font = Mono, lines = 1) }
-            if (beans > 0) { way("Put beans back", "+${grams(beans)} g", true); way("Beans used", null, false) } else way("Delete", null, false)
-            Box(Modifier.padding(top = 4.dp).fillMaxWidth().heightIn(52.dp).tap { ask = false }, Alignment.Center) { T("Cancel", 17, weight = W5) }
-        } }
+        if (ask) Sure(button, "Delete this brew?", "${b.rating?.name ?: "Not rated"}, ${b.date.dayName(today)}", { ask = false }) { val go = { back: Boolean -> ask = false; on.delete(back) }
+            if (beans > 0) { Answer("Put beans back", "+${grams(beans)} g") { go(true) }; Answer("Beans used") { go(false) } } else Answer("Delete") { go(false) }
+        }
     }
 }
 @Composable private fun Taste(b: BrewRow, words: List<TasteWord>, on: BrewPageActions) {

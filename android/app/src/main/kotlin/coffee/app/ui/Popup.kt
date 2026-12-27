@@ -31,3 +31,9 @@ val POPUP = Color(0xFF232327)
         }
     }
 }
+/** Asks before something that takes away more than a tap should. The answers are [Answer]s. */
+@Composable fun Sure(at: Rect, title: String, about: String, close: () -> Unit, answers: @Composable () -> Unit) = Hanging(at, close, wide = true) { Column(Modifier.padding(14.dp, 20.dp, 14.dp, 10.dp)) {
+    T(title, 22, weight = W6, modifier = Modifier.padding(horizontal = 6.dp)); T(about, 16, C.mut, modifier = Modifier.padding(6.dp, 3.dp, 6.dp, 10.dp)); answers()
+    Box(Modifier.padding(top = 4.dp).fillMaxWidth().heightIn(52.dp).tap(onClick = close), Alignment.Center) { T("Cancel", 17, weight = W5) }
+} }
+@Composable fun Answer(text: String, right: String? = null, tap: () -> Unit) = Row(Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(60.dp).background(C.chosen, RoundedCornerShape(15.dp)).tap(onClick = tap).padding(16.dp, 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { T(text, 17, weight = W6); if (right != null) T(right, 20, weight = W5, font = Mono, lines = 1) }

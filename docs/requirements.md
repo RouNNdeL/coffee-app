@@ -253,6 +253,7 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
     - Details opens a page of its own (27 Dec, before that it folded out): everything recorded, empty ones left out, and the purchases.
     - Brew starts a brew without scanning a tag. It shows whenever there's an open bag. If the coffee is only in the freezer, one frozen bag is shown large with "Take it out" in Brew's place; tapping another small bag shows that one instead (open, shown in the preview). Split only shows if there's an open bag that hasn't been frozen before.
     - Edit changes what the coffee is, and its roast date. What's typed counts at once. The rest of a purchase is corrected on the purchase's page.
+    - Two buttons side by side at the end of Edit (27 Dec, the user, instead of two lines of underlined text): "Empty", with the bag and its grams, and "Merge". With more than 10 g in the bag, Empty asks first, in the same popup as "Delete brew". (proposed) A bag marked as empty can be brought back with "Not empty": in Empty's place if no other bag is open, otherwise beside it, but only on the day it was marked.
     - Edit can read the bag or a website again, like when adding a coffee (26 Dec, the user). Only what's missing is filled in, what's there already stays. (proposed) "Scan bag" and "Website" are at the top until nothing is missing; Website opens the coffee's own page if it has one. A line says what was filled in, with Undo, which leaves alone what was changed by hand since. Roast date, price, harvest, shop and website go to the purchase its main bag is from; the name is never changed.
     - "This bag is empty" is at the very end of the edit page, since it's rare: normally the app notices and asks. Then the next bag takes its place, or only the frozen bags stay, or the coffee goes to the archive. The same place undoes it.
     - A tap on the brew in the card opens it.
@@ -401,6 +402,8 @@ Decided 26 Dec: a tag the app doesn't know offers "New coffee".
 
 Decided 26 Dec after the design reviews:
 - One size for all page titles, one look for all minus and plus buttons, and the same red button for deleting a brew or a profile.
+- The scale is asked for Bluetooth's fast connection, so the weight arrives a little sooner, for a bit more battery (27 Dec, the user). The thermometer isn't.
+- (open, mockup: `mockups/delete-tag/`) Deleting a coffee or a purchase added by mistake, and putting a tag on a bag later. Both were asked for by the user on 27 Dec, no idea picked yet.
 - Dates are picked in Google's calendar (Material), the one Firefox uses. The phone's own dialog was drawn wrongly on the user's Samsung, and the user doesn't want one of our own (27 Dec).
 - A coffee's facts have the same order everywhere: process, country, region, farm, variety, altitude, harvest, roaster, roasted for, Q score.
 - A year is only shown when it isn't this one.

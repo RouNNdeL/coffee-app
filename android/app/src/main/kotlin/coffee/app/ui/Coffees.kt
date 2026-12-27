@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.Offset
@@ -191,6 +192,10 @@ interface CoffeeActions { fun back(); fun edit(); fun details(); fun brew(); /**
     } }
 }
 
+/** With more than this in it, in tenths of a gram, marking a bag as empty asks first. */
+private const val SURE = 100
+private val EMPTY = Color(0xFF33231A); private val EMPTY_INK = Color(0xFFF0C29F)
+
 interface EditActions { fun done(); fun set(c: Coffee); fun roasted(d: LocalDate?); fun empty(b: Bag); fun undo(b: Bag); /** Read what's missing. */ fun scan(); fun web(); fun unfill(); /** Null: not now, a brew is running. */ val merge: (() -> Unit)? }
 /** What was filled in by reading the bag or a website. Null: nothing was read yet. */
 class Filled(val facts: Set<Info> = emptySet(), val website: Boolean = false) { val names get() = facts.sorted().map { it.title } + listOfNotNull("Website".takeIf { website })
@@ -200,6 +205,8 @@ class Filled(val facts: Set<Info> = emptySet(), val website: Boolean = false) { 
     val scroll = rememberScrollState(); var pick by rememberSaveable { mutableStateOf<Info?>(null) }; var date by rememberSaveable { mutableStateOf(false) }; val set = on::set
     pick?.let { i -> return PickFact(i, c.fact(i), c.country, lib.had(i, c.country), { set(c.with(i, it)) }) { pick = null } }
     if (date) DateDialog("Roast date", v.purchase?.roasted, today, { on.roasted(null) }, { date = false }, on::roasted)
+    var sure by remember { mutableStateOf(false) }; var button by remember { mutableStateOf(Rect.Zero) }; var page by remember { mutableStateOf<LayoutCoordinates?>(null) }; val focus = LocalFocusManager.current
+    Box(Modifier.fillMaxSize().onGloballyPositioned { page = it }) {
     Column(Modifier.fillMaxSize().imePadding()) {
     BackBar(null, "Done", on::done)
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(18.dp, 0.dp, 18.dp, 18.dp)) {
@@ -214,9 +221,14 @@ class Filled(val facts: Set<Info> = emptySet(), val website: Boolean = false) { 
         Field("Name", c.name, big = true) { set(c.copy(name = it)) }; if (taken) T("Another coffee has this name", 15, C.warn, modifier = Modifier.padding(top = 5.dp))
         if (paid != null) Picked("Roast date", paid.roasted?.short(today).orEmpty(), Modifier.fillMaxWidth()) { date = true }
         FactFields({ c.fact(it) }, { i, x -> set(c.with(i, x)) }, c.decaf, { set(c.copy(decaf = !c.decaf)) }) { pick = it }
-        v.large?.let { l -> if (l.id != inUse) Rare(if (v.count > 1) "The bag with ${l.shownLeft} g is empty" else "This bag is empty", Modifier.padding(top = 22.dp)) { on.empty(l) } }
-        v.lastEmptied?.let { e -> Rare("The bag isn't empty, ${e.shownLeft} g left") { on.undo(e) } }
-        if (lib.coffees.size > 1) on.merge?.let { Rare("Same as another coffee", onClick = it) }
+        val merge = on.merge?.takeIf { lib.coffees.size > 1 }; val had = v.lastEmptied?.takeIf { v.large == null || it.emptied == today }
+        val last = listOfNotNull<@Composable (Modifier) -> Unit>(
+            v.large?.takeIf { it.id != inUse }?.let { l -> { m -> Last("Empty", m.onGloballyPositioned { c -> page?.takeIf { it.isAttached }?.let { button = it.localBoundingBoxOf(c) } }, EMPTY, EMPTY_INK, onClick = { focus.clearFocus(); if (l.leftTenths > SURE) sure = true else on.empty(l) }) { MiniBag(l.shownLeft, card = true) } } },
+            had?.let { e -> { m -> Last("Not empty", m, onClick = { on.undo(e) }) { MiniBag(e.shownLeft, card = true) } } },
+            merge?.let { go -> { m -> Last("Merge", m, label = "Merge with another coffee", onClick = go) { Ic(R.drawable.ic_merge, 24, C.soft) } } })
+        Spacer(Modifier.height(16.dp)); last.chunked(2).forEach { l -> Row(Modifier.fillMaxWidth().padding(top = 10.dp).height(IntrinsicSize.Max), Arrangement.spacedBy(10.dp)) { l.forEach { it(Modifier.weight(1f).fillMaxHeight()) } } }
     }
+    }
+    if (sure) v.large?.let { l -> Sure(button, "Is this bag empty?", "It should still have ${l.shownLeft} g", { sure = false }) { Answer("It's empty") { sure = false; on.empty(l) } } }
     }
 }
