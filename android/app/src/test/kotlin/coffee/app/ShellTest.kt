@@ -511,6 +511,15 @@ class ShellTest {
             assertTrue("$name name $before $l $after", l.all { it.first > minOf(before.first, after.first) / 2 }); assertTrue("$name weight $before $l $after", before.second > 100 && l.all { it.second > minOf(before.second, after.second) / 2 }) }
         way("open") { nav.go(Page.One(2)) }; way("back") { nav.back() }
     }
+    /** What's see-through on the large card would get brighter if it was there twice. */
+    @Test fun `nothing on the large card blinks on the way to its page`() {
+        open(); see("Coffees")
+        /** Nearly white pixels between the top of the card and its button: the name, the taste, and how it was made. */
+        fun white() = c.onRoot().captureToImage().asAndroidBitmap().let { p -> (150 until 510).sumOf { y -> (56 until 700).count { x -> val q = p.getPixel(x, y); listOf(16, 8, 0).all { s -> (q shr s and 255) > 228 } } } }
+        fun way(name: String, start: () -> Unit) { c.waitForIdle(); val before = white(); c.mainClock.autoAdvance = false; c.runOnUiThread { start() }; val l = List(26) { c.mainClock.advanceTimeByFrame(); c.waitForIdle(); white() }; c.mainClock.autoAdvance = true; c.waitForIdle(); val after = white()
+            assertTrue("$name $before $l $after", before > 1000 && l.all { it < maxOf(before, after) * 1.02 && it > minOf(before, after) * .9 }) }
+        way("open") { nav.go(Page.One(1)) }; way("back") { nav.back() }
+    }
     @Test fun `other pages move too, and back is the same spot`() {
         open(); see("Coffees"); c.onNode(hasScrollToIndexAction()).performScrollToIndex(4); c.waitForIdle(); val y = { c.onNodeWithText("Archive").fetchSemanticsNode().boundsInRoot.top }; val was = y()
         c.runOnUiThread { nav.go(Page.One(4)) }; see("Take it out"); backKey(); see("Archive"); assertEquals(was, y())

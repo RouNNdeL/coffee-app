@@ -131,9 +131,12 @@ const val FOLD = 220
             if (!sheet.isMatchFound) { if (!plain) drawRoundRect(color, cornerRadius = CornerRadius(corner.toPx())); return@drawBehind }
             drawRoundRect(c, cornerRadius = CornerRadius(r.toPx()))
         })
-        Column(Modifier.fillMaxSize().sharedBounds(rememberSharedContentState("text $key"), m.visible,
-            if (same) EnterTransition.None else fadeIn(tween(if (wait > 50) 120 else 170, wait)), fadeOut(tween(if (same) 50 else leave)), MOVE,
-            SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillWidth, Alignment.TopStart), clipInOverlayDuringTransition = OverlayClip(shape), zIndexInOverlay = 1f).clip(shape), content = content)
+        val text = rememberSharedContentState("text $key")
+        Column(Modifier.fillMaxSize().sharedBounds(text, m.visible,
+            if (same) EnterTransition.None else fadeIn(tween(if (wait > 50) 120 else 170, wait)), if (same) fadeOut(snap()) else fadeOut(tween(leave)), MOVE,
+            SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillWidth, Alignment.TopStart), clipInOverlayDuringTransition = OverlayClip(shape), zIndexInOverlay = 1f).clip(shape)
+            // what's the same on both is only drawn by the page that comes: twice, anything see-through in it would flash
+            .drawWithContent { if (!same || !text.isMatchFound || t.targetState == EnterExitState.Visible) drawContent() }, content = content)
     }
 }
 /** A part of it that's on both pages in different sizes, like the bar with the frozen bags: it goes its own way. [stretch]: a background, otherwise it's scaled. */
@@ -156,6 +159,7 @@ enum class Goes { Same, Wide, Narrow }
     val a by m.visible.transition.animateFloat({ val comes = targetState == EnterExitState.Visible; when (how) { Goes.Same -> snap(); Goes.Wide -> if (comes) tween(40, 35) else tween(40, TIME - 135); Goes.Narrow -> if (comes) tween(40, TIME - 145) else tween(40, 45) } }, "words") { if (it == EnterExitState.Visible) 1f else 0f }
     val state = with(m.shared) { rememberSharedContentState("words $key") }
     val flies = with(m.shared) { Modifier.sharedBounds(state, m.visible, EnterTransition.None, ExitTransition.None, MOVE, SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.FillWidth, Alignment.TopStart), zIndexInOverlay = 3f) }
+    // the same on both: the page that comes has it from the first frame on
     // it says it's as wide as four letters are high, whatever it says: that makes the scale the one of the letters. It fades inside of that, or it would be cut off there
-    BasicText(s, modifier.then(flies).layout { t, c -> val p = t.measure(c); layout((style.fontSize * 4).roundToPx(), p.height) { p.place(0, 0) } }.graphicsLayer { alpha = if (state.isMatchFound) a else 1f }, style)
+    BasicText(s, modifier.then(flies).layout { t, c -> val p = t.measure(c); layout((style.fontSize * 4).roundToPx(), p.height) { p.place(0, 0) } }.graphicsLayer { alpha = if (!state.isMatchFound) 1f else if (how != Goes.Same) a else if (m.visible.transition.targetState == EnterExitState.Visible) 1f else 0f }, style)
 }
