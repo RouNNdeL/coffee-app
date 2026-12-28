@@ -316,11 +316,14 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
   - Time: half-minute steps from 0:30 to 9:00, the last one used comes back. It can change while it runs, for that cup only.
   - When time is up it beeps like an alarm, also on silent, until Again (same leaves) or Finish, at most 5 minutes. Then it counts on ("+0:12").
   - Back goes one step back. The leaves stay known, and water already in the cup doesn't start the clock again.
-  - No target or beep for the water's temperature.
+  - With a thermometer there's a target for the water, a row above the time (28 Dec, the user: "I also want an alert and water temp target for tea"; "A"). 5 °C steps from 50 to 100, 85 at first, the last one used comes back. Below the temperature stands what the water does, in the words of a brew: heating, cooling, ready, 3° under. The row and the word are gone once the water is poured.
+  - The alerts of a brew: long beeps at 100 °C until Dismiss or until it no longer boils, two beeps 1° above the target, three at the target. At a target of 100 °C the boil is the only one.
+  - While tea waits for its water both devices stay connected, also on other pages and with the app away (28 Dec, the user). Water nobody pours for an hour ends the tea (proposed).
   - The dial keeps one scale per step: 0.2 g a line for leaves, 5 g otherwise, 10 seconds for the time. Zooming, two dials and the time on the rim were tried and dropped.
-  - While the clock runs, a notification counts down, with Finish. It asks for Android's place at the top of the screen (Samsung's Now Bar). On the other pages the strip above the tabs shows the time.
+  - A notification stays from the first temperature until the tea is finished (28 Dec, the user: "simple no bells and whistles"): "91 °C" with "Water, target 85 °C", "Water is ready", or "Water is boiling" and Dismiss; then "3:46 left" with "Tea" and Finish; then "Tea is ready". It asks for Android's place at the top of the screen, and for Samsung's Now Bar with a line Samsung doesn't document (28 Dec, the user). On the other pages the strip above the tabs shows the time.
   - Coffee goes first: starting a brew or a split ends tea that hasn't got its water yet; a running clock goes on. During a brew the page shows the weight, and Tare asks "Stop this brew?".
-  - A coffee brew doesn't go to the Now Bar for now (27 Dec, the user: "not yet let me work it for real a couple of times").
+  - A coffee brew keeps both devices from the Beans step on, also with nothing weighed yet (28 Dec, the user). If nothing is weighed for an hour, it's over (proposed). The start page, where only the setup is picked, doesn't keep them.
+  - A coffee brew has the same notification while it waits for its water, on Heat and grind and on Ground coffee. Its other steps have an ordinary one, and don't go to the Now Bar for now (27 Dec, the user: "not yet let me work it for real a couple of times").
 - **Decaf and cost** (27 Dec, the user; mockup: `mockups/cost/`, "B"):
   - Decaf is a checkbox, in line with the other fields.
   - The price is what was paid for one bag. Small bags split off it share it. It starts in the currency from the settings; a tap on the currency beside it picks another one for this purchase (27 Dec, the user).

@@ -23,6 +23,11 @@ class TeaTest {
     @Test fun `lifting the cup and putting it back is not a pour`() { assertNull(water.flat(0).on(-1500, -3000).flat(-3124, 2.0).on(-900, -20).flat(0, 2.0).start); assertNull("a light cup", water.flat(0).on(-150).flat(-300, 2.0).on(-180, -40).flat(0, 2.0).start) }
     @Test fun `lifting it after the pour goes on to steeping`() { val s = water.flat(0).pour(6, 1500).on(700, -800); assertEquals(TeaStep.Steep, s.step); assertTrue(s.poured > 1400) }
     @Test fun `a slow start or a break in the pour is fine`() { val s = water.flat(0).pour(6, 200).flat(200, 1.5); assertEquals(TeaStep.Water, s.step); assertEquals(TeaStep.Water, s.pour(200, 900).step) }
+    @Test fun `boiling water as the target`() {
+        fun k(target: Int, vararg d: Int): Pair<Kettle, List<Alert>> { val l = mutableListOf<Alert>(); return d.foldIndexed(Kettle()) { i, k, t -> k.read(t, target, i * 5_000L).also { n -> n.alert(k, target)?.let { l += it } } } to l }
+        k(100, 97, 100).let { (k, a) -> assertEquals("ready", k.word(100)); assertEquals("one is enough", listOf(Alert.Boil), a) }; k(100, 97, 100, 99, 100, 99, 99, 99).let { (k, a) -> assertEquals("ready", k.word(100)); assertEquals(listOf(Alert.Boil), a) }
+        assertEquals("*3°* under", k(100, 100, 98, 97, 97).first.word(100)); assertEquals("heating", k(85, 97, 100).first.word(85)); assertEquals("", Kettle().word(85))
+    }
     @Test fun `by hand`() { val s = water.flat(0).start(5_000); assertEquals(5_000L, s.start!!); assertEquals(TeaStep.Water, s.flat(0, 5.0).step); assertEquals(120, s.pour(0, 120).poured); assertEquals(TeaStep.Steep, s.up().step); assertTrue(s.up().due) }
     @Test fun `back stops the clock and the water in the cup doesn't start it again`() {
         val s = water.flat(0).pour(6, 2000).flat(2000, 3.0); val b = s.back()!!; assertEquals(TeaStep.Water, b.step); val still = b.flat(2000, 3.0); assertNull(still.start)

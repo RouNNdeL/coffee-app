@@ -33,7 +33,6 @@ data class Face(
 const val GRIND_DEGREES = 3.6
 const val OVER_CONCENTRATE = 10; const val OVER_WATER = 40; const val OVER_POUR = 3
 
-private fun Brew.heating(t: Int) = when (kettle.state(target)) { Heat.Heating -> "heating"; Heat.Ready -> "ready"; Heat.Under -> "*${target - t}°* under"; else -> "cooling" }
 /** The kettle's ring: the target is a mark, what's above it is red. */
 private fun Brew.degrees(t: Int) = Ring(t.toDouble(), 3.0, 1.0, 5.0, if (kettle.state(target) in listOf(Heat.Heating, Heat.Under)) target.toDouble() else 0.0, listOf(target.toDouble()),
     listOf(target.toDouble() to Tone.Water, 1e4 to Tone.Over), max = 100.0)
@@ -99,10 +98,10 @@ private fun Brew.still(at: Long, linked: Boolean, connecting: Boolean): Face {
             val g = Ring(grind.toDouble(), GRIND_DEGREES, 1.0, grinder.scale.major.toDouble(), marks = best.map { it.toDouble() }, min = grinder.scale.range.first.toDouble(), max = grinder.scale.range.last.toDouble(), grind = grinder.scale)
             val t = kettle.now
             if (!probe || t == null) Face("$target", 2, "°C", "target, no thermometer", rings = listOf(Ring(target.toDouble(), 3.0, 1.0, 5.0, marks = listOf(target.toDouble()), max = 100.0), g)).with(next(true))
-            else Face("$t", 2, "°C", heating(t), rings = listOf(degrees(t), g)).with(next(true))
+            else Face("$t", 2, "°C", kettle.word(target), rings = listOf(degrees(t), g)).with(next(true))
         }
         Step.Ground -> {
-            val t = kettle.now?.takeIf { probe }; val water = t?.let { listOf(degrees(it)) }.orEmpty(); val warm = t?.let { Warm(it, heating(it), kettle.state(target) == Heat.Ready) }
+            val t = kettle.now?.takeIf { probe }; val water = t?.let { listOf(degrees(it)) }.orEmpty(); val warm = t?.let { Warm(it, kettle.word(target), kettle.state(target) == Heat.Ready) }
             if (!tared) Face(grams(hold.shown), 5, "g", warm = warm, rings = listOf(Ring(hold.shown / 10.0, 25 / 135.0, 5.0, 50.0, bands = listOf(1e4 to Tone.Cup))) + water)
                 .with(Triple(ground?.let { "Keep ${grams(it)} g" } ?: "Skip", true, Button.Quiet), Button.Loud)
             else Face(grams(hold.shown), 4, "g", dose?.let { "*${grams(it)}* g beans" } ?: "", warm = warm, rings = listOf(beans(max(0, hold.shown), Tone.Grounds)) + water).with(next(true), Button.Quiet)

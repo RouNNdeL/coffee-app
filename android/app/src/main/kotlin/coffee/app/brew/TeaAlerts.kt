@@ -14,36 +14,65 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlin.math.*
 
-/** The running clock in the notifications. The system counts it down by itself, and may show it in the status bar and the Now Bar. */
-fun teaNote(c: Context, t: Tea): Notification {
-    fun tap(what: String) = PendingIntent.getBroadcast(c, 0, Intent(c, TeaReceiver::class.java).setAction(what), PendingIntent.FLAG_IMMUTABLE)
-    val b = NotificationCompat.Builder(c, if (t.due) Channels.TEA_UP else Channels.TEA).setSmallIcon(R.drawable.ic_leaf).setOngoing(true).setOnlyAlertOnce(!t.due).setRequestPromotedOngoing(true)
-        .setContentTitle(if (t.due) "Tea is ready" else "Tea").setCategory(if (t.due) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_STOPWATCH).setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-        .setContentIntent(PendingIntent.getActivity(c, 2, Intent(c, MainActivity::class.java).setAction(MainActivity.TEA), PendingIntent.FLAG_IMMUTABLE)).addAction(0, "Finish", tap(TeaReceiver.FINISH))
-    if (t.due) b.setShortCriticalText("Ready").setShowWhen(false) else b.setShowWhen(true).setWhen(t.end ?: 0).setUsesChronometer(true).setChronometerCountDown(true)
-    return b.build()
-}
+/**
+ * Asks Samsung's One UI to treat a live notification like any other Android phone does. Not documented by Samsung, so an update may end it; then the notification is still there, only not in the Now Bar.
+ *
+ * One UI had the Now Bar before Android had live notifications (Android 16). It has a list of its own of apps that may use it, and ignores `setRequestPromotedOngoing` from all others.
+ * With this extra it skips the list, as long as the notification meets Android's own conditions. Other phones don't know the key.
+ * Never add `android.ongoingActivityNoti.style` as well: that one is for the apps on the list, and undoes this.
+ *
+ * Without it: Developer options, "Live notifications for all apps", on every phone.
+ *
+ * Sources:
+ * - found in One UI 8.5's SystemUI, and tried on One UI 8.5 and 9 (8.0 doesn't show any): https://github.com/tigerduck-app/tigerduck-app-android/pull/126
+ * - another app that does the same: https://github.com/UsefGamal/tafra/pull/364
+ * - the list and the developer option: https://github.com/static-var/vlr-gg/issues/418, https://github.com/home-assistant/android/issues/6559
+ * - Android's conditions: https://developer.android.com/develop/ui/views/notifications/live-update
+ */
+const val SAMSUNG_LIVE = "android.ongoingActivityNoti.automation"
 
-/** Keeps the app alive while tea steeps, so it can beep. */
+/** Something that goes on: one number and a few words. Android may show it in the status bar, and Samsung in the Now Bar. [taps]: what a button says, and what [TeaReceiver] does then. */
+fun liveNote(c: Context, channel: String, icon: Int, n: Notice, open: PendingIntent, category: String, loud: Boolean = false, taps: List<Pair<String, String>> = emptyList()): Notification =
+    NotificationCompat.Builder(c, channel).setSmallIcon(icon).setOngoing(true).setOnlyAlertOnce(!loud).setRequestPromotedOngoing(true).setShowWhen(false).setCategory(category).setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+        .addExtras(Bundle().apply { putBoolean(SAMSUNG_LIVE, true) }).setContentTitle(n.title).setContentText(n.text.ifEmpty { null }).setShortCriticalText(n.short).setContentIntent(open)
+        .apply { taps.forEach { (name, what) -> addAction(0, name, PendingIntent.getBroadcast(c, 0, Intent(c, TeaReceiver::class.java).setAction(what), PendingIntent.FLAG_IMMUTABLE)) } }.build()
+/** While the water boils. */
+val DISMISS = "Dismiss" to TeaReceiver.DISMISS
+
+fun teaNote(c: Context, t: Tea, at: Long, boils: Boolean = false) = liveNote(c, if (t.due) Channels.TEA_UP else Channels.TEA, R.drawable.ic_leaf, t.notice(at, boils),
+    PendingIntent.getActivity(c, 2, Intent(c, MainActivity::class.java).setAction(MainActivity.TEA), PendingIntent.FLAG_IMMUTABLE),
+    if (t.due) NotificationCompat.CATEGORY_ALARM else if (t.start != null) NotificationCompat.CATEGORY_STOPWATCH else NotificationCompat.CATEGORY_PROGRESS, t.due,
+    if (t.start != null) listOf("Finish" to TeaReceiver.FINISH) else if (boils) listOf(DISMISS) else emptyList())
+
+/** Keeps the app alive while tea waits for its water, so both devices stay connected, and while it steeps, so it can beep. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class TeaService : Service() {
     private val scope = MainScope()
+    /** The time left is written here, second by second, so the phone has to stay awake for it. */
+    private val awake by lazy { getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "coffee:tea").apply { setReferenceCounted(false) } }
     override fun onBind(i: Intent?) = null
     override fun onCreate() {
-        super.onCreate(); val tea = app.tea.tea
-        ServiceCompat.startForeground(this, ID, teaNote(this, tea.value ?: Tea()), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
-        scope.launch { tea.map { t -> t?.takeIf { it.start != null } }.distinctUntilChanged { a, b -> a?.end == b?.end && a?.due == b?.due }.collect { t ->
-            if (t == null) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } else getSystemService(NotificationManager::class.java).notify(ID, teaNote(this@TeaService, t))
+        super.onCreate(); val holder = app.tea; val now = System::currentTimeMillis; val notes = getSystemService(NotificationManager::class.java)
+        ServiceCompat.startForeground(this, ID, teaNote(this, holder.tea.value ?: Tea(), now(), holder.ringing.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        scope.launch { holder.tea.map { t -> t?.takeIf { it.start != null && !it.due }?.end }.distinctUntilChanged().collect { end -> if (end != null) awake.acquire(max(0, end - now()) + 10_000) else rest() } }
+        // the scale says something ten times a second, the notification only what's new
+        scope.launch { combine(holder.tea, holder.ringing, ::Pair).transformLatest { (t, boils) ->
+            if (t?.live != true) { emit(null); return@transformLatest }
+            while (true) { emit(Triple(t, boils, t.notice(now(), boils))); if (t.start == null || t.due) break; delay((t.left(now()).mod(1.0) * 1000).toLong() + 20) }
+        }.distinctUntilChanged { a, b -> a?.third == b?.third && a?.second == b?.second && (a == null) == (b == null) }.collect { x ->
+            if (x == null) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } else notes.notify(ID, teaNote(this@TeaService, x.first, now(), x.second))
         } }
     }
+    private fun rest() { if (awake.isHeld) awake.release() }
     override fun onStartCommand(i: Intent?, flags: Int, id: Int) = START_STICKY
-    override fun onDestroy() { scope.cancel(); super.onDestroy() }
+    override fun onDestroy() { scope.cancel(); rest(); super.onDestroy() }
     companion object { const val ID = 3 }
 }
 
 class TeaReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) { when (i.action) { UP -> { c.app.tea.up(); c.app.keepTea() }; FINISH -> c.app.tea.finish() } }
+    override fun onReceive(c: Context, i: Intent) { when (i.action) { UP -> { c.app.tea.up(); c.app.keepTea() }; FINISH -> c.app.tea.finish(); DISMISS -> { c.app.tea.dismiss(); c.app.holder.dismiss() } } }
     companion object {
-        const val UP = "coffee.TEA_UP"; const val FINISH = "coffee.TEA_FINISH"
+        const val UP = "coffee.TEA_UP"; const val FINISH = "coffee.TEA_FINISH"; /** Of tea or of a brew. */ const val DISMISS = "coffee.DISMISS"
         /** Wakes the phone at [at], or doesn't any more. */
         fun plan(c: Context, at: Long?) {
             val go = PendingIntent.getBroadcast(c, 0, Intent(c, TeaReceiver::class.java).setAction(UP), PendingIntent.FLAG_IMMUTABLE); val alarms = c.getSystemService(AlarmManager::class.java)
@@ -58,6 +87,7 @@ class Bell(private val c: Context) {
     fun ring(on: Boolean) { stop(); if (on) shaking(beeps(), true, 0, 130, 90, 130, 750) }
     /** Long beeps, until [stop]. */
     fun boil() { stop(); shaking(beep(), true, 0, 600, 400) }
+    fun water(a: Alert) = when (a) { Alert.Boil -> boil(); Alert.Near -> once(2); Alert.Ready -> once(3) }
     /** Once: [n] short beeps. */
     fun once(n: Int) { stop(); shaking(beeps(n, .1), false, *LongArray(2 * n) { if (it == 0) 0 else if (it % 2 == 1) 130 else 90 }) }
     fun stop() { sound?.runCatching { stop(); release() }; sound = null; c.getSystemService(Vibrator::class.java)?.cancel() }

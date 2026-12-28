@@ -41,19 +41,19 @@ class CoffeeApp : Application() {
         val bell = Bell(this)
         holder = BrewHolder(repo, scale, thermometer, File(filesDir, "brew.json"), scope,
             onSaved = { row -> reminder.plan(row, repo.library.value.coffee(row.coffeeId)?.coffee?.name.orEmpty(), repo.library.value.settings.reminderMin) },
-            onWater = { when (it) { Alert.Boil -> bell.boil(); Alert.Near -> bell.once(2); Alert.Ready -> bell.once(3) } }, onQuiet = bell::stop, onSettled = { reminder.cancel(it) })
-        tea = TeaHolder(scale, thermometer, getSharedPreferences("tea", MODE_PRIVATE), File(filesDir, "tea.json"), scope, alarm = { TeaReceiver.plan(this, it) }, bell = bell::ring)
+            onWater = bell::water, onQuiet = bell::stop, onSettled = { reminder.cancel(it) })
+        tea = TeaHolder(scale, thermometer, getSharedPreferences("tea", MODE_PRIVATE), File(filesDir, "tea.json"), scope, alarm = { TeaReceiver.plan(this, it) }, bell = bell::ring, onWater = bell::water, onQuiet = bell::stop)
         server = Server(db, repo, kept, scope, filesDir, { holder.brew.value != null || splitter.state.value != null })
         updates = Updates(server, BuildConfig.VERSION_CODE, updating, scope, PhoneInstaller(this), luggage::pack) { java.time.LocalDate.now().toEpochDay() }
         scope.launch { repo.prepare(); repo.library.first { it.loaded }; holder.resume() }
-        scope.launch { holder.brew.map { it?.live == true }.distinctUntilChanged().filter { it }.collect { keepAlive() } }
-        scope.launch { tea.tea.map { it?.start != null }.distinctUntilChanged().filter { it }.collect { keepTea() } }
+        scope.launch { holder.brew.map { it?.busy == true }.distinctUntilChanged().filter { it }.collect { keepAlive() } }
+        scope.launch { tea.tea.map { it?.live == true }.distinctUntilChanged().filter { it }.collect { keepTea() } }
     }
     /** Android only allows this from an open screen and with the Bluetooth permission, so the activity asks again when it opens. */
     fun keepAlive() {
-        if (holder.brew.value?.live == true) serve(BrewService::class.java)
+        if (holder.brew.value?.busy == true) serve(BrewService::class.java)
     }
-    fun keepTea() { if (tea.tea.value?.start != null) serve(TeaService::class.java) }
+    fun keepTea() { if (tea.tea.value?.live == true) serve(TeaService::class.java) }
     private fun serve(s: Class<*>) { if (BleWire.allowed(this)) try { startForegroundService(Intent(this, s)) } catch (_: IllegalStateException) { } }
 }
 val Context.app get() = applicationContext as CoffeeApp

@@ -64,6 +64,8 @@ class HolderTest {
         reads(100); assertFalse("once is enough", h.ringing.value); assertEquals(listOf(Alert.Boil), alerts) }
     @Test fun `the boil rings until it's dismissed`() = kitchen { boil(); h.dismiss(); assertFalse(h.ringing.value); assertEquals(1, quiet); reads(100, 100, 100); assertFalse(h.ringing.value); h.dismiss(); assertEquals(1, quiet); assertEquals(listOf(Alert.Boil), alerts) }
     @Test fun `whoever goes on has heard the boil`() = kitchen { boil(); next(); assertEquals(Step.Ground, b.step); assertFalse(h.ringing.value); assertEquals(1, quiet) }
+    @Test fun `begun and forgotten`() = kitchen { open(); next(); wait(3500.0); assertTrue(b.busy); assertFalse(b.live); wait(110.0); assertNull(h.brew.value); wait(61.0); assertEquals(Link.Off, scale.link.value) }
+    @Test fun `a brew with something weighed stays`() = kitchen { open(); next(); put(182.0); tare(); put(197.5); wait(7200.0); assertTrue(b.live); assertEquals(Link.On, scale.link.value) }
     @Test fun `no brew, no ringing`() = kitchen { boil(); h.stop(false); assertFalse(h.ringing.value); assertEquals(1, quiet) }
     @Test fun `a kettle that keeps it at 100, and nobody there`() = kitchen { boil(); repeat(295) { reads(100) }; assertTrue(h.ringing.value); repeat(8) { reads(100) }; assertFalse(h.ringing.value) }
     @Test fun `a whole brew, from the bag to the summary`() = kitchen {

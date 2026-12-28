@@ -16,7 +16,7 @@ import java.io.File
 class BrewHolder(
     private val repo: Repo, private val scale: Scale, private val thermo: Thermometer, private val file: File,
     private val scope: CoroutineScope, private val now: () -> Long = System::currentTimeMillis,
-    private val onSaved: (BrewRow) -> Unit = {}, private val onWater: (Alert) -> Unit = {}, /** [Alert.Boil] rings until this. */ private val onQuiet: () -> Unit = {}, /** Rated or gone: nothing has to ask for it any more. */ private val onSettled: (Long) -> Unit = {},
+    private val onSaved: (BrewRow) -> Unit = {}, onWater: (Alert) -> Unit = {}, /** [Alert.Boil] rings until this. */ onQuiet: () -> Unit = {}, /** Rated or gone: nothing has to ask for it any more. */ private val onSettled: (Long) -> Unit = {},
 ) {
     private val _brew = MutableStateFlow<Brew?>(null)
     val brew: StateFlow<Brew?> = _brew
@@ -25,10 +25,8 @@ class BrewHolder(
     val last: StateFlow<BrewRow?> = _last
     /** A bag with next to nothing left after the brew. */
     val askEmpty = MutableStateFlow<Bag?>(null)
-    /** It rings, because the water boils. */
-    private val _ringing = MutableStateFlow(false)
-    val ringing: StateFlow<Boolean> = _ringing
-    private var rangAt = 0L
+    private val bell = KettleBell(now, onWater, onQuiet)
+    val ringing get() = bell.ringing
     private var tracker: PourTracker? = null
     private var recorder: Recorder? = null; private val recorded = File(file.path + ".record"); private var keptAt = 0L
     private var arming = false
@@ -46,6 +44,8 @@ class BrewHolder(
             if (armed) tracker = PourTracker(b.profile, b.pourDose, b.track ?: Track()).also { it.lost(now()) }
         }
         scope.launch { scale.events.collect { (at, e) -> event(at, e) } }
+        // begun, and then forgotten before anything was weighed
+        scope.launch { _brew.map { it?.busy == true && !it.live }.distinctUntilChanged().collectLatest { if (it) { delay(FORGOTTEN); leave() } } }
         scope.launch { thermo.readings.collect(::temperature) }
         scope.launch { scale.link.collect { l -> if (l != Link.On) lost() } }
         scope.launch { scale.link.collect { link("scale", it, scale.reason) } }; scope.launch { thermo.link.collect { link("thermometer", it, thermo.reason) } }
@@ -87,8 +87,7 @@ class BrewHolder(
         if (b.step == Step.Done || b.step == Step.Start) return
         val n = if (t == null) (if (b.probe) b.thermometer(null, now()) else return) else b.thermometer(t, now())
         set(n, quiet = true)
-        if (_ringing.value && (!n.kettle.boils(now()) || now() - rangAt > RINGS)) dismiss()
-        if (n.step in listOf(Step.Heat, Step.Ground)) n.kettle.alert(b.kettle, n.target)?.let { if (it == Alert.Boil) { _ringing.value = true; rangAt = now() }; onWater(it) }
+        bell.read(b.kettle, n.kettle, n.target, n.step in listOf(Step.Heat, Step.Ground))
     }
     private fun lost() { val b = _brew.value ?: return; if (b.step == Step.Pour) { tracker?.lost(now()); pour(b) } }
     private fun tick() { val b = _brew.value ?: return; val t = tracker ?: return; if (b.step == Step.Pour) { t.tick(now()); if (t.track != b.track) pour(b) } }
@@ -136,7 +135,7 @@ class BrewHolder(
     fun strength(by: Int) = change { it.copy(strength = (it.strength + by).coerceIn(Water.strengths)) }
     fun target(by: Int) = change { it.copy(target = (it.target + by).coerceIn(Water.targets)) }
 
-    fun dismiss() { if (_ringing.value) { _ringing.value = false; onQuiet() } }
+    fun dismiss() = bell.dismiss()
     fun tare() { scope.launch { val b = _brew.value ?: return@launch; if (b.canTare && scale.tare().also { mark(if (it) "tare" else "tare failed") }) change { if (it.step == b.step) it.tare() else it } } }
     /** One step back, at any time. A finished brew leaves the history again, and its beans go back into the bag. */
     fun back() {
@@ -215,5 +214,5 @@ class BrewHolder(
         val b = _brew.value ?: return
         if (b.step == Step.Done) { if (b.savedId == null) end(b) else clear() } else hold()
     }
-    private companion object { /** Then the boil gives up ringing. */ const val RINGS = 5 * 60_000L }
+    private companion object { const val FORGOTTEN = 60 * 60_000L }
 }

@@ -53,19 +53,22 @@ import kotlin.math.roundToInt
     }
     fun state(target: Int): Heat = when {
         now == null -> Heat.Missing
-        !cooling || reheating -> Heat.Heating
+        !cooling || reheating -> if (target >= BOIL && now >= BOIL) Heat.Ready else Heat.Heating
         now > target -> Heat.Cooling
         target - now >= 2 -> Heat.Under
         else -> Heat.Ready
     }
     /** Still at 100 °C. While it boils the readings fall below that for up to 2 seconds. */
     fun boils(at: Long) = recent.any { it.t >= BOIL && at - it.at < 3000 }
+    /** What it does, in a word. */
+    fun word(target: Int) = when (state(target)) { Heat.Missing -> ""; Heat.Heating -> "heating"; Heat.Cooling -> "cooling"; Heat.Ready -> "ready"; Heat.Under -> "*${target - now!!}°* under" }
     /** What's worth an alert now, and wasn't yet with the reading before, [was]. */
     fun alert(was: Kettle, target: Int): Alert? {
         val s = state(target); val before = was.state(target)
         return when {
             top >= BOIL && was.top < BOIL -> Alert.Boil
-            s == Heat.Ready && before != Heat.Ready && before != Heat.Under -> Alert.Ready
+            // boiling water as the target has rung already
+            target < BOIL && s == Heat.Ready && before != Heat.Ready && before != Heat.Under -> Alert.Ready
             // by the lowest so far: back and forth between two degrees is one alert
             s == Heat.Cooling && low <= target + 1 && was.low > target + 1 -> Alert.Near
             else -> null
@@ -100,6 +103,8 @@ enum class Alert { Boil, Near, Ready }
 ) {
     /** Something was weighed, so leaving means the brew goes on. */
     val live get() = step != Step.Done && (step > Step.Beans || dose != null || parts.isNotEmpty() || weighing && hold.shown >= 10)
+    /** Needs the scale and the thermometer, also when nobody looks: from the first step on, with nothing weighed yet. */
+    val busy get() = live || step == Step.Beans
     /** Beans on the scale that aren't settled yet, also while a look back at the start screen is taken. */
     private val weighing get() = step == Step.Beans && tared || step == Step.Start && zero == Step.Beans
     val need get() = Water.need(dose ?: 150, profile, extraG)

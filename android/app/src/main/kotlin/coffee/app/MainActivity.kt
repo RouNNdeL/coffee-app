@@ -32,8 +32,8 @@ class MainActivity : ComponentActivity() {
         dress(Look.of(app.looks.name.value)); lifecycleScope.launch { app.looks.name.drop(1).map(Look::of).collect { dress(it); splashScreen.setSplashScreenTheme(it.start) } }
         val k = Kitchen(app.repo, app.holder, app.scale, app.thermometer, app.splitter, app.tea, app.server, app.scope, tags = tags, looks = app.looks, updates = app.updates, ready = ::ready, nfc = { adapter?.isEnabled }, turnOnNfc = { startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) }, camera = { camera() })
         if (saved == null) read(intent)
-        // a pour that ended while the app wasn't on the screen
-        lifecycleScope.launch { app.tea.tea.map { it?.pouring == true }.distinctUntilChanged().drop(1).collect { if (!it && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) rest() } }
+        // tea that doesn't need them any more, while the app wasn't on the screen
+        lifecycleScope.launch { app.tea.tea.map { it?.busy == true }.distinctUntilChanged().drop(1).collect { if (!it && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) rest() } }
         setContent { val n = rememberSaveable(saver = Nav.Saver) { Nav() }; nav = n; androidx.compose.runtime.LaunchedEffect(n) { waiting.forEach(n::go); waiting.clear() }; Shell(k, n) }
     }
     /** What's around the pages: the signs in the phone's bars, and what's seen before the first page is there. */
@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
         when (i.action) {
             NfcAdapter.ACTION_NDEF_DISCOVERED -> tags.send(Scan(TagIo.id(androidx.core.content.IntentCompat.getParcelableArrayExtra(i, NfcAdapter.EXTRA_NDEF_MESSAGES, NdefMessage::class.java)?.firstOrNull() as NdefMessage?), false))
             Intent.ACTION_SEND -> link(i.getStringExtra(Intent.EXTRA_TEXT))?.let { go(Page.New(link = it)) }
-            BREW -> if (app.holder.brew.value?.live == true) go(Page.Flow)
+            BREW -> if (app.holder.brew.value?.busy == true) go(Page.Flow)
             TEA -> go(Page.Scale)
             RATE -> { app.holder.putAway(); go(Page.Brew(i.getLongExtra(Reminder.ID, 0), true)) }
         }
@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
     override fun onPause() { super.onPause(); adapter?.disableReaderMode(this) }
     /** Nothing keeps the scale awake when the app isn't in use. */
     override fun onStop() { super.onStop(); app.server.shown.value = false; if (!isChangingConfigurations) rest() }
-    private fun rest() { if (app.holder.brew.value?.live != true && app.tea.tea.value?.pouring != true) { app.scale.disconnect(); app.thermometer.disconnect() } }
+    private fun rest() { if (app.holder.brew.value?.busy != true && app.tea.tea.value?.busy != true) { app.scale.disconnect(); app.thermometer.disconnect() } }
     override fun onStart() { super.onStart(); app.server.shown.value = true; app.server.retry(); app.scale.need.resume(); app.thermometer.need.resume() }
 
     private fun ready() {

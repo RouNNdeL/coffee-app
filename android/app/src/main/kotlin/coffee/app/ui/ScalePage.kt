@@ -15,10 +15,10 @@ import coffee.core.Button
 import kotlinx.coroutines.delay
 import kotlin.math.*
 
-interface ScaleActions { fun tare(); fun tea(); fun next(); fun start(); fun again(); fun finish(); fun back(); fun time(by: Int); fun connect() }
+interface ScaleActions { fun tare(); fun tea(); fun next(); fun start(); fun again(); fun finish(); fun back(); fun time(by: Int); fun target(by: Int); fun dismiss(); fun connect() }
 fun TeaHolder.actions(connect: () -> Unit) = object : ScaleActions {
     override fun tare() = this@actions.tare(); override fun tea() = open(); override fun next() = this@actions.next(); override fun start() = this@actions.start(); override fun again() = this@actions.again()
-    override fun finish() = this@actions.finish(); override fun back() = this@actions.back(); override fun time(by: Int) = this@actions.time(by); override fun connect() = connect()
+    override fun finish() = this@actions.finish(); override fun back() = this@actions.back(); override fun time(by: Int) = this@actions.time(by); override fun target(by: Int) = this@actions.target(by); override fun dismiss() = this@actions.dismiss(); override fun connect() = connect()
 }
 
 /** The dial: how far it turns per gram, a line every, a number every. Each step keeps its own, so it never zooms while weighing. */
@@ -31,9 +31,10 @@ private val FINE = Triple(9.2, .2, 1.0); private val COARSE = Triple(.72, 5.0, 2
 }
 
 /** The scale by itself, and tea on it. A dial, one large number, one more reading below it. Every part keeps its place on every step. */
-@Composable fun ScalePage(tea: Tea?, hold: Hold, temp: Int?, link: Link, now: () -> Long, on: ScaleActions) = FixedText {
+@Composable fun ScalePage(tea: Tea?, hold: Hold, temp: Int?, link: Link, now: () -> Long, on: ScaleActions, /** The water boils. */ ringing: Boolean = false) = FixedText {
     val linked = link == Link.On; val step = tea?.step; val steep = step == TeaStep.Steep; val runs = tea?.start != null; val left = if (tea != null) teaLeft(tea, now) else 0.0
     val leaves = step == TeaStep.Leaves; val scale = tea.reads(hold, linked); val (g, off, was) = scale
+    val kettle = tea?.takeIf { it.waiting }?.kettle; val degrees = kettle?.now ?: temp; val ready = kettle?.state(tea.target) == Heat.Ready
     val tone = if (leaves) Tone.Leaf else if (step == TeaStep.Water) Tone.Water else Tone.Time
     val ring = if (steep) Ring(max(0.0, left), .48, 10.0, 30.0, bands = listOf(1e4 to Tone.Tea), time = true)
         else (if (leaves) FINE else COARSE).let { (per, tick, label) -> Ring(if (linked) max(0, g) / 10.0 else 0.0, per, tick, label, was?.div(10.0) ?: 0.0, listOfNotNull(was?.div(10.0)), listOf(1e4 to tone), keep = tone) }
@@ -52,10 +53,18 @@ private val FINE = Triple(9.2, .2, 1.0); private val COARSE = Triple(.72, 5.0, 2
                     @Composable fun reading(v: String, u: String, color: Color = C.ink) = T(unit(v, u, .42.em), size, color, W5, font = Digits, height = 1.1, spacing = -.05, lines = 1)
                     if (steep) Unit else if (runs) { Drawn(pictures.step(TeaStep.Steep), R.drawable.ic_clock, size * .62f, C.tea); reading(teaClock(left), "") }
                     else if (was != null) reading(grams(was), "g")
-                    else if (temp != null) { StepPicture(Step.Heat, size * .86f); reading("$temp", "°C", if (step == TeaStep.Water) C.rate else C.ink) }
+                    else if (degrees != null) { StepPicture(Step.Heat, size * .86f); reading("$degrees", "°C", if (ready) C.ready else C.ink) }
                 }
-                pictures.Live({ tea.scene(ring.value, left) }, emptyList(), Modifier.fillMaxWidth().weight(5f).heightIn(max = 190.dp).padding(vertical = 6.dp)); Spacer(Modifier.weight(1f))
-                val row = if (small) 42.dp else 46.dp
+                val row = if (small) 42.dp else 46.dp; val word = if (small) 16 else 18; val above = row + 6.dp
+                Box(Modifier.fillMaxWidth().weight(6f)) {
+                    // with a thermometer it keeps clear of the word and the target on every step, and makes room for the button
+                    Column(if (tea?.probe == true) Modifier.padding(top = (word * 1.3f).dp, bottom = above) else Modifier) { if (ringing) Unit else { pictures.Live({ tea.scene(ring.value, left) }, emptyList(), Modifier.fillMaxWidth().weight(5f).heightIn(max = 190.dp).padding(vertical = 6.dp)); Spacer(Modifier.weight(1f)) } }
+                    if (kettle != null) {
+                        if (was == null && !ringing) T(stars(kettle.word(tea.target)), word, C.quiet, modifier = Modifier.align(Alignment.TopCenter), height = 1.3, lines = 1)
+                        Boils(ringing, small, 0.dp, Modifier.fillMaxSize().padding(bottom = above), on::dismiss)
+                        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp).height(row)) { Stepper("Target", "", "${tea.target} °C", small, on::target) }
+                    }
+                }
                 Box(Modifier.fillMaxWidth().height(row)) { if (tea != null && !tea.due) Stepper("Time", "", clock(tea.wanted.toDouble()), small, on::time) }
                 Row(Modifier.fillMaxWidth().padding(top = if (small) 10.dp else 14.dp), Arrangement.spacedBy(8.dp)) {
                     @Composable fun key(text: String, loud: Boolean, icon: Int? = null, tap: () -> Unit) = Big(text, Modifier.weight(1f), loud, height = if (small) 50.dp else 58.dp, icon = icon, tint = C.leaf, onClick = tap)

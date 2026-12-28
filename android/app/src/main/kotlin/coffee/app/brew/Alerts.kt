@@ -14,7 +14,7 @@ import coffee.core.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 
-/** Keeps the app alive while a brew runs, with one quiet line in the notifications. */
+/** Keeps the app alive while a brew runs, with one quiet line in the notifications: the water's temperature while that's what it waits for. */
 @OptIn(FlowPreview::class)
 class BrewService : Service() {
     private val scope = MainScope()
@@ -22,19 +22,24 @@ class BrewService : Service() {
     override fun onCreate() {
         super.onCreate()
         val holder = app.holder
-        ServiceCompat.startForeground(this, ID, line(holder.brew.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        ServiceCompat.startForeground(this, ID, line(holder.brew.value, holder.ringing.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         scope.launch {
-            holder.brew.map { b -> b?.takeIf { it.live }?.let { it.coffee to it.label(System.currentTimeMillis()) } }.distinctUntilChanged().sample(1000).collect {
-                if (holder.brew.value?.live != true) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } else getSystemService(NotificationManager::class.java).notify(ID, line(holder.brew.value))
+            combine(holder.brew, holder.ringing) { b, boils -> b?.takeIf { it.busy }?.let { listOf(it.coffee, it.label(System.currentTimeMillis()), it.notice(boils), boils) } }.distinctUntilChanged().sample(1000).collect {
+                if (holder.brew.value?.busy != true) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } else getSystemService(NotificationManager::class.java).notify(ID, line(holder.brew.value, holder.ringing.value))
             }
         }
     }
     override fun onStartCommand(i: Intent?, flags: Int, id: Int) = START_STICKY
     override fun onDestroy() { scope.cancel(); super.onDestroy() }
-    private fun line(b: Brew?) = NotificationCompat.Builder(this, Channels.BREW).setSmallIcon(R.drawable.ic_bean).setOngoing(true).setOnlyAlertOnce(true)
-        .setContentTitle(b?.label(System.currentTimeMillis()) ?: getString(R.string.app_name)).setContentText(b?.coffee)
-        .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).setAction(MainActivity.BREW), PendingIntent.FLAG_IMMUTABLE)).build()
+    private fun line(b: Brew?, boils: Boolean) = brewNote(this, b, boils)
     companion object { const val ID = 1 }
+}
+
+/** Waiting for the water it's the temperature, otherwise the step. */
+fun brewNote(c: Context, b: Brew?, boils: Boolean): Notification {
+    val open = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java).setAction(MainActivity.BREW), PendingIntent.FLAG_IMMUTABLE)
+    b?.notice(boils)?.let { return liveNote(c, Channels.BREW, R.drawable.ic_bean, it, open, NotificationCompat.CATEGORY_PROGRESS, taps = if (boils) listOf(DISMISS) else emptyList()) }
+    return NotificationCompat.Builder(c, Channels.BREW).setSmallIcon(R.drawable.ic_bean).setOngoing(true).setOnlyAlertOnce(true).setContentTitle(b?.label(System.currentTimeMillis()) ?: c.getString(R.string.app_name)).setContentText(b?.coffee).setContentIntent(open).build()
 }
 
 /** "Pour, 1:12", "Heat and grind, 96 °C": for the strip and the notification. */
@@ -49,7 +54,7 @@ object Channels {
     fun create(c: Context) = c.getSystemService(NotificationManager::class.java).run { deleteNotificationChannel("ready"); createNotificationChannels(listOf(
         NotificationChannel(BREW, "Running brew", NotificationManager.IMPORTANCE_LOW), NotificationChannel(RATE, "How was it?", NotificationManager.IMPORTANCE_DEFAULT), NotificationChannel(UPDATE, "Updates", NotificationManager.IMPORTANCE_DEFAULT),
         // the bell beeps by itself
-        NotificationChannel(TEA, "Tea timer", NotificationManager.IMPORTANCE_LOW), NotificationChannel(TEA_UP, "Tea is ready", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) })) }
+        NotificationChannel(TEA, "Tea", NotificationManager.IMPORTANCE_LOW), NotificationChannel(TEA_UP, "Tea is ready", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) })) }
 }
 
 /** "How was it?" some minutes after a brew, with the three ratings as buttons. Only the newest brew has one coming. */

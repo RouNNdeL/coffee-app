@@ -214,7 +214,7 @@ class BrewTest {
     }
 
     @Test fun `only a brew with something weighed goes on after leaving`() {
-        assertFalse(fresh.live); assertFalse(fresh.next().on(1824).live); assertTrue(fresh.next().tare().on(80).live); assertTrue(dosed.back().live)
+        assertFalse(fresh.live); assertFalse(fresh.busy); assertTrue(fresh.next().busy); assertFalse(fresh.next().live); assertFalse(dosed.copy(step = Step.Done).busy); assertFalse(fresh.next().on(1824).live); assertTrue(fresh.next().tare().on(80).live); assertTrue(dosed.back().live)
         val start = fresh.next().tare().on(80).back(); assertEquals(Step.Start, start.step); assertTrue(start.live); assertEquals(listOf(10L to 80), start.used()); assertFalse(fresh.next().on(1824).back().live)
     }
 

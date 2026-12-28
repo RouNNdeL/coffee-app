@@ -153,7 +153,7 @@ private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_
     T(stars(w.word), if (small) 18 else 21, C.quiet, modifier = Modifier.alpha(if (ringing) 0f else 1f), height = 1.3)
 }
 /** Fills the room below the temperature. While the water boils there's a button in the middle of it, and of the [word] above that's hidden now. If the room is low it reaches up, and is a little lower itself: nothing moves when it comes and goes, and nothing below is covered. */
-@Composable private fun Boils(ringing: Boolean, small: Boolean, word: Dp, modifier: Modifier, dismiss: () -> Unit) = Box(modifier.fillMaxWidth().layout { m, room ->
+@Composable fun Boils(ringing: Boolean, small: Boolean, word: Dp, modifier: Modifier, dismiss: () -> Unit) = Box(modifier.fillMaxWidth().layout { m, room ->
     val h = room.maxHeight; val up = word.roundToPx(); val p = m.measure(room.copy(minHeight = 0, maxHeight = max(h + up, 40.dp.roundToPx())))
     layout(p.width, h) { p.place(0, min((h - up - p.height) / 2, h - p.height)) }
 }, Alignment.Center) {

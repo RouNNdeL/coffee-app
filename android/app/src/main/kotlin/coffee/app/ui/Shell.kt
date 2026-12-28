@@ -197,9 +197,9 @@ private fun place(depth: Int, p: Page) = "$depth $p"
 /** While a brew runs the scale belongs to it: anything but looking asks first. */
 @Composable private fun ScaleTab(k: Kitchen, link: Link, room: Dp, running: Boolean, ask: () -> Unit) {
     DisposableEffect(k) { k.tea.shown(true); onDispose { k.tea.shown(false) } }; LaunchedEffect(k) { k.ready() }
-    val tea by k.tea.tea.collectAsState(); val hold by k.tea.hold.collectAsState(); val temp by k.thermometer.temp.collectAsState(); if (link == Link.On && tea?.step != TeaStep.Steep) KeepOn()
+    val tea by k.tea.tea.collectAsState(); val hold by k.tea.hold.collectAsState(); val temp by k.thermometer.temp.collectAsState(); val ringing by k.tea.ringing.collectAsState(); if (link == Link.On && tea?.step != TeaStep.Steep) KeepOn()
     val busy by rememberUpdatedState(running); val a = remember(k) { k.tea.actions { k.ready(); k.scale.connect() } }
-    Box(Modifier.padding(bottom = room)) { ScalePage(tea, hold, temp, link, k.now, remember(a) { object : ScaleActions by a { override fun tare() { if (busy) ask() else a.tare() }; override fun tea() { if (busy) ask() else a.tea() }; override fun again() { if (busy) ask() else a.again() } } }) }
+    Box(Modifier.padding(bottom = room)) { ScalePage(tea, hold, temp, link, k.now, remember(a) { object : ScaleActions by a { override fun tare() { if (busy) ask() else a.tare() }; override fun tea() { if (busy) ask() else a.tea() }; override fun again() { if (busy) ask() else a.again() } } }, ringing) }
 }
 
 @Composable private fun FlowPage(k: Kitchen, nav: Nav, lib: Library, link: Link, day: LocalDate) {
