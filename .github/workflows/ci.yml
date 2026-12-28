@@ -40,10 +40,10 @@ jobs:
         with:
           name: reports
           path: android/*/build/reports
-  # the server for the NAS, only what passed everything above
+  # the server for the NAS: only for a version tag, and only what passed everything above
   image:
     needs: android
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -64,9 +64,10 @@ jobs:
           ACTOR: ${{ github.actor }}
         run: |
           image="ghcr.io/${OWNER,,}/coffee-server"
-          version=$(sed -nE 's/.*versionName = "([0-9.]+)".*/\1/p' android/app/build.gradle.kts); test -n "$version"
+          version=$(sed -nE 's/.*versionName = "([0-9.]+)".*/\1/p' android/app/build.gradle.kts)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then echo "::error::the tag is $GITHUB_REF_NAME, the app is $version"; exit 1; fi
           echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
           docker buildx create --use
           docker buildx build --pull --push --platform linux/amd64,linux/arm64 -f server/Dockerfile \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            -t "$image:latest" -t "$image:$version" -t "$image:${GITHUB_SHA::12}" image
+            -t "$image:latest" -t "$image:$version" image

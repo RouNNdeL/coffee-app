@@ -1,7 +1,8 @@
-# Coffee server. See README.md for the two files and the folder it needs, then: docker compose up -d
+# Coffee server. See README.md for the two files and the two folders it needs, then: docker compose up -d
 services:
   coffee:
-    image: ghcr.io/OWNER/coffee-server:latest
+    # latest is the newest version. To stay on one, put the app's version there, such as 0.13.0
+    image: ghcr.io/rounndel/coffee-server:latest
     container_name: coffee
     # who owns ./data, ./app, ./secret and ./gemini.key: see id -u and id -g
     user: "1000:1000"

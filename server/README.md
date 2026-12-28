@@ -2,7 +2,7 @@
 
 Keeps a copy of everything in the app. The phone works without it and sends its data whenever something changed and the server can be reached.
 
-1. Put `compose.yaml` in a folder on the NAS. In it, set `OWNER` to the GitHub name, and `user:` to yours (`id -u`, `id -g`).
+1. Put `compose.yaml` in a folder on the NAS. In it, set `user:` to yours (`id -u`, `id -g`).
 2. In that folder: `mkdir data app`, then `(umask 077; openssl rand -hex 16 > secret; touch gemini.key)`. For Gemini to read pages and bags, put the key from https://aistudio.google.com/api-keys in `gemini.key`.
 3. If the image is private: `docker login ghcr.io` with a token that can only read packages.
 4. `docker compose up -d`. `docker compose logs` says where it listens.
@@ -18,10 +18,12 @@ Keeps a copy of everything in the app. The phone works without it and sends its 
 
 **Going back to an earlier copy:** stop the server, copy the file from `data/older/` over `data/copy.json`, start it again. The app then asks which one to keep.
 
-**Updating:** `docker compose pull && docker compose up -d`. Every push to main that passes the checks makes a new image, tagged `latest`, with the app's version, and with the commit. When the middle number of the version goes up (0.10 to 0.11), update the app and the server together.
+**Updating:** `docker compose pull && docker compose up -d`. App and server have the same version. A tag such as `v0.13.0` makes the image `0.13.0`, which is also `latest`. When the middle number of the version goes up (0.10 to 0.11), update the app and the server together.
 
 **Building it by hand:** `./dev gradle -p android :server:serverJar`, then `docker build -f server/Dockerfile android/server/build/libs`.
 
-## A new version of the app
+## A new version
 
-Build it on the computer with the signing key, then `server/offer.sh <the server's app folder> "What's new"`. The phones ask the next time they're used, and load it from the server. A new phone gets it from the server's page in the browser. When app and server have to change together, change the server first.
+Raise `versionName` and `versionCode` in `android/app/build.gradle.kts`, then tag that change `v` and the version: `jj tag set v0.13.1 -r @`, `jj git push --tag v0.13.1`. GitHub tests it and makes the server's image.
+
+The app for the phones isn't made there. Build it on the computer with the signing key, then `server/offer.sh <the server's app folder> "What's new"`. The phones ask the next time they're used, and load it from the server. A new phone gets it from the server's page in the browser. When app and server have to change together, change the server first.
