@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -42,54 +41,47 @@ type Answer struct {
 // LLM passes questions on to any provider with an OpenAI-compatible chat completions API.
 // The key never leaves the server except to that provider.
 type LLM struct {
-	url     string // without /chat/completions
-	model   string
-	effort  string // reasoning_effort, not sent if empty
-	keyFile string
-	client  *http.Client
-	pause   time.Duration
-	now     func() time.Time
+	url    string // without /chat/completions
+	model  string
+	effort string // reasoning_effort, not sent if empty
+	key    string
+	client *http.Client
+	pause  time.Duration
+	now    func() time.Time
 
 	mu    sync.Mutex
 	asked []time.Time // in the last hour
 }
 
-func NewLLM(url, model, effort, keyFile string) *LLM {
+func NewLLM(url, model, effort, key string) *LLM {
 	return &LLM{
-		url:     strings.TrimSuffix(url, "/"),
-		model:   model,
-		effort:  effort,
-		keyFile: keyFile,
-		client:  &http.Client{Timeout: 40 * time.Second},
-		pause:   2 * time.Second,
-		now:     time.Now,
+		url:    strings.TrimSuffix(url, "/"),
+		model:  model,
+		effort: effort,
+		key:    key,
+		client: &http.Client{Timeout: 40 * time.Second},
+		pause:  2 * time.Second,
+		now:    time.Now,
 	}
 }
 
-// key is read each time, so a new one works without a restart.
-func (l *LLM) key() string {
-	b, _ := os.ReadFile(l.keyFile)
-	return strings.TrimSpace(string(b))
-}
-
-func (l *LLM) Ready() bool { return l.key() != "" }
+func (l *LLM) Ready() bool { return l.key != "" }
 
 // Ask returns the answer, and a note for the log.
 func (l *LLM) Ask(ctx context.Context, q Question) (Answer, string) {
-	key := l.key()
-	if key == "" {
+	if !l.Ready() {
 		return Answer{Trouble: failed}, "no key"
 	}
 	if !l.allowed() {
 		return Answer{Trouble: "Try again later"}, fmt.Sprintf("over %d an hour", hourlyLimit)
 	}
-	status, body, err := l.send(ctx, key, q)
+	status, body, err := l.send(ctx, q)
 	if err == nil && status >= 500 {
 		select {
 		case <-time.After(l.pause):
 		case <-ctx.Done():
 		}
-		status, body, err = l.send(ctx, key, q)
+		status, body, err = l.send(ctx, q)
 	}
 	if err != nil {
 		return Answer{Trouble: failed}, err.Error()
@@ -120,7 +112,7 @@ type message struct {
 	Content string `json:"content"`
 }
 
-func (l *LLM) send(ctx context.Context, key string, q Question) (int, []byte, error) {
+func (l *LLM) send(ctx context.Context, q Question) (int, []byte, error) {
 	ask := map[string]any{
 		"model":    l.model,
 		"messages": []message{{"system", q.System}, {"user", q.Input}},
@@ -141,7 +133,7 @@ func (l *LLM) send(ctx context.Context, key string, q Question) (int, []byte, er
 		return 0, nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+key)
+	req.Header.Set("Authorization", "Bearer "+l.key)
 	res, err := l.client.Do(req)
 	if err != nil {
 		return 0, nil, err

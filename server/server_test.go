@@ -165,18 +165,11 @@ func TestNothingWithoutTheSecret(t *testing.T) {
 	}
 }
 
-func TestReadSecret(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "secret")
-	for content, ok := range map[string]bool{"0123456789abcdef\n": true, "": false, "short": false, "0123456789 abcdef": false, "żółć0123456789abcdef": false} {
-		if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
-			t.Fatal(err)
+func TestCheckSecret(t *testing.T) {
+	for s, ok := range map[string]bool{testSecret: true, "": false, "short": false, "correct horse battery": false, testSecret + "\n": false, "zażółć-gęślą-jaźń": false} {
+		if err := checkSecret(s); (err == nil) != ok {
+			t.Errorf("%q: %v", s, err)
 		}
-		if s, err := readSecret(file); (err == nil) != ok || ok && s != strings.TrimSpace(content) {
-			t.Errorf("%q: %q, %v", content, s, err)
-		}
-	}
-	if _, err := readSecret(file + "x"); err == nil {
-		t.Error("there's no such file")
 	}
 }
 

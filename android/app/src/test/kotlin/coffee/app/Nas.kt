@@ -12,8 +12,8 @@ import java.util.concurrent.TimeUnit
 class Nas(private val dir: File, port: Int = 0, app: File = File(dir, "app"), model: String? = null, bank: String? = null) : AutoCloseable {
     private val process: Process; val port: Int; val address get() = "127.0.0.1:$port"; private val http = HttpClient.newHttpClient()
     init {
-        dir.mkdirs(); val secret = File(dir, "secret").apply { writeText(SECRET) }; val key = File(dir, "llm.key").apply { if (model != null) writeText("key") }
-        process = ProcessBuilder(System.getProperty("coffee.server")).redirectErrorStream(true).apply { environment() += mapOf("DATA" to "$dir", "APP" to "$app", "PORT" to "$port", "SECRET_FILE" to "$secret", "LLM_KEY_FILE" to "$key", "LLM_URL" to model.orEmpty(), "RATES_URL" to bank.orEmpty()) }.start()
+        dir.mkdirs()
+        process = ProcessBuilder(System.getProperty("coffee.server")).redirectErrorStream(true).apply { environment() += mapOf("DATA" to "$dir", "APP" to "$app", "PORT" to "$port", "SECRET" to SECRET, "LLM_API_KEY" to if (model != null) "key" else "", "LLM_URL" to model.orEmpty(), "RATES_URL" to bank.orEmpty()) }.start()
         val said = process.inputStream.bufferedReader(); val first = said.readLine(); this.port = Regex("Listening on port (\\d+)").find(first.orEmpty())?.groupValues?.get(1)?.toInt() ?: error("The server says: $first")
         // it stops if nobody listens
         Thread { runCatching { said.forEachLine { } } }.apply { isDaemon = true }.start()

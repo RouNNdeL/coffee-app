@@ -7,7 +7,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"log"
 	"net"
 	"net/http"
@@ -26,9 +25,8 @@ func main() {
 }
 
 func run() error {
-	secretFile := cmp.Or(os.Getenv("SECRET_FILE"), "secret")
-	secret, err := readSecret(secretFile)
-	if err != nil {
+	secret := os.Getenv("SECRET")
+	if err := checkSecret(secret); err != nil {
 		return err
 	}
 	dataDir := cmp.Or(os.Getenv("DATA"), "data")
@@ -36,7 +34,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	llm := NewLLM(cmp.Or(os.Getenv("LLM_URL"), defaultLLM), cmp.Or(os.Getenv("LLM_MODEL"), defaultModel), os.Getenv("LLM_EFFORT"), cmp.Or(os.Getenv("LLM_KEY_FILE"), "llm.key"))
+	llm := NewLLM(cmp.Or(os.Getenv("LLM_URL"), defaultLLM), cmp.Or(os.Getenv("LLM_MODEL"), defaultModel), os.Getenv("LLM_EFFORT"), os.Getenv("LLM_API_KEY"))
 	rates := NewRates()
 	rates.url = cmp.Or(os.Getenv("RATES_URL"), rates.url)
 
@@ -71,16 +69,10 @@ func run() error {
 	return <-stopped
 }
 
-// readSecret returns what's in the file, if it's long enough not to be guessed.
-func readSecret(path string) (string, error) {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return "", fmt.Errorf("no secret: %w", err)
+// checkSecret makes sure that it can't be guessed, and that a header can carry it.
+func checkSecret(s string) error {
+	if len(s) < 16 || strings.ContainsFunc(s, func(r rune) bool { return r <= ' ' || r > '~' }) {
+		return errors.New("SECRET has to be at least 16 letters and digits. To make one: openssl rand -hex 16")
 	}
-	s := strings.TrimSpace(string(b))
-	printable := !strings.ContainsFunc(s, func(r rune) bool { return r <= ' ' || r > '~' })
-	if len(s) < 16 || !printable {
-		return "", fmt.Errorf("the secret in %s has to be alone in that file, at least 16 letters and digits. To make one: openssl rand -hex 16", path)
-	}
-	return s, nil
+	return nil
 }

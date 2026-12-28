@@ -6,7 +6,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags=
 
 FROM alpine:3.25
 COPY --from=build /coffee-server /coffee-server
-ENV DATA=/data APP=/app SECRET_FILE=/run/secrets/secret LLM_KEY_FILE=/run/secrets/llm
+ENV DATA=/data APP=/app
 EXPOSE 8420
 VOLUME /data
 USER 1000:1000

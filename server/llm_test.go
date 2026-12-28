@@ -5,8 +5,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -50,12 +48,8 @@ func testLLM(t *testing.T) (*LLM, *provider, *clock) {
 	fake := &provider{}
 	srv := httptest.NewServer(fake)
 	t.Cleanup(srv.Close)
-	key := filepath.Join(t.TempDir(), "llm.key")
-	if err := os.WriteFile(key, []byte("the-key\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	c := &clock{time.Now()}
-	l := NewLLM(srv.URL+"/v1/", defaultModel, "low", key)
+	l := NewLLM(srv.URL+"/v1/", defaultModel, "low", "the-key")
 	l.pause, l.now = time.Millisecond, c.now
 	return l, fake, c
 }
@@ -131,9 +125,7 @@ func TestTriesAgainWhenTheModelIsBusy(t *testing.T) {
 
 func TestWithoutAKeyNothingIsSent(t *testing.T) {
 	l, fake, _ := testLLM(t)
-	if err := os.WriteFile(l.keyFile, []byte("\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	l.key = ""
 	if a, _ := l.Ask(t.Context(), question); a.Trouble != failed || len(fake.asked) != 0 || l.Ready() {
 		t.Errorf("got %+v", a)
 	}

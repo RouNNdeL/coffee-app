@@ -12,7 +12,7 @@ keystore.properties
 # browser test leftovers
 .playwright-mcp/
 gemini.key
-llm.key
+.env
 secret
 /server/app/
 /server/data/

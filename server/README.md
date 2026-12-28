@@ -3,14 +3,22 @@
 A small Go program without dependencies. Keeps a copy of everything in the app. The phone works without it and sends its data whenever something changed and the server can be reached.
 
 1. Put `compose.yaml` in a folder on the NAS. In it, set `user:` to yours (`id -u`, `id -g`).
-2. In that folder: `mkdir data app`, then `(umask 077; openssl rand -hex 16 > secret; touch llm.key)`. To have a model read web pages and bags, put its API key in `llm.key`. `compose.yaml` is set up for Gemini (keys: https://aistudio.google.com/api-keys); any other provider or local model with an OpenAI-compatible API works too, with its address and model name in `LLM_URL` and `LLM_MODEL`. One without a key still needs something in the file.
-3. If the image is private: `docker login ghcr.io` with a token that can only read packages.
-4. `docker compose up -d`. `docker compose logs` says where it listens.
-5. In the app: Settings, Server, enter `<nas>:8420`, then the secret (`cat secret`). In a browser it's the password; the name can be anything.
+2. In that folder: `mkdir data app`, and a file `.env` (`chmod 600 .env`) with:
+
+   ```
+   # the phones' password for the server, at least 16 letters and digits: openssl rand -hex 16
+   SECRET=
+   # optional, for reading web pages and photos of bags
+   LLM_API_KEY=
+   ```
+
+   `compose.yaml` is set up for Gemini (keys: https://aistudio.google.com/api-keys). Any other provider or local model with an OpenAI-compatible API works too, with its address and model name in `LLM_URL` and `LLM_MODEL`. For one that needs no key, put any word there.
+3. `docker compose up -d`. `docker compose logs` says where it listens.
+4. In the app: Settings, Server, enter `<nas>:8420`, then the secret. In a browser it's the password; the name can be anything.
 
 **Several phones:** each phone puts its changes and the others' together. The server only makes sure that a copy is replaced by a phone that knows it, and otherwise refuses with 409, so nothing is overwritten unseen.
 
-**The secret** is all that protects the data, and the server doesn't start without one. Over plain http it can be read on the way, so don't open the port to the internet: use the VPN, or put https in front and enter the full `https://` address. A new secret: change the file, `docker compose restart`, and enter it on every phone.
+**The secret** is all that protects the data, and the server doesn't start without one. Over plain http it can be read on the way, so don't open the port to the internet: use the VPN, or put https in front and enter the full `https://` address. A new secret: change `.env`, `docker compose up -d`, and enter it on every phone.
 
 **Data:** `data/copy.json` is the newest copy, `data/older/` holds the earlier ones (the last 20, one a day for a month, one a month for good). Backing up `data` backs up everything.
 
@@ -26,7 +34,7 @@ A small Go program without dependencies. Keeps a copy of everything in the app. 
 
 ## A new version
 
-Raise `versionName` and `versionCode` in `android/app/build.gradle.kts`, then tag that change `v` and the version: `jj tag set v0.15.1 -r @`, `jj git push --tag v0.15.1`. GitHub tests it, makes the server's image, and puts the app on the tag's release page.
+Raise `versionName` and `versionCode` in `android/app/build.gradle.kts`, then tag that change `v` and the version: `jj tag set v0.15.2 -r @`, `jj git push --tag v0.15.2`. GitHub tests it, makes the server's image, and puts the app on the tag's release page.
 
 Phones only take an update signed with the key they already know. Its path and password are in `~/.gradle/gradle.properties` as `signingKey` and `signingPassword`; GitHub has both as the repository secrets `SIGNING_KEY` (the file in base64) and `SIGNING_PASSWORD`. Keep a copy of both somewhere safe.
 
