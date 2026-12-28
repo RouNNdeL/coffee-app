@@ -12,11 +12,17 @@ android {
         applicationId = "coffee.dial"
         minSdk = 31; targetSdk = 36
         // until 1.0: the middle number goes up when something breaks (the app is emptied, or app and server have to change together), the last one for everything else
-        versionCode = 58; versionName = "0.13.0"
+        versionCode = 59; versionName = "0.14.0"
         ndk { abiFilters += "arm64-v8a" }
     }
-    // runs much smoother than the debug build; signed with ~/.android/debug.keystore, which GitHub has as a secret: a phone only takes updates with the same key
-    buildTypes { release { signingConfig = signingConfigs.getByName("debug"); isMinifyEnabled = false } }
+    // the key and its password are in ~/.gradle/gradle.properties, on GitHub in secrets. Without them the release build isn't signed
+    signingConfigs {
+        create("release") {
+            providers.gradleProperty("signingKey").orNull?.let { storeFile = file(it) }
+            storePassword = providers.gradleProperty("signingPassword").orNull; keyAlias = "coffee"; keyPassword = storePassword
+        }
+    }
+    buildTypes { release { signingConfig = signingConfigs.getByName("release").takeIf { it.storeFile != null }; isMinifyEnabled = false } }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
     // stored compressed: the camera's reader would make the file twice as large

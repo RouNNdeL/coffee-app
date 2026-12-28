@@ -20,6 +20,8 @@
         packages = [ pkgs.jdk21 pkgs.gradle_9 sdk ];
         JAVA_HOME = pkgs.jdk21.home;
         ANDROID_HOME = "${sdk}/libexec/android-sdk";
+        # GitHub's machines have an SDK of their own, and Gradle takes only one
+        shellHook = "unset ANDROID_SDK_ROOT";
       };
     };
 }
