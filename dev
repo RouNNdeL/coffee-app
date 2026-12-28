@@ -1,5 +1,0 @@
-#!/bin/sh
-# Runs a command with the project's tools, for example: ./dev gradle -p android :core:test
-# Same as "nix develop -c ...", but keeps the tools from being removed by nix-collect-garbage.
-root=$(dirname "$(readlink -f "$0")")
-exec nix develop "$root" --profile "$HOME/.local/state/coffee-app-tools" -c "$@"

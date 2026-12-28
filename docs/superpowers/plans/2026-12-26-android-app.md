@@ -6,7 +6,7 @@
 
 **Architecture:** All rules live in `core`, a plain Kotlin module without Android, so they are tested in seconds and against the recording of the real scale. `app` holds storage (Room), Bluetooth, NFC, notifications and the Compose screens. A running brew is one object owned by the process, kept alive by a foreground service and written to disk after every step, so it survives leaving the app and the app being closed.
 
-**Tech stack:** Kotlin 2.5.0, AGP 9.5.3, Gradle 9.9.4, Compose BOM 2026.12.00, Room 2.8.5 (KSP 2.3.16), kotlinx-serialization 1.13.0, JUnit 4, Robolectric 4.18.1. JDK 21, Gradle and the Android SDK come from `flake.nix` (`./dev <command>`).
+**Tech stack:** Kotlin 2.5.0, AGP 9.5.3, Gradle 9.9.4, Compose BOM 2026.12.00, Room 2.8.5 (KSP 2.3.16), kotlinx-serialization 1.13.0, JUnit 4, Robolectric 4.18.1. JDK 21, Gradle and the Android SDK come from `flake.nix` (`nix develop -c <command>`).
 
 **Spec:** `docs/requirements.md` (6b wins where texts differ) and the mockup `docs/mockups/coffee-screens.html`, which fixes looks, sizes, colours and wording.
 
@@ -65,7 +65,7 @@ android/
 - `object Thermo { fun setup():List<ByteArray>; fun battery():ByteArray; fun temps(b:ByteArray):List<Int?>; fun batteryPercent(b:ByteArray):Int? }`
 
 - [x] Tests: `tare()` equals `a5 5a 03 0d 00 02 00 00 7b fc`; `read(5)` equals `a5 5a 02 05 00 00 5a 51`; two frames in one notification both parse; a cut-off frame is ignored; `a55a01010009000004ce00000000000000` gives weight 1230; `ff ff fb 32` gives -1230; `allowed` is false for power off `0B`, factory reset `19`, forget pairing `1A`, disconnect `1C`, rename `0C`, any OTA bytes, dose 0.9 g and 100.1 g, mode `02 04`. Thermometer: 12 bytes, `FFF6` is null.
-- [x] Implement, then `./dev gradle -p android :core:test` passes.
+- [x] Implement, then `nix develop -c gradle -p android :core:test` passes.
 
 ### Task 2: Units, profile, water, bags, starting values
 

@@ -20,7 +20,7 @@ Keeps a copy of everything in the app. The phone works without it and sends its 
 
 **Updating:** `docker compose pull && docker compose up -d`. App and server have the same version. A tag such as `v0.13.0` makes the image `0.13.0`, which is also `latest`. When the middle number of the version goes up (0.10 to 0.11), update the app and the server together.
 
-**Building it by hand:** `./dev gradle -p android :server:serverJar`, then `docker build -f server/Dockerfile android/server/build/libs`.
+**Building it by hand:** `nix develop -c gradle -p android :server:serverJar`, then `docker build -f server/Dockerfile android/server/build/libs`.
 
 ## A new version
 
