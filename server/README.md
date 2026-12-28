@@ -2,17 +2,8 @@
 
 A small Go program without dependencies. Keeps a copy of everything in the app. The phone works without it and sends its data whenever something changed and the server can be reached.
 
-1. Put `compose.yaml` in a folder on the NAS. In it, set `user:` to yours (`id -u`, `id -g`).
-2. In that folder: `mkdir data app`, and a file `.env` (`chmod 600 .env`) with:
-
-   ```
-   # the phones' password for the server, at least 16 letters and digits: openssl rand -hex 16
-   SECRET=
-   # optional, for reading web pages and photos of bags
-   LLM_API_KEY=
-   ```
-
-   `compose.yaml` is set up for Gemini (keys: https://aistudio.google.com/api-keys). Any other provider or local model with an OpenAI-compatible API works too, with its address and model name in `LLM_URL` and `LLM_MODEL`. For one that needs no key, put any word there.
+1. Put `compose.yaml` and `.env.example` in a folder on the NAS, the second one as `.env` (`chmod 600 .env`). In `compose.yaml`, set `user:` to yours (`id -u`, `id -g`).
+2. In that folder: `mkdir data app`, and fill in `.env`. `compose.yaml` is set up for Gemini. Any other provider or local model with an OpenAI-compatible API works too, with its address and model name in `LLM_URL` and `LLM_MODEL`. For one that needs no key, put any word there.
 3. `docker compose up -d`. `docker compose logs` says where it listens.
 4. In the app: Settings, Server, enter `<nas>:8420`, then the secret. In a browser it's the password; the name can be anything.
 
