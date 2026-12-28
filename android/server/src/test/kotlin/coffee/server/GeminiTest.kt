@@ -23,7 +23,7 @@ class GeminiTest {
         answers += fine("Name" to "Kenya Kaguyu", "Region" to "Kirinyaga", "Farm" to "Somewhere else", "Taste" to "", "Variety" to "SL28, Kaguyu Dwarf", "Extra" to "x"); val (a, note) = g.read(ask)
         assertEquals(mapOf(Info.Name to "Kenya Kaguyu", Info.Region to "Kirinyaga", Info.Variety to "SL28"), a.found); assertEquals("", a.trouble); assertTrue(note, "Farm Somewhere" in note && "900" in note && "not on the list: Kaguyu Dwarf" in note && "secret" !in note)
         val b = got.single(); assertEquals("secret", keys.single()); assertEquals("gemini-3-flash-preview", b["model"]!!.jsonPrimitive.content); assertEquals("nothing is kept at Google's for later", false, b["store"]!!.jsonPrimitive.boolean); assertTrue(b["input"]!!.jsonPrimitive.content.let { "Kirinyaga" in it && "Roasted 14.12.2026" in it && "HAYB Coffee" in it })
-        val schema = b["response_format"]!!.jsonObject["schema"]!!.jsonObject["properties"]!!.jsonObject; assertEquals("it chooses from the app's list", listOf("") + TasteGroup.titles, schema["MainTaste"]!!.jsonObject["properties"]!!.jsonObject["value"]!!.jsonObject["enum"]!!.jsonArray.map { it.jsonPrimitive.content })
+        val schema = b["response_format"]!!.jsonObject["schema"]!!.jsonObject["properties"]!!.jsonObject; assertEquals("it chooses from the app's list", listOf("") + TasteGroup.titles, schema["MainTaste"]!!.jsonObject["properties"]!!.jsonObject["value"]!!.jsonObject["items"]!!.jsonObject["enum"]!!.jsonArray.map { it.jsonPrimitive.content })
         assertEquals(Info.entries.map { it.name }.toSet(), b["response_format"]!!.jsonObject["schema"]!!.jsonObject["properties"]!!.jsonObject.keys)
     }
     @Test fun `a list of numbers is a range`() {

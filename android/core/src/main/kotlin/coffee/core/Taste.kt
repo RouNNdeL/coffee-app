@@ -1,17 +1,22 @@
 package coffee.core
 
-/** What a coffee mainly tastes of: one of these, chosen by whoever reads all its notes, the model or a person. Each has its own colour on the first page. [covers]: what belongs to it. */
-enum class TasteGroup(val title: String, val covers: String) {
-    Chocolate("Chocolate and nuts", "chocolate, cocoa, nuts, praline"),
-    Flowers("Flowers", "jasmine, rose, hibiscus, orange blossom, floral"),
-    Tea("Tea and herbs", "black or green tea, earl grey, mint, sage"),
-    Caramel("Caramel and sweets", "caramel, honey, brown sugar, vanilla, pastry with cinnamon"),
-    Citrus("Citrus", "lemon, lime, orange, grapefruit, mandarin"),
-    DarkFruit("Dark fruit", "blackcurrant, blueberry, blackberry, plum, dark grapes, raisins"),
-    RedFruit("Red fruit", "raspberry, strawberry, cherry, cranberry, redcurrant"),
-    Other("Other", "every other fruit, like peach, apple, mango or melon, and whatever fits nowhere else");
+/** What a coffee mainly tastes of: a group of the SCA's Coffee Taster's Flavor Wheel (2016), named as it is there. Its inner ring, with the four parts of Fruity instead of Fruity. Each has its own colour on the first page. [notes]: what the wheel has in it, for the model. */
+enum class TasteGroup(val title: String, val notes: String) {
+    Floral("Floral", "black tea, chamomile, rose, jasmine"),
+    Berry("Berry", "blackberry, raspberry, blueberry, strawberry"),
+    DriedFruit("Dried fruit", "raisin, prune"),
+    OtherFruit("Other fruit", "coconut, cherry, pomegranate, pineapple, grape, apple, peach, pear"),
+    Citrus("Citrus fruit", "grapefruit, orange, lemon, lime"),
+    Sour("Sour/Fermented", "sour aromatics, acetic, butyric, isovaleric, citric and malic acid, winey, whiskey, fermented, overripe"),
+    Green("Green/Vegetative", "olive oil, raw, under-ripe, peapod, fresh, dark green, vegetative, hay-like, herb-like, beany"),
+    Roasted("Roasted", "pipe tobacco, tobacco, acrid, ashy, smoky, brown roast, grain, malt"),
+    Spices("Spices", "pungent, pepper, anise, nutmeg, cinnamon, clove"),
+    Nutty("Nutty/Cocoa", "peanuts, hazelnut, almond, chocolate, dark chocolate"),
+    Sweet("Sweet", "molasses, maple syrup, caramelized, honey, vanilla, overall sweet, sweet aromatics"),
+    Other("Other", "stale, cardboard, papery, woody, musty, animalic, bitter, salty, medicinal, petroleum, skunky, rubber");
     companion object {
         val titles = entries.map { it.title }
+        /** The group of each note, in their order: the one most of them are in. If it's a tie, the one that comes first. */ fun most(titles: String) = titles.split(',').mapNotNull(::of).groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
         fun of(title: String) = plain(title.trim()).let { t -> entries.find { plain(it.title) == t } }
     }
 }

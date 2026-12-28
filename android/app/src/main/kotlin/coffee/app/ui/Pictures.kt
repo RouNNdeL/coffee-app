@@ -44,7 +44,7 @@ interface Pictures {
     fun step(s: TeaStep): Painter? = null
 
     /** The look itself, small, where one is chosen. */
-    @Composable fun Sample() = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) { listOf(TasteGroup.DarkFruit, TasteGroup.RedFruit, TasteGroup.Tea).forEach { Box(Modifier.fillMaxWidth().height(17.dp).background(C.tastes.getValue(it), corner(5))) } }
+    @Composable fun Sample() = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) { listOf(TasteGroup.DriedFruit, TasteGroup.Berry, TasteGroup.Green).forEach { Box(Modifier.fillMaxWidth().height(17.dp).background(C.tastes.getValue(it), corner(5))) } }
 }
 object PlainPictures : Pictures
 

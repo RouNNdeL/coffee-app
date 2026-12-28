@@ -11,9 +11,11 @@ internal val INK = Color(0xFF4A1730); internal val COFFEE = Color(0xFF8A4B2A); i
 private val PINK = Color(0xFFFFD6E4); private val BERRY = Color(0xFFD42A66); private val QUIET = Color(0xFF8A4A66); private val BLUE = Color(0xFF2262A0); private val WHITE = Color.White
 /** Every card and what's written on it. */
 private val CARDS = mapOf<TasteGroup?, Pair<Color, Color>>(
-    TasteGroup.Chocolate to (Color(0xFFEFC39A) to Color(0xFF4B2308)), TasteGroup.Flowers to (Color(0xFFFFB3DA) to Color(0xFF560B3A)), TasteGroup.Tea to (Color(0xFFB9E6C2) to Color(0xFF0E3B1E)),
-    TasteGroup.Caramel to (Color(0xFFFFD08A) to Color(0xFF4A2600)), TasteGroup.Citrus to (Color(0xFFDDF0A4) to Color(0xFF33400A)), TasteGroup.DarkFruit to (Color(0xFFCDB2FF) to Color(0xFF331560)),
-    TasteGroup.RedFruit to (Color(0xFFFF9CB0) to Color(0xFF560B22)), TasteGroup.Other to (Color(0xFFFFC49A) to Color(0xFF4A1C00)), null to (Color(0xFFFFE7A3) to INK))
+    TasteGroup.Nutty to (Color(0xFFEFC39A) to Color(0xFF4B2308)), TasteGroup.Floral to (Color(0xFFFFB3DA) to Color(0xFF560B3A)), TasteGroup.Green to (Color(0xFFB9E6C2) to Color(0xFF0E3B1E)),
+    TasteGroup.Sweet to (Color(0xFFFFD08A) to Color(0xFF4A2600)), TasteGroup.Citrus to (Color(0xFFDDF0A4) to Color(0xFF33400A)), TasteGroup.DriedFruit to (Color(0xFFCDB2FF) to Color(0xFF331560)),
+    TasteGroup.Berry to (Color(0xFFFF9CB0) to Color(0xFF560B22)), TasteGroup.OtherFruit to (Color(0xFFFFC49A) to Color(0xFF4A1C00)),
+    TasteGroup.Sour to (Color(0xFFC3C8FF) to Color(0xFF1E2160)), TasteGroup.Roasted to (Color(0xFFDBBBAA) to Color(0xFF3F1D10)), TasteGroup.Spices to (Color(0xFFFFB29B) to Color(0xFF551B0A)),
+    TasteGroup.Other to (Color(0xFFAEE3EA) to Color(0xFF0B3A44)), null to (Color(0xFFFFE7A3) to INK))
 internal val MUG = Palette(
     black = PINK, ink = INK, dark = WHITE, darkSoft = PINK, button = BERRY, mut = QUIET, soft = Color(0xFF7A3B57), faint = QUIET, off = Color(0xFF9A6079), dim = Color(0xFFA8748B), ghost = Color(0xFFF1A9C2),
     tile = WHITE, line = Color(0xFFF2A3BF), chosen = Color(0xFFFFC2D4), press = Color(0xFFFFBBD0), held = Color(0xFFFFE0EA), inner = Color(0xFFFFEAF1), key = Color(0xFFFFBCD1), hair = Color(0xFFF8C9D9), seam = Color(0xFFFFE6EE), edge = Color(0xFFDD8AA7),

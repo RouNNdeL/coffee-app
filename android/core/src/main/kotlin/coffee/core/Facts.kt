@@ -101,7 +101,7 @@ object Facts {
     /** [s] the way it's kept, or null if it can't be that. Several varieties or tastes stand with commas between them. */
     fun fix(i: Info, s: String, country: String = ""): String? = when (i) {
         Info.Country -> country(s); Info.Process -> process(s); Info.RoastedFor -> roast(s); Info.Variety -> varieties(s).joinToString().ifEmpty { null }; Info.Region -> region(s, country)
-        Info.Altitude -> altitude(s); Info.Score -> score(s); Info.Harvest -> harvest(s); Info.Taste -> Label.tidyList(s).ifBlank { null }; Info.MainTaste -> TasteGroup.of(s)?.title; Info.Weight -> s.trim().toIntOrNull()?.takeIf { it in 50..3000 }?.toString()
+        Info.Altitude -> altitude(s); Info.Score -> score(s); Info.Harvest -> harvest(s); Info.Taste -> Label.tidyList(s).ifBlank { null }; Info.MainTaste -> TasteGroup.most(s)?.title; Info.Weight -> s.trim().toIntOrNull()?.takeIf { it in 50..3000 }?.toString()
         Info.Price -> Money.read(s); Info.Date -> runCatching { java.time.LocalDate.parse(s.trim()).toString() }.getOrNull(); Info.Decaf -> s.trim().ifEmpty { null }?.let { "Decaf" }; Info.Name, Info.Farm, Info.Roaster -> Label.tidy(s).ifBlank { null }
     }
     /** For people: metres and money with their unit. */

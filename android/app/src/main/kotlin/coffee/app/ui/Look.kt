@@ -66,8 +66,8 @@ private val PLAIN = Palette(
     dial = DialColors(Color(0xFF151516), Color(0xFF38383B), Color(0xFF3D3D41), Color(0xFFC9C7C4), Color(0xFF6B696D), Color(0xFFA3A19E), Color.White, mapOf(
         Tone.Cup to Color(0xFF6B696D), Tone.Beans to Color(0xFFB8794A), Tone.Grounds to Color(0xFF7D4E30), Tone.Concentrate to Color(0xFF2457C5), Tone.Water to Color(0xFF79B8FF),
         Tone.Coffee to Color(0xFFCF6A34), Tone.Time to Color(0xFFF4F3F1), Tone.Over to Color(0xFFE5484D), Tone.Leaf to Color(0xFF8FB661), Tone.Tea to Color(0xFFC9853A)), fade = Color(0xFF151515)),
-    tastes = mapOf(TasteGroup.Chocolate to Color(0xFF6B4027), TasteGroup.Flowers to Color(0xFFA33A6E), TasteGroup.Tea to Color(0xFF2C6A50), TasteGroup.Caramel to Color(0xFF8F5A14), TasteGroup.Citrus to Color(0xFF6C6A10),
-        TasteGroup.DarkFruit to Color(0xFF5B2E6E), TasteGroup.RedFruit to Color(0xFF9C1F36), TasteGroup.Other to Color(0xFFB3500F), null to Color(0xFF4A4A50)),
+    tastes = mapOf(TasteGroup.Floral to Color(0xFFA33A6E), TasteGroup.Berry to Color(0xFF9C1F36), TasteGroup.DriedFruit to Color(0xFF5B2E6E), TasteGroup.OtherFruit to Color(0xFFB3500F), TasteGroup.Citrus to Color(0xFF6C6A10), TasteGroup.Sour to Color(0xFF44468C),
+        TasteGroup.Green to Color(0xFF2C6A50), TasteGroup.Roasted to Color(0xFF3E302A), TasteGroup.Spices to Color(0xFF8A3A22), TasteGroup.Nutty to Color(0xFF6B4027), TasteGroup.Sweet to Color(0xFF8F5A14), TasteGroup.Other to Color(0xFF2B6173), null to Color(0xFF4A4A50)),
 )
 
 /** The looks to choose from. */

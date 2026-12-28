@@ -30,7 +30,7 @@ object DaySerializer : KSerializer<LocalDate> {
 ) {
     val blank get() = coffees.isEmpty() && brews.isEmpty()
     companion object {
-    const val FORMAT = 7
+    const val FORMAT = 8
     /** What this version of the app can use. */
     fun read(text: String): Copy = json.decodeFromString(serializer(), text).also { require(it.format in 5..FORMAT) { "another version" } }
 } }

@@ -37,7 +37,7 @@ class RepoTest {
         c.deleteDatabase("old.db"); Unit
     }
     @Test fun `only a copy from this version is read`() { val c = Copy(coffees = listOf(Coffee(4, "Kenya")), purchases = listOf(Purchase(2, 4, 2500, 3, day, shop = "Kofio")), bags = emptyList(), brews = emptyList(), draws = emptyList(), profiles = emptyList(), words = TasteWord.PRESETS, settings = emptyList()); val s = json.encodeToString(Copy.serializer(), c); assertEquals(c, Copy.read(s))
-        listOf("[]", "{}", "{\"format\":1}", "x", s.replace("\"format\":7", "\"format\":4"), s.replace("\"format\":7", "\"format\":8")).forEach { try { Copy.read(it); fail(it) } catch (_: IllegalArgumentException) { } }
+        listOf("[]", "{}", "{\"format\":1}", "x", s.replace("\"format\":8", "\"format\":4"), s.replace("\"format\":8", "\"format\":9")).forEach { try { Copy.read(it); fail(it) } catch (_: IllegalArgumentException) { } }
     }
     @Test fun `someone else's brews, and joining one`() = run { repo.prepare(); val c = kenya(); val b = bagOf(c).id; val own = repo.save(brew(c, b)); repo.rate(own.id, Rating.OK); repo.belongsTo("Ola"); repo.belongsTo("Maja")
         val m = lib { it.name(it.who) == "Maja" }; assertEquals("what was there is the first one's", 0, m.brews.size); assertEquals(1, m.others.size); assertEquals(1, m.all.size)

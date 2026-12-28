@@ -195,9 +195,9 @@ class ShellTest {
         c.runOnIdle { nav.go(Page.New(link = shopPage.url)) }; until("opened") { opened == shopPage.url }; c.runOnIdle { shop(shopPage) }; see("Couldn't read it"); c.picture("app/47-trouble"); assertEquals("not again by itself", 1, asked.get()); works = true; tap("Try again"); see("Kirinyaga")
         c.runOnIdle { shop(web("https://northpier.example/peru", "Peru Cajamarca", "North Pier", "Region", "Cajamarca")) }; see("Peru Cajamarca"); assertTrue(c.onAllNodesWithText("Kirinyaga").fetchSemanticsNodes().isEmpty()); tap("Next"); see("Save"); see("Peru Cajamarca"); assertEquals(3, asked.get())
     } }
-    @Test fun `the main taste is chosen from the list`() { open(Page.One(3), Page.Edit(3)); fun main() = lib.coffee(3)!!.coffee.mainTaste
-        tap("Main taste"); see("Chocolate and nuts"); c.picture("app/30f-main-taste"); tap("Citrus"); until("chosen") { main() == TasteGroup.Citrus }; see("Decaf"); see("Citrus"); c.picture("app/30g-main-taste-chosen")
-        tap("Main taste"); tap("Clear"); until("none") { main() == null }; tap("Red fruit"); until("another") { main() == TasteGroup.RedFruit }; backKey(); see("Split"); assertEquals(TasteGroup.RedFruit, lib.coffee(3)!!.group)
+    @Test fun `the main taste is chosen from the list`() { open(Page.One(3), Page.Edit(3)); fun main() = lib.coffee(3)!!.coffee.wheel
+        tap("Main taste"); see("Nutty/Cocoa"); c.picture("app/30f-main-taste"); tap("Citrus fruit"); until("chosen") { main() == TasteGroup.Citrus }; see("Decaf"); see("Citrus fruit"); c.picture("app/30g-main-taste-chosen")
+        tap("Main taste"); tap("Clear"); until("none") { main() == null }; tap("Berry"); until("another") { main() == TasteGroup.Berry }; backKey(); see("Split"); assertEquals(TasteGroup.Berry, lib.coffee(3)!!.group)
     }
     @Test fun `the model reads the bag along with the camera`() { var q = ""; open(); reads({ q = it; mapOf("Name" to "Ethiopia Guji Shakiso", "Farm" to "North Pier farm", "Roaster" to "North Pier") }) {
         eye = { s -> look = s; FakeBag(LABEL) }; press("New"); repeat(6) { c.runOnIdle { look(lines(LABEL), null) } }; see("14 Dec"); tap("Next"); see("Harvest"); see("North Pier"); see("14 Dec"); see("Heirloom"); assertTrue(q, "NORTH PIER" in q)
@@ -512,11 +512,11 @@ class ShellTest {
         c.mainClock.autoAdvance = true; c.waitForIdle(); return l }
     @Test fun `the page below never shines through one that grows over it`() {
         fun ok(name: String, l: List<Pair<Int, Int>>) { val b = l.map { it.first }; assertTrue("$name $l", b.first() + l.first().second > 100 && b.last() == 0 && b.dropWhile { it == 0 }.zipWithNext().all { (x, y) -> y <= x + 2 } && (l.first().second == 0 || b.all { it < 50 })) }
-        open(); see("Coffees"); c.runOnUiThread { nav.go(Page.One(2)) }; see("Split"); ok("split", seen(card(TasteGroup.RedFruit)) { c.onNodeWithText("Split").performClick() }); backKey(); see("Details")
-        ok("brew", seen(card(TasteGroup.RedFruit)) { c.onNodeWithText("Brew").performClick() }); see("Weigh beans"); holder.leave(); c.runOnUiThread { nav.tab(Page.Coffees); nav.go(Page.One(1)) }; see("Split"); tap("Split")
+        open(); see("Coffees"); c.runOnUiThread { nav.go(Page.One(2)) }; see("Split"); ok("split", seen(card(TasteGroup.Floral)) { c.onNodeWithText("Split").performClick() }); backKey(); see("Details")
+        ok("brew", seen(card(TasteGroup.Floral)) { c.onNodeWithText("Brew").performClick() }); see("Weigh beans"); holder.leave(); c.runOnUiThread { nav.tab(Page.Coffees); nav.go(Page.One(1)) }; see("Split"); tap("Split")
         // it's still open once it has been drawn
         repeat(3) { c.onRoot().captureToImage(); c.mainClock.advanceTimeBy(200); c.waitForIdle() }; c.onNodeWithContentDescription("Split the bag with 148 g").assertIsDisplayed()
-        ok("one of two bags", seen(card(TasteGroup.DarkFruit)) { c.onNodeWithContentDescription("Split the bag with 148 g").performClick() }); assertEquals(Page.Split, nav.page)
+        ok("one of two bags", seen(card(TasteGroup.Berry)) { c.onNodeWithContentDescription("Split the bag with 148 g").performClick() }); assertEquals(Page.Split, nav.page)
     }
     /** Every frame of a change as a picture, only on demand: FRAMES=1. */
     private fun frames(name: String, start: () -> Unit) { c.waitForIdle(); c.mainClock.autoAdvance = false; start()
@@ -546,7 +546,7 @@ class ShellTest {
         way { nav.go(Page.Brew(id)) }; way { nav.back() }
     }
     @Test fun `the weight and the name are there all the way`() {
-        open(); see("Coffees"); val red = card(TasteGroup.RedFruit)
+        open(); see("Coffees"); val red = card(TasteGroup.Floral)
         /** Bright pixels in the top and in the bottom left part of the red card. */
         fun look(): Pair<Int, Int> { val p = c.onRoot().captureToImage().asAndroidBitmap(); val x0 = 56
             fun at(x: Int, y: Int) = p.getPixel(x, y) and 0xFFFFFF
