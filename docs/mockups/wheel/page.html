@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Flavor wheel on Details</title>
+<meta name="claude:search" content="Tappable mock-up of a phone app's coffee details page with a flavor wheel on it. Switch between four designs and five coffees, and tap the tasting notes or the wheel's slices. Black app screen with a coloured ring of twelve taste groups.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/*FONTS*/
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#2a2a2e;color:#f4f3f1;font:16px/1.35 Geist,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:6px}
+nav{width:100%;max-width:560px;padding:6px 12px 8px;display:grid;gap:4px;flex:none}
+nav div{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav button{flex:none;font-size:13px;line-height:28px;padding:0 9px;border-radius:8px;color:#c6c3c4;white-space:nowrap}
+nav button[aria-pressed=true]{background:#f4f3f1;color:#151516;font-weight:500}
+#phone{width:min(412px,100%);flex:1 0 auto;min-height:800px;background:#000;position:relative;overflow:hidden;padding-bottom:26px}
+@media(min-width:480px){#phone{border-radius:30px;margin-bottom:24px;flex:none;min-height:850px}}
+.bar{display:flex;justify-content:space-between;height:58px;align-items:center;padding:0 18px;font-size:17px;font-weight:500}
+main{padding:0 18px}
+h1{font-size:27px;line-height:1.14;font-weight:600;margin:2px 0 4px;letter-spacing:0}
+h2{font-size:22px;line-height:1.2;font-weight:600;margin:30px 0 10px}
+.taste{font-size:17px;line-height:1.3;color:#c2bfc0;margin:0}
+.taste button{border-radius:4px}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:15px 10px;margin:18px 2px 0;padding:0}
+.facts dt{font-size:14px;line-height:19px;color:#a3a1a5}.facts dd{margin:2px 0 0;font-size:17px;line-height:22px}
+.rec{background:#1f1f22;border-radius:16px 16px 0 0;padding:14px 16px 24px;clip-path:polygon(var(--torn))}
+.rec p{margin:0;display:flex;justify-content:space-between;gap:14px;align-items:baseline}
+.rec .a{font-size:15px;color:#c2bfc0;font-weight:500}.rec .a span:last-child{font-weight:400}.rec .b{font-size:18px;font-weight:600;padding-top:9px}.rec .b span{font-weight:500;font-size:19px}.rec small{font-size:14px;color:#aaa8a6;font-weight:400}.rec .c{font-size:15px;color:#aaa8a6}
+svg{display:block;touch-action:manipulation}svg text{font-family:Geist,system-ui,sans-serif}
+.s{cursor:pointer;transition:opacity .2s}
+.stage{position:relative}
+/* 1 */
+.around{height:226px;margin-top:10px}.around svg{position:absolute;inset:0}
+.around button{position:absolute;font-size:16px;line-height:19px;color:#f4f3f1;transition:opacity .2s;overflow-wrap:anywhere}
+.around .l{left:0;text-align:right}.around .r{right:0}
+.mid{position:absolute;left:50%;top:50%;width:84px;transform:translate(-50%,-50%);text-align:center;font-size:15px;line-height:18px;font-weight:600;pointer-events:none}
+@media(max-width:385px){.around button{font-size:15px}.mid{font-size:14px;line-height:17px}}
+/* 2 */
+.edge{height:300px;margin:6px -18px 0;overflow:hidden}.edge svg{position:absolute;inset:0;touch-action:pan-y}
+.edge #turn{transition:transform .55s cubic-bezier(.3,.9,.3,1)}.edge.drag #turn{transition:none}
+.edge ul{position:absolute;left:18px;top:50%;transform:translateY(-50%);margin:0;padding:0;list-style:none;width:182px}
+.edge li button{display:block;width:100%;min-height:44px;padding:6px 0;font-size:18px;line-height:22px;color:#8f8d92;transition:color .2s}
+.edge li button[aria-pressed=true]{color:#fff;font-weight:600;font-size:21px;line-height:25px}
+/* 3 */
+.beside{display:flex;gap:16px;align-items:center;justify-content:space-between;margin-top:4px}
+.full h1{margin-bottom:12px}
+.rows{list-style:none;margin:16px 0 0;padding:4px 16px;background:#1f1f22;border-radius:16px}
+.rows li+li{border-top:1px solid #38383b}
+.rows button{width:100%;display:flex;gap:12px;align-items:center;min-height:50px;font-size:17px}
+.rows i{width:22px;height:22px;border-radius:7px;flex:none}.rows span{flex:1}.rows em{font-style:normal;color:#aaa8a6;font-size:15px}
+/* 4 */
+.bloom{margin-top:8px}.bloom svg{margin:auto}
+.hint{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:15px;color:#c2bfc0;pointer-events:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<nav aria-label="What to show"><div id="ideas"></div><div id="coffees"></div></nav>
+<div id="phone"></div>
+<script>{
+const G=[['Floral','#d9589a'],['Berry','#d93a55'],['Dried fruit','#8e57ab'],['Other fruit','#ec7a2f'],['Citrus fruit','#b5b12a'],['Sour/Fermented','#7376d6'],['Green/Vegetative','#4fa67f'],['Other','#4a9bb3'],['Roasted','#8a6e60'],['Spices','#c95b3a'],['Nutty/Cocoa','#a8714b'],['Sweet','#dfa03a']];
+const [FL,BE,DR,OF,CI,SO,GR,OT,RO,SP,NU,SW]=G.keys();
+const C=[
+{tab:'Bolivia',name:'Bolivia Kantutani',main:CI,notes:[['citrus',CI],['lavender',FL],['floral',FL],['honey',SW],['tangerine',CI],['dried apricot',DR]],facts:[['Process','Washed'],['Country','Bolivia'],['Region','Los Yungas'],['Farm or station','Kantutani'],['Variety','Catuai'],['Altitude','1,500 m'],['Roaster','HAYB Coffee'],['Roasted for','Filter'],['Q score','86']],buy:['No shop','27 Dec','18 g','Roasted 1 Oct']},
+{tab:'Red Plum',name:'Colombia RED PLUM - Special Edition',main:BE,notes:[['raspberries',BE],['cinnamon bun',SP],['chocolate fudge',NU],['red plums',OF]],facts:[['Process','Washed'],['Country','Colombia'],['Region','Tolima'],['Variety','Castillo'],['Roaster','The naughty dog'],['Roasted for','Filter']],buy:['No shop','','200 g','Roasted 8 Dec']},
+{tab:'Aristobulo',name:'Aristobulo Rayo - Special Edition',main:FL,notes:[['roses',FL],['earl grey',FL],['vanilla',SW],['jasmine tea',FL]],facts:[['Process','Washed'],['Country','Colombia'],['Region','Ortega'],['Farm or station','La Victoria'],['Variety','Gesha'],['Altitude','1,830 m'],['Roaster','The naughty dog'],['Roasted for','Filter'],['In all','400 g in 2 bags']],buy:['Kofio','27 Dec','2 × 200 g','Roasted 21 Dec','396']},
+{tab:'Uganda',name:'Uganda Zinule',main:CI,notes:[['limonka',CI],['morela',OF],['miód wielo\u00adkwiatowy',SW]],facts:[['Process','Washed'],['Country','Uganda'],['Region','Bulambuli'],['Variety','SL14, SL28'],['Altitude','1,700–2,300 m'],['Roaster','Qualia'],['Roasted for','Filter'],['Q score','86']],buy:['Qualia','','50 g','Roasted 2 Feb','325']},
+{tab:'Brazil',name:'Brazil Alta Mogiana',main:NU,notes:[['dark chocolate',NU],['roasted nuts',NU],['sugar cane',SW]],facts:[['Process','Natural'],['Country','Brazil'],['Region','São Paulo'],['Variety','Bourbon, Catuai, Mundo Novo'],['Altitude','1,100 m'],['Roaster','MAMAM Coffee'],['Roasted for','Espresso']],buy:['MAMAM Coffee','','250 g','Roasted 18 May','152']}];
+const IDEAS=['1 Around','2 Turning','3 Small','4 Petals'];
+let idea=+(location.hash.slice(1)||1)-1,who=0,pick=null,full=false,turn=0;if(!(idea>=0&&idea<4))idea=0;
+const $=s=>document.querySelector(s),cap=s=>s[0].toUpperCase()+s.slice(1),rad=a=>(a-90)*Math.PI/180;
+const at=(x,y,r,a)=>[x+r*Math.cos(rad(a)),y+r*Math.sin(rad(a))];
+const f=n=>n.toFixed(2);
+function slice(x,y,r0,r1,a,w,gap=1.6){const g0=gap/r0*57.3/2,g1=gap/r1*57.3/2,p=(r,b)=>at(x,y,r,b).map(f).join(' '),h=w/2;
+ return `M${p(r1,a-h+g1)}A${r1} ${r1} 0 0 1 ${p(r1,a+h-g1)}L${p(r0,a+h-g0)}A${r0} ${r0} 0 0 0 ${p(r0,a-h+g0)}Z`}
+const dim=c=>`color-mix(in srgb,${c} 24%,#0c0c0d)`;
+const has=(c,g)=>c.notes.filter(n=>n[1]===g).length;
+/* the ring; a group with more notes reaches further out */
+function ring(c,x,y,r0,r1,more,sel){return G.map(([n,col],g)=>{const k=has(c,g);return `<path class="s" data-g="${g}" d="${slice(x,y,r0,r1+(k>1?more*(k-1):0),g*30,30)}" fill="${k?col:dim(col)}" opacity="${sel==null||sel===g?1:.45}"><title>${n}</title></path>`}).join('')}
+const facts=c=>`<dl class="facts">${c.facts.map(([l,v])=>`<div><dt>${l}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+const torn=(()=>{const n=27;let s='0 0,100% 0,100% calc(100% - 7px)';for(let i=n;i>0;i--)s+=`,${(i-.5)/n*100}% 100%,${(i-1)/n*100}% calc(100% - 7px)`;return s})();
+const buy=c=>{const[s,d,g,r,k]=c.buy;return `<h2>Purchase</h2><div class="rec" style="--torn:${torn}"><p class="a"><span>${s}</span><span>${d} &nbsp;<svg style="display:inline;vertical-align:-3px" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#aaa8a6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span></p><p class="b">${g}${k?`<span>${k} <small>zł/kg</small></span>`:''}</p><p class="c">${r}</p></div>`};
+const words=c=>`<p class="taste">${cap(c.notes.map(n=>n[0]).join(', '))}</p>`;
+
+const V=[
+c=>`<h1>${c.name}</h1><div class="stage around" id="around"><svg width="100%" height="226"></svg>${c.notes.map((n,i)=>`<button data-n="${i}">${cap(n[0])}</button>`).join('')}<div class="mid"></div></div>`,
+c=>`<h1>${c.name}</h1><div class="stage edge" id="edge"><svg width="100%" height="300"></svg><ul>${c.notes.map((n,i)=>`<li><button data-n="${i}">${cap(n[0])}</button></li>`).join('')}</ul></div>`,
+c=>`<h1>${c.name}</h1><div class="beside">${words(c)}<button id="small" aria-label="Open the flavor wheel" style="flex:none"><svg width="92" height="92">${ring(c,46,46,17,42,0,null)}</svg></button></div>`,
+c=>`<h1>${c.name}</h1><p class="taste">${c.notes.map((n,i)=>`<button data-n="${i}" style="color:color-mix(in srgb,${G[n[1]][1]} 78%,#fff)">${i?n[0]:cap(n[0])}</button>`).join(', ')}</p><div class="stage bloom" id="bloom"></div>`];
+
+function draw(){const c=C[who];
+ $('#ideas').innerHTML=IDEAS.map((t,i)=>`<button data-i="${i}" aria-pressed="${i===idea}">${t}</button>`).join('');
+ $('#coffees').innerHTML=C.map((x,i)=>`<button data-c="${i}" aria-pressed="${i===who}">${x.tab}</button>`).join('');
+ if(idea===2&&full){$('#phone').innerHTML=`<div class="bar"><button id="back">← Back</button></div><main class="full"><h1>Flavor wheel</h1><svg width="100%" viewBox="0 0 376 376" id="big"></svg><ul class="rows">${c.notes.map((n,i)=>`<li><button data-n="${i}"><i style="background:${G[n[1]][1]}"></i><span>${cap(n[0])}</span><em>${G[n[1]][0]}</em></button></li>`).join('')}</ul></main>`;return live()}
+ $('#phone').innerHTML=`<div class="bar"><span>← Back</span><span>Edit</span></div><main>${V[idea](c)}${facts(c)}${buy(c)}</main>`;live()}
+
+/* names written along the slices, never upside down */
+const named=(x,y,r0,r1,size,c,flip)=>G.map(([n,col],g)=>{const a=g*30,left=flip?true:a>180||a===0&&false,[px,py]=at(x,y,left?r1-9:r1-9,a),two=n.split('/');const t=two.length>1?`<tspan x="0" dy="-.35em">${two[0]}/</tspan><tspan x="0" dy="1.05em">${two[1]}</tspan>`:n;
+ return `<text transform="translate(${f(px)} ${f(py)}) rotate(${left?a-270:a-90})" text-anchor="${left?'start':'end'}" dominant-baseline="central" font-size="${size}" font-weight="${has(c,g)?600:400}" fill="${has(c,g)?([OF,CI,SW].includes(g)?'#151516':'#fff'):'#a3a1a5'}" pointer-events="none">${t}</text>`}).join('');
+
+function live(){const c=C[who],sel=pick==null?null:c.notes[pick]?.[1]??pick-100;
+ if(idea===0){const el=$('#around'),W=el.clientWidth,x=W/2,y=113,R=W<350?56:70,w=W/2-R-14;
+  const L=c.notes.map((n,i)=>{const same=c.notes.map((m,j)=>[m,j]).filter(([m])=>m[1]===n[1]),k=same.findIndex(([,j])=>j===i),a=n[1]*30+(k-(same.length-1)/2)*(same.length>2?9:13);return{i,g:n[1],a,b:el.querySelector(`[data-n="${i}"]`)}});
+  /* straight up or down goes to the emptier side */
+  const side=l=>{const s=Math.sin(l.a*Math.PI/180);return Math.abs(s)<.05?0:s>0?1:-1};let bal=0;L.forEach(l=>{l.s=side(l);bal+=l.s});L.filter(l=>!l.s).forEach(l=>{l.s=bal>0?-1:1;bal+=l.s});
+  let lines='';for(const s of[-1,1]){const m=L.filter(l=>l.s===s).map(l=>{l.b.className=s<0?'l':'r';l.b.style.width=w+'px';l.h=l.b.offsetHeight;l.y=at(x,y,R+34,l.a)[1];return l}).sort((p,q)=>p.y-q.y||p.a*s-q.a*s);
+   m.forEach((l,i)=>{l.t=Math.max(l.y-l.h/2,i?m[i-1].t+m[i-1].h+9:0)});let end=226;[...m].reverse().forEach(l=>{l.t=Math.min(l.t,end-l.h);end=l.t-9});
+   m.forEach(l=>{l.b.style.top=l.t+'px';l.b.style.opacity=sel==null||sel===l.g?1:.45;const k=has(c,l.g),[sx,sy]=at(x,y,R+(k-1)*7+2,l.a),ex=s<0?w+4:W-w-4,ey=l.t+Math.min(l.h/2,l.h/2);lines+=`<path d="M${f(sx)} ${f(sy)}L${f(ex+(s<0?5:-5))} ${f(ey)}H${ex}" fill="none" stroke="${G[l.g][1]}" stroke-width="1.6" opacity="${sel==null||sel===l.g?.9:.3}"/>`})}
+  el.querySelector('svg').innerHTML=lines+ring(c,x,y,R*.6,R,7,sel);el.querySelector('.mid').innerHTML=G[sel??c.main][0].replace('/','/<br>').replace(' ','<br>')}
+ if(idea===1){const el=$('#edge'),W=el.clientWidth,R=W<400?192:214,x=W+38,y=150,p=pick==null?0:pick;const g=pick>=100?pick-100:c.notes[p][1];
+  let want=270-g*30;while(want-turn>180)want-=360;while(want-turn<-180)want+=360;const from=turn;turn=want;
+  el.querySelector('svg').innerHTML=`<g id="turn" style="transform-origin:${x}px ${y}px;transform:rotate(${from}deg)">${ring(c,x,y,58,R,0,null)}${named(x,y,58,R,16,c,true)}</g><path d="M${x-R-14} ${y-8}l12 8l-12 8z" fill="#f4f3f1"/>`;
+  el.querySelector('ul').style.width=x-R-14-18-8+'px';
+  el.querySelector('#turn').getBoundingClientRect();requestAnimationFrame(()=>requestAnimationFrame(()=>{const t=$('#turn');if(t)t.style.transform=`rotate(${turn}deg)`}));
+  el.querySelectorAll('[data-n]').forEach((b,i)=>b.setAttribute('aria-pressed',c.notes[i][1]===g))}
+ if(idea===2&&full)$('#big').innerHTML=ring(c,188,188,46,184,0,sel)+named(188,188,46,184,13.5,c);
+ if(idea===3){const W=$('#bloom').clientWidth,x=W/2,y=122,R=112;const petal=(a,r,w)=>{const p=(q,b)=>at(x,y,q,b).map(f).join(' ');return `M${p(14,a)}C${p(r*.45,a-w)} ${p(r*.98,a-w*.72)} ${p(r,a)}C${p(r*.98,a+w*.72)} ${p(r*.45,a+w)} ${p(14,a)}Z`};
+  let s=G.map(([n,col],g)=>has(c,g)?'':`<path class="s" data-g="${g}" d="${petal(g*30,44,20)}" fill="${dim(col)}" opacity="${sel==null||sel===g?1:.5}"/>`).join('');
+  const seen={};c.notes.forEach((n,i)=>{const g=n[1],k=has(c,g),j=seen[g]=(seen[g]??-1)+1,a=g*30+(j-(k-1)/2)*(k>2?17:19);s+=`<path class="s" data-n="${i}" d="${petal(a,k>1?R:R-8,k>1?17:25)}" fill="${j%2?`color-mix(in srgb,${G[g][1]} 78%,#fff)`:G[g][1]}" opacity="${sel==null||pick===i||pick>=100&&sel===g?1:.35}"/>`});
+  const t=sel==null?G[c.main][0]:pick>=100?G[sel][0]:`${cap(c.notes[pick][0])}: ${G[sel][0]}`;
+  $('#bloom').innerHTML=`<svg width="${W}" height="262">${s}<circle cx="${x}" cy="${y}" r="9" fill="#f4f3f1"/></svg><div class="hint">${t}</div>`;const v=$('#bloom svg'),q=v.getBBox(),h=Math.ceil(q.height)+44;v.setAttribute('viewBox',`0 ${q.y-4} ${W} ${h}`);v.setAttribute('height',h)}
+}
+addEventListener('click',e=>{const b=e.target.closest('[data-i],[data-c],[data-n],[data-g],#small,#back');if(!b){if(pick!=null&&idea!==1){pick=null;live()}return}
+ if(b.dataset.i){idea=+b.dataset.i;pick=null;full=false;turn=0;try{history.replaceState(null,'','#'+(idea+1))}catch{}return draw()}
+ if(b.dataset.c){who=+b.dataset.c;pick=null;return draw()}
+ if(b.id==='small'){full=true;pick=null;draw();return}if(b.id==='back'){full=false;pick=null;return draw()}
+ if(idea===2&&!full){full=true;return draw()}
+ if(moved)return;const p=b.dataset.n!=null?+b.dataset.n:100+ +b.dataset.g;pick=pick===p&&idea!==1?null:p;live()});
+/* turning by hand */
+let down=null,moved=false;
+addEventListener('pointerdown',e=>{moved=false;const el=e.target.closest('#edge svg');if(el){const r=el.getBoundingClientRect(),x=r.width+38,y=150;down={ang:Math.atan2(e.clientY-r.top-y,e.clientX-r.left-x),t:turn,r,x,y}}});
+addEventListener('pointermove',e=>{if(!down)return;const a=Math.atan2(e.clientY-down.r.top-down.y,e.clientX-down.r.left-down.x);let d=(a-down.ang)*57.2958;if(d>180)d-=360;if(d<-180)d+=360;if(Math.abs(d)>3)moved=true;if(moved){turn=down.t+d;$('#edge').classList.add('drag');$('#turn').style.transform=`rotate(${turn}deg)`}});
+const up=()=>{if(down&&moved){$('#edge').classList.remove('drag');const g=((Math.round((270-turn)/30)%12)+12)%12;pick=100+g;live()}down=null;setTimeout(()=>moved=false,0)};addEventListener('pointerup',up);addEventListener('pointercancel',up);
+addEventListener('resize',live);
+document.fonts?.ready.then(live);draw();
+}</script></body></html>
