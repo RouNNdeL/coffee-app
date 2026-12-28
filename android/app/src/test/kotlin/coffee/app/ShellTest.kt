@@ -222,7 +222,7 @@ class ShellTest {
             f.performTextReplacement(nas.address); press("Add"); see("Asks for its secret"); c.onNodeWithContentDescription("Secret").performTextInput(Nas.SECRET); press("Add"); see("Whose phone"); c.onNodeWithContentDescription("Name").performTextInput("Ola"); press("Add"); see("Saved"); until("the name is there too") { "Ola" in nas.copy() }; c.picture("app/61-saved"); assertEquals(5, nas.about().coffees)
             // another phone wrote to it
             val other = coffee.app.data.json.decodeFromString<coffee.app.data.Copy>(nas.copy()).copy(coffees = listOf(coffee.app.data.Coffee(1, "Only this one")), purchases = emptyList(), bags = emptyList(), brews = emptyList(), draws = emptyList(), reviews = emptyList(), past = emptyList()); nas.put(coffee.app.data.json.encodeToString(coffee.app.data.Copy.serializer(), other))
-            server.retry(); see("The server's data"); c.picture("app/62-choose"); c.onNodeWithText("The server's data").assertIsDisplayed(); c.onNodeWithText("This phone's data").assertIsDisplayed(); press("Keep The server's data"); until("restored") { lib.coffees.size == 1 }; see("Saved"); tap("Disconnect"); see("nas or"); nav.tab(Page.Coffees); see("Coffees")
+            server.retry(); see("The server's data"); c.picture("app/62-choose"); c.onNodeWithText("The server's data").assertIsDisplayed(); c.onNodeWithText("This phone's data").assertIsDisplayed(); press("Keep The server's data"); until("restored") { lib.coffees.size == 1 && server.state.value is Sync.Done }; tap("Disconnect"); see("nas or"); nav.tab(Page.Coffees); see("Coffees")
         } finally { nas.close(); server.disconnect() }
     }
     @Test fun `a coffee I had before gets a new bag`() {
@@ -366,6 +366,11 @@ class ShellTest {
         press("Bags up"); until("two") { p().bags == 2 && lib.coffee(1)!!.bags.size == had + 1 }; assertEquals("still the one in use", large, lib.coffee(1)!!.large!!.id); see("Price per bag"); c.picture("app/76b-two-bags"); press("Bags down"); until("one") { p().bags == 1 && lib.coffee(1)!!.bags.size == had }; assertEquals(large, lib.coffee(1)!!.large!!.id)
         c.onNodeWithContentDescription("Bags down").assertIsNotEnabled()
     }
+    @Test fun `what else was done to a coffee`() { open(); see("Washed, 14"); see("Natural, anaerobic, 5"); val l = lib.coffees.associate { it.coffee.id to it.coffee }; runBlocking { repo.edit(l.getValue(1).copy(name = "#24 Indonesia Simalem", processDetails = "Co-fermented with jasmine")); repo.edit(l.getValue(2).copy(name = "The Fermentation Project, inoculated with Lactobacillus", process = "", processDetails = "Inoculated with Lactobacillus, 48 h")); repo.edit(l.getValue(3).copy(name = "The Fermentation Project", process = "", processDetails = "Mechanically demucilaged, no fermentation")) }
+        see("Washed, co-fermented with jasmine, 14"); see("Inoculated with Lactobacillus, 48 h, 5"); see("Mechanically demucilaged, no fermentation"); c.picture("app/95-process-cards")
+        nav.go(Page.One(1)); see("Split"); c.picture("app/95b-process"); tap("Details"); see("Process details"); see("Co-fermented with jasmine"); see("Washed"); c.picture("app/95c-process-details"); backKey(); nav.go(Page.Edit(1)); see("Process details"); c.picture("app/95d-process-edit")
+        val field = c.onNode(hasSetTextAction() and hasText("Co-fermented with jasmine")); field.performScrollTo(); field.performTextReplacement("Anaerobic, 72 h"); until("changed") { lib.coffee(1)!!.coffee.processDetails == "Anaerobic, 72 h" }; nav.go(Page.One(4)); tap("Details"); see("Pulped natural"); c.onNodeWithText("Process details").assertDoesNotExist()
+    }
     @Test fun `one that was there before under another name`() { open(); runBlocking { repo.edit(lib.coffee(3)!!.coffee.copy(roaster = "North Pier")) }; until("a roaster") { lib.coffee(3)!!.coffee.roaster.isNotEmpty() }
         reads({ mapOf("Name" to "Huila Lot 14", "Roaster" to "North Pier", "Region" to "Huila", "Process" to "Washed", "Harvest" to "Fall 2026") }) {
             c.runOnIdle { nav.go(Page.New(link = "https://kofio.example/huila")) }; until("opened") { opened == "https://kofio.example/huila" }; c.runOnIdle { shop(web("https://kofio.example/huila", "Huila Lot 14", "North Pier", "Region", "Huila", "Process", "Washed", "Harvest", "Fall 2026")) }; see("Huila Lot 14"); tap("Next")
@@ -382,7 +387,7 @@ class ShellTest {
     }
     @Test fun `two entries become one`() {
         open(Page.One(3)); val n = lib.coffee(3)!!.brews.size + lib.coffee(2)!!.brews.size; tap("Edit"); tap("Merge"); see("Same as"); c.picture("app/79-same-as"); touch("Ethiopia Guji"); see("Which one stays?"); c.picture("app/80-which-stays"); backKey(); see("Same as"); touch("Ethiopia Guji"); touch("Ethiopia Guji"); see("1 purchase and"); tap("Make them one")
-        until("one") { lib.coffee(3) == null && nav.page == Page.One(2) }; lib.coffee(2)!!.run { assertEquals(n, brews.size); assertEquals(2, purchases.size); assertEquals("Anaerobic natural", coffee.process) }; backKey(); assertEquals(Page.Coffees, nav.page)
+        until("one") { lib.coffee(3) == null && nav.page == Page.One(2) }; lib.coffee(2)!!.run { assertEquals(n, brews.size); assertEquals(2, purchases.size); assertEquals("Natural, anaerobic", coffee.processed) }; backKey(); assertEquals(Page.Coffees, nav.page)
     }
     @Longer @Test fun `the coffee brewed last is large and brews with one tap`() {
         open(); see("Kenya"); assertEquals(1L, lib.latest!!.coffee.id); c.onAllNodesWithText("Brew").assertCountEquals(1); c.onNodeWithText("Freezer").assertDoesNotExist(); see("Only in the freezer")
@@ -475,7 +480,7 @@ class ShellTest {
         see("Asks for its secret"); c.picture("app/63-secret"); val f = c.onNodeWithContentDescription("Secret"); f.performTextInput("wrong-horse-battery"); press("Add"); see("not its secret"); c.picture("app/64-wrong-secret"); f.performTextReplacement(Nas.SECRET); press("Add"); see("Saved"); assertEquals(5, nas.about().coffees)
     } finally { nas.close(); server.disconnect() } }
     @Test fun `whose phone it is`() { val nas = Nas(File(dir.root, "nas")); try { open(Page.Settings); server.connect(nas); see("Whose phone is this?"); c.picture("app/96-first"); c.onNodeWithContentDescription("Name").performTextInput("Ola"); press("Add")
-        until("it's Ola's") { lib.name(lib.who) == "Ola" }; assertEquals("and so is what was there", 1, lib.people.size); c.onAllNodesWithText("Whose phone is this?").assertCountEquals(0); touch("This phone"); see("Correct the name"); c.onAllNodesWithContentDescription("Name").onLast().performTextReplacement("Olka"); until("corrected") { lib.name(lib.who) == "Olka" }
+        until("it's Ola's") { lib.name(lib.who) == "Ola" }; assertEquals("and so is what was there", 1, lib.people.size); until("the question is gone") { c.onAllNodesWithText("Whose phone is this?").fetchSemanticsNodes().isEmpty() }; touch("This phone"); see("Correct the name"); c.onAllNodesWithContentDescription("Name").onLast().performTextReplacement("Olka"); until("corrected") { lib.name(lib.who) == "Olka" }
     } finally { nas.close(); server.disconnect() } }
     @Test fun `deleting a brew`() {
         open(Page.Brews); val id = made().id; val left = lib.coffee(2)!!.large!!.leftTenths; val n = lib.brews.size; c.runOnUiThread { nav.go(Page.Brew(id)) }; tap("Edit"); tap("Delete brew"); see("Put beans back"); see("+15.5 g"); c.picture("app/15d-delete")

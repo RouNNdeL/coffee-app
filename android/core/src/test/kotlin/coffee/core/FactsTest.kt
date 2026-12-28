@@ -8,7 +8,7 @@ class FactsTest {
     private fun all(i: Info, vararg t: Pair<String, String?>) = t.forEach { (s, v) -> assertEquals("$i $s", v, Facts.fix(i, s)) }
     @Test fun `one language, whatever is typed`() {
         all(Country, "Kenia" to "Kenya", "KOLUMBIEN" to "Colombia", "Origin: Brazylia" to "Brazil", "Gwatemala" to "Guatemala", "Papua Nowa Gwinea" to "Papua New Guinea", "Narnia" to null, "" to null)
-        all(Process, "myta" to "Washed", "Naturalna anaerobowa" to "Anaerobic natural", "fully washed" to "Washed", "Co-fermentation with peach" to "Co-fermented", "wet-hulled" to "Wet hulled", "semi washed" to "Semi-washed", "secret" to null)
+        all(Process, "myta" to "Washed", "Naturalna anaerobowa" to "Natural", "fully washed" to "Washed", "Co-fermentation with peach" to null, "Yellow honey" to "Yellow honey", "Anaerobic honey" to "Honey", "Double washed" to "Washed", "wet-hulled" to "Wet hulled", "semi washed" to "Semi-washed", "secret" to null)
         all(RoastedFor, "Przelew" to "Filter", "omni" to "Filter and espresso", "ESPRESSO" to "Espresso", "Filter & Espresso" to "Filter and espresso", "espresso, filter" to "Filter and espresso", "moka" to null)
     }
     @Test fun `varieties are one or several from the list`() {

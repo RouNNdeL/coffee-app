@@ -35,6 +35,16 @@ class DataRulesTest {
         assertEquals(b, b.ground(Grinder.Ode2, 40, Library())); assertEquals(18, b.ground(Grinder.C3Esp, 18, Library()).grind); assertEquals(Grinder.C40.scale.start, b.ground(Grinder.C40, null, Library()).grind)
         assertEquals("starts at what was wanted", 60, b.mixed(0).mixed); assertEquals(200, b.mixed(500).mixed); assertEquals(93, b.heated(0).kettle); assertEquals(100, b.heated(50).kettle); assertEquals(Grinder.Ode2.scale.range.last, b.turned(999).grind)
     }
+    @Test fun `the same name, processed in another way`() { val name = "The Fermentation Project"; fun lib(vararg c: Coffee) = Library(c.map { CoffeeView(it, emptyList(), emptyList()) })
+        fun read(details: String, process: String = "", n: String = name) = mapOf(Info.Name to n, Info.Process to process, Info.ProcessDetails to details).filterValues { it.isNotEmpty() }
+        val control = Coffee(1, name, processDetails = "Mechanically demucilaged, no fermentation"); val wild = Coffee(2, "$name, wild fermentation", processDetails = "Wild fermentation, 48 h"); val both = lib(control, wild)
+        NewBag().form(read("Inoculated with Lactobacillus, 48 h"), both).let { assertEquals("its own coffee", "$name, inoculated with Lactobacillus", it["name"]); assertEquals(Add.Form, it.step); assertEquals("only once", it["name"], it.next(both, false)["name"]) }
+        NewBag().form(read("Wild fermentation, 48 h"), both).let { assertEquals("this one is there already", wild.name, it["name"]); assertEquals(Add.Same, it.step); assertEquals(listOf(2L) to true, it.known(both).let { (l, sure) -> l.map { x -> x.coffee.id } to sure }) }
+        NewBag().form(read(""), both).let { assertEquals("nobody says how: by the name, like before", name, it["name"]); assertTrue(it.known(both).second) }
+        assertEquals("typed", "$name, wild fermentation", NewBag(mapOf("name" to name), day = 1, grams = 40).typed("processDetails", "Wild fermentation").next(lib(control), false)["name"]); assertEquals("$name, natural", NewBag().form(read("", "Natural"), lib(Coffee(1, name, process = "Washed")))["name"])
+        // something in common: it's asked, and if it's another one it gets its own name
+        val peach = lib(Coffee(1, name, processDetails = "Anaerobic, co-fermented with peach")); NewBag().form(read("Co-fermented with jasmine, anaerobic"), peach).let { assertEquals(name, it["name"]); assertEquals(Add.Same, it.step); assertFalse(it.known(peach).second); val o = it.another(peach); assertEquals("$name, co-fermented with jasmine", o["name"]); assertTrue(o.known(peach).first.isEmpty()) }
+    }
     @Test fun `the steps of adding a bag`() {
         val n = NewBag(mapOf("name" to "Kenya"), day = 1, grams = 250); assertTrue(n.ready); val none = Library(); val one = Library(listOf(CoffeeView(kenya, emptyList(), emptyList())))
         assertEquals(Add.Tag, n.next(none, true).step); assertEquals("this phone can't read tags", Add.Form, n.next(none, false).step); assertEquals("it may be the one that's there", Add.Same, n.next(one, true).step); assertEquals(Add.Form, n.copy(tags = listOf("A", "B")).next(none, true).step); assertEquals(1, n.copy(tags = listOf("A", "B")).next(none, true).tags.size)

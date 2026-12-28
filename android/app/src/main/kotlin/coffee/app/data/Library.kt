@@ -57,7 +57,7 @@ data class CoffeeView(val coffee: Coffee, val bags: List<Bag>, /** The ones of w
     val main get() = large ?: frozen.minByOrNull { it.id }
     /** The purchase the coffee's page is about: the one its bag is from. */
     val purchase get() = (main ?: bags.maxByOrNull { it.id })?.let { b -> purchases.find { it.id == b.purchase } }
-    val look get() = Look(coffee.name, coffee.roaster, coffee.country, coffee.process, coffee.variety, purchases.map { it.website }.filter { it.isNotEmpty() }.toSet())
+    val look get() = coffee.look(purchases.map { it.website }.filter { it.isNotEmpty() }.toSet())
 }
 
 /** Everything in the app at one moment, as [who] sees it. It's one household's coffee, so it all fits in memory. */

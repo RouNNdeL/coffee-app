@@ -22,7 +22,7 @@ import coffee.app.data.*
 import coffee.core.*
 import java.time.*
 
-private fun CoffeeView.about(today: LocalDate, bag: Bag? = main) = listOfNotNull(coffee.process.ifBlank { null }, age(bag?.ageDays(today))?.let { if (coffee.process.isBlank()) it.replaceFirstChar(Char::uppercase) else it }).joinToString()
+private fun CoffeeView.about(today: LocalDate, bag: Bag? = main) = listOfNotNull(coffee.processed.ifBlank { null }, age(bag?.ageDays(today))?.let { if (coffee.processed.isBlank()) it.replaceFirstChar(Char::uppercase) else it }).joinToString()
 
 private val CoffeeView.color @Composable @ReadOnlyComposable get() = C.tastes.getValue(group)
 /** "5 days old" never breaks in the middle. */
@@ -132,7 +132,7 @@ private fun fits(bags: List<Bag>, large: Boolean) = bags.sumOf { "${it.shownLeft
                     pictures.Finished()
                     Column(Modifier.weight(1f)) {
                         Name(v, 17, 1.18, Goes.Narrow); val end = v.finished!!; /* the year is above them */ val d = "finished ${end.short(end)}"
-                        T(if (v.coffee.process.isBlank()) d.replaceFirstChar(Char::uppercase) else "${v.coffee.process}, $d", 14, C.mut, modifier = Modifier.padding(top = 2.dp))
+                        T(if (v.coffee.processed.isBlank()) d.replaceFirstChar(Char::uppercase) else "${v.coffee.processed}, $d", 14, C.mut, modifier = Modifier.padding(top = 2.dp))
                         Row(Modifier.padding(top = 5.dp), Arrangement.spacedBy(6.dp)) { v.brews.mapNotNull { it.rating }.take(5).forEach { Circle(it, 17) } }
                     }
                 } }
@@ -155,7 +155,7 @@ interface CoffeeActions { fun back(); fun edit(); fun details(); fun brew(); /**
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp, 0.dp, 18.dp, 18.dp + room)) {
                 item { Column { pictures.Above(v, null); TasteCard(v, round(20), latest, Modifier.fillMaxWidth(), if (v.archived) C.archived else v.color) {
                     val b = frozen ?: v.large; val end = v.finished
-                    val about = if (b == null && end != null) listOfNotNull(v.coffee.process.ifBlank { null }, "finished ${end.short(today)}").joinToString().replaceFirstChar(Char::uppercase) else v.about(today, b)
+                    val about = if (b == null && end != null) listOfNotNull(v.coffee.processed.ifBlank { null }, "finished ${end.short(today)}").joinToString().replaceFirstChar(Char::uppercase) else v.about(today, b)
                     CardText(v, about, today, b?.shownLeft, frozen != null, if (frozen != null) "Take it out" else if (b != null) "Brew" else null, { if (frozen != null) { on.takeOut(frozen); look = null } else on.brew() }, if (latest) Goes.Same else Goes.Wide, on::openBrew)
                     val outside = if (frozen != null) v.open else v.others; val cold = v.frozen.filter { it.id != frozen?.id }.sortedBy { it.id }
                     if (outside.isNotEmpty()) BagTaps(v, outside.inOrder(), false, latest) { look = null; on.pick(it) }; if (cold.isNotEmpty()) BagTaps(v, cold, true, latest) { look = it.id }

@@ -37,7 +37,7 @@ data class Told(val value: String, val quote: String)
 fun checked(told: Map<Info, Told>, ask: Ask): Map<Info, String> {
     val today = LocalDate.parse(ask.today); val from = Seen2(ask.text); val country = told[Info.Country]?.let { Facts.country(it.value) }.orEmpty()
     return told.mapNotNull { (i, t) ->
-        val v = Facts.fix(i, t.value, country)?.takeIf { it.length <= when (i) { Info.Taste, Info.Variety -> 160; Info.MainTaste -> 500; else -> 80 } } ?: return@mapNotNull null
+        val v = Facts.fix(i, t.value, country)?.takeIf { it.length <= when (i) { Info.Taste, Info.Variety, Info.ProcessDetails -> 160; Info.MainTaste -> 500; else -> 80 } } ?: return@mapNotNull null
         val fits = from.holds(t.quote) && when (i) { Info.Date -> LocalDate.parse(v).let { it <= today && it > today.minusYears(2) && said(it, t.quote, today) }; Info.Score -> v.split('.').all { it in from.numbers }; Info.Price -> Money.cents(v) in from.amounts
             Info.Altitude -> Facts.metres(v).all { m -> "$m" in from.numbers || from.numbers.any { n -> n.length in 4..5 && Facts.near(m, n.toInt()) } }; else -> true }
         if (fits) i to v else null

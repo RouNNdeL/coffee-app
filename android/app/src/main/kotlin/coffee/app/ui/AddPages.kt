@@ -90,7 +90,7 @@ interface NewActions { fun link(); fun back(); /** For the next bag, null for no
             Add.Weight -> Weights { set(n.weighing(it)) }
             Add.Same -> { val (l, sure) = n.known(lib)
                 if (l.isEmpty()) LaunchedEffect(Unit) { set(n.copy(step = Add.Form)) }
-                SamePage(l, sure, today, { v -> set(n.copy(same = v.coffee.id, step = Add.Form)) }) { set(n.copy(other = true, step = Add.Form)) }
+                SamePage(l, sure, today, { v -> set(n.copy(same = v.coffee.id, step = Add.Form)) }) { set(n.another(lib)) }
             }
             else -> TagPage(n.tags.map { it != null }, n.bags, if (failed) FAILED else if (twice) "This tag is on another of these bags" else null, nfc, on::turnOnNfc) { on.tag(null) }
         }

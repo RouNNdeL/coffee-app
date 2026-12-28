@@ -8,7 +8,7 @@ import kotlin.math.roundToInt
 /** A line of text the camera sees, and where. */
 data class Seen(val text: String, val left: Float, val top: Float, val right: Float, val bottom: Float) { val height get() = bottom - top }
 /** What can be known about a coffee and its bag, in the order it has everywhere. */
-enum class Info { Name, Date, Weight, Price, Taste, /** One of [TasteGroup], or where each note belongs. */ MainTaste, Process, Country, Region, Farm, Variety, Altitude, Harvest, Roaster, RoastedFor, Score, Decaf;
+enum class Info { Name, Date, Weight, Price, Taste, /** One of [TasteGroup], or where each note belongs. */ MainTaste, Process, /** What else was done to it, in a few words: how it was fermented, and with what. */ ProcessDetails, Country, Region, Farm, Variety, Altitude, Harvest, Roaster, RoastedFor, Score, Decaf;
     companion object { /** What's below the name and the taste. */ val FACTS = entries.filter { it in Process..Score }; /** The ones that are the same every time it's bought. */ val BEANS = FACTS - Harvest; /** All that can be missing on a coffee. */ val COFFEE = listOf(Taste, MainTaste) + BEANS }
 }
 /** [value]: a date as 2026-12-14, a weight in grams, otherwise text. */
@@ -17,6 +17,9 @@ data class Hit(val info: Info, val value: String, val at: Seen)
 /** Lowercase without accents: "Nariño" and "NARINO" are the same. */
 private val ACCENTS = Regex("\\p{M}+"); internal val SPACES = Regex("\\s+")
 fun plain(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFD).replace(ACCENTS, "").replace('ł', 'l').replace('Ł', 'L').replace('’', '\'').lowercase()
+
+/** In the middle of a sentence. "CO2" stays as it is. */
+fun String.inside() = if (length > 1 && !this[1].isLowerCase()) this else replaceFirstChar(Char::lowercase)
 
 /** Works out what the lines on a coffee bag mean, with word lists and patterns. What it can't tell stays blank. */
 class Label(private val today: LocalDate, names: List<String> = emptyList(), roasters: List<String> = emptyList()) {

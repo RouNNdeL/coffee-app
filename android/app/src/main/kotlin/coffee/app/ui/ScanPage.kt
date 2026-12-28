@@ -51,7 +51,7 @@ import java.time.LocalDate
     AndroidView({ PreviewView(it).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE; scaleType = PreviewView.ScaleType.FILL_CENTER; controller = camera } }, Modifier.fillMaxSize())
 }
 
-val Info.title get() = when (this) { Info.Date -> "Roast date"; Info.Weight -> "Bag weight"; Info.Farm -> "Farm or station"; Info.RoastedFor -> "Roasted for"; Info.MainTaste -> "Main taste"; Info.Score -> "Q score"; else -> name }
+val Info.title get() = when (this) { Info.Date -> "Roast date"; Info.Weight -> "Bag weight"; Info.Farm -> "Farm or station"; Info.ProcessDetails -> "Process details"; Info.RoastedFor -> "Roasted for"; Info.MainTaste -> "Main taste"; Info.Score -> "Q score"; else -> name }
 private fun shown(i: Info, v: String, today: LocalDate) = when (i) { Info.Altitude, Info.Price, Info.MainTaste -> Facts.shown(i, v); Info.Date -> LocalDate.parse(v).short(today); Info.Weight -> "$v g"; else -> v }
 /** What a tapped line can be; the rest is recognised by its form. */
 private val CHOICES = listOf(Info.Name, Info.Taste) + (Info.FACTS - setOf(Info.Country, Info.Altitude, Info.RoastedFor))

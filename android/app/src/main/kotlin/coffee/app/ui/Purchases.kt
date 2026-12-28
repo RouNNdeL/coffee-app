@@ -126,7 +126,7 @@ private fun some(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s
 /** A coffee to tell apart from another one that's much alike. */
 @Composable private fun CoffeeBox(v: CoffeeView, today: LocalDate, chosen: Boolean, tap: (() -> Unit)?) = Column(Modifier.fillMaxWidth().background(if (chosen) C.chosen else C.tile, corner(22)).then(if (tap != null) Modifier.tap(selected = chosen, onClick = tap) else Modifier).padding(18.dp)) {
     val quiet = if (chosen) C.ink else C.mut
-    T(v.coffee.name, 21, weight = W6, height = 1.18); val about = listOf(v.coffee.roaster, v.coffee.process).filter { it.isNotEmpty() }.joinToString(); if (about.isNotEmpty()) T(about, 16, quiet, modifier = Modifier.padding(top = 5.dp))
+    T(v.coffee.name, 21, weight = W6, height = 1.18); val about = listOf(v.coffee.roaster, v.coffee.processed).filter { it.isNotEmpty() }.joinToString(); if (about.isNotEmpty()) T(about, 16, quiet, modifier = Modifier.padding(top = 5.dp))
     v.purchases.firstOrNull()?.dated(today)?.let { T(it, 16, quiet, modifier = Modifier.padding(top = 3.dp)) }
     val rated = v.brews.mapNotNull { it.rating }.take(7); if (rated.isNotEmpty()) Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(7.dp)) { rated.forEach { Circle(it, 24) } }
 }

@@ -24,9 +24,11 @@ import kotlinx.coroutines.launch
 /** Everything that can be known about a coffee besides its name. What has a list is picked, metres and points are numbers. */
 @Composable fun FactFields(get: (Info) -> String, set: (Info, String) -> Unit, decaf: Boolean, isDecaf: () -> Unit, pick: (Info) -> Unit) {
     Field("Taste", get(Info.Taste)) { set(Info.Taste, it) }; Picked(Info.MainTaste.title, get(Info.MainTaste), Modifier.fillMaxWidth()) { pick(Info.MainTaste) }
-    Pairs(Info.BEANS + Info.Decaf) { i, m -> when (i) {
+    // the details can take a few lines
+    Picked(Info.Process.title, get(Info.Process), Modifier.fillMaxWidth()) { pick(Info.Process) }; Field(Info.ProcessDetails.title, get(Info.ProcessDetails)) { set(Info.ProcessDetails, it) }
+    Pairs(Info.BEANS - Info.Process - Info.ProcessDetails + Info.Decaf) { i, m -> when (i) {
         Info.Decaf -> Check("Decaf", decaf, m, isDecaf)
-        Info.Country, Info.Region, Info.Process, Info.Variety, Info.RoastedFor -> Picked(i.title, get(i), m) { pick(i) }
+        Info.Country, Info.Region, Info.Variety, Info.RoastedFor -> Picked(i.title, get(i), m) { pick(i) }
         Info.Altitude -> Metres(get(i), m) { set(i, it) }
         Info.Score -> Field(i.title, get(i), m, keep = { x -> x.replace(',', '.').filter { it.isDigit() || it == '.' }.take(5) }) { set(i, it) }
         else -> Field(i.title, get(i), m) { set(i, it) }
