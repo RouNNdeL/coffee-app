@@ -14,12 +14,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # always the newest one from master
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/caches/build-cache-1
-          key: gradle-${{ hashFiles('flake.lock', 'android/**/*.gradle.kts') }}
+          key: gradle-${{ github.sha }}
           restore-keys: gradle-
       # the same tools as on the computer at home, from flake.lock
       - name: Test the server
@@ -28,6 +29,14 @@ jobs:
           nix develop -c go -C server test ./...
       - name: Test, check and build the app
         run: nix develop -c gradle -p android check assembleDebug --console=plain
+      # what a tag saves, no other tag can read
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref == 'refs/heads/master'
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/build-cache-1
+          key: gradle-${{ github.sha }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coffee-debug-apk
@@ -38,14 +47,11 @@ jobs:
         with:
           name: reports
           path: android/*/build/reports
-  # the app for the phones: only for a version tag. Signed with the key in the repository's secrets, because a phone takes an update only with the same key
+  # the app for the phones: only for a version tag. Built while the tests run, and only released when they pass. Signed with the key in the repository's secrets, because a phone takes an update only with the same key
   app:
-    needs: android
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -62,7 +68,7 @@ jobs:
           path: |
             ~/.gradle/caches/modules-2
             ~/.gradle/caches/build-cache-1
-          key: gradle-${{ hashFiles('flake.lock', 'android/**/*.gradle.kts') }}
+          key: gradle-${{ github.sha }}
           restore-keys: gradle-
       - name: Build
         env:
@@ -72,14 +78,6 @@ jobs:
           version=$(sed -nE 's/.*versionName = "([0-9.]+)".*/\1/p' android/app/build.gradle.kts)
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then echo "::error::the tag is $GITHUB_REF_NAME, the app is $version"; exit 1; fi
           nix develop -c gradle -p android :app:assembleRelease --console=plain
-          cp android/app/build/outputs/apk/release/app-release.apk "coffee-$version.apk"
-      - name: Put it on the tag's release page
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file server/app/news.txt
-          gh release upload "$GITHUB_REF_NAME" coffee-*.apk --clobber
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app
@@ -89,13 +87,13 @@ jobs:
           if-no-files-found: error
           retention-days: 1
   # the server for the NAS, with the app in it for the phones: only for a version tag, and only what passed everything above
-  image:
-    needs: app
+  release:
+    needs: [android, app]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: read
+      contents: write
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -119,3 +117,12 @@ jobs:
           docker buildx build --pull --push --platform linux/amd64,linux/arm64 \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             -t "$image:latest" -t "$image:$version" server
+      - name: Put the app on the tag's release page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          apk="coffee-${GITHUB_REF_NAME#v}.apk"
+          cp server/app/app-release.apk "$apk"
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file server/app/news.txt
+          gh release upload "$GITHUB_REF_NAME" "$apk" --clobber
