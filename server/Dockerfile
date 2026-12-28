@@ -1,9 +1,14 @@
-# Built by .github/workflows/ci.yml, from the folder with coffee-server.jar in it. Nothing runs here, so it's the same for every kind of processor.
-FROM eclipse-temurin:21-jre-alpine
-COPY coffee-server.jar /coffee-server.jar
-ENV DATA=/data APP=/app SECRET_FILE=/run/secrets/secret KEY_FILE=/run/secrets/gemini
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
+WORKDIR /src
+COPY go.mod *.go ./
+ARG TARGETOS TARGETARCH
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /coffee-server .
+
+FROM alpine:3.25
+COPY --from=build /coffee-server /coffee-server
+ENV DATA=/data APP=/app SECRET_FILE=/run/secrets/secret LLM_KEY_FILE=/run/secrets/llm
 EXPOSE 8420
 VOLUME /data
 USER 1000:1000
-HEALTHCHECK --interval=60s --timeout=5s --start-period=20s CMD wget -qO- http://127.0.0.1:8420/health || exit 1
-ENTRYPOINT ["java", "-Xmx256m", "-jar", "/coffee-server.jar"]
+HEALTHCHECK --interval=60s --timeout=5s --start-period=5s CMD wget -qO- http://127.0.0.1:8420/health || exit 1
+ENTRYPOINT ["/coffee-server"]

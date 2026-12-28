@@ -12,7 +12,7 @@ android {
         applicationId = "coffee.dial"
         minSdk = 31; targetSdk = 36
         // until 1.0: the middle number goes up when something breaks (the app is emptied, or app and server have to change together), the last one for everything else
-        versionCode = 59; versionName = "0.14.0"
+        versionCode = 60; versionName = "0.15.0"
         ndk { abiFilters += "arm64-v8a" }
     }
     // the key and its password are in ~/.gradle/gradle.properties, on GitHub in secrets. Without them the release build isn't signed
@@ -30,6 +30,13 @@ android {
     testOptions { unitTests { isIncludeAndroidResources = true; all { it.maxHeapSize = "1200m"; it.maxParallelForks = 2 } } }
     lint { warningsAsErrors = false; abortOnError = true }
 }
+// the app's tests talk to the real server
+val coffeeServer = layout.buildDirectory.file("coffee-server")
+val buildServer = tasks.register<Exec>("buildServer") {
+    val source = rootProject.layout.projectDirectory.dir("../server"); inputs.files(fileTree(source) { include("*.go", "go.mod"); exclude("*_test.go") }); outputs.file(coffeeServer)
+    workingDir(source); commandLine("go", "build", "-o", coffeeServer.get().asFile.path, ".")
+}
+tasks.withType<Test>().configureEach { dependsOn(buildServer); systemProperty("coffee.server", coffeeServer.get().asFile.path) }
 dependencies {
     implementation(project(":core"))
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
@@ -47,7 +54,6 @@ dependencies {
     implementation("androidx.room:room-runtime:2.8.5")
     ksp("androidx.room:room-compiler:2.8.5")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
-    testImplementation(project(":server"))
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")

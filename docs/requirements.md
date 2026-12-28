@@ -47,12 +47,12 @@ Track how good or bad a coffee was when brewed a certain way, with as little eff
   - The camera reads all the time while it's held at the bag. What it recognises lights up on the picture and is listed below. Tapping any text says what it is. (asked for by the user)
   - The website matters as much, since some roasters only have the data there: paste a link, share the page from the browser, or scan the code on the bag. The page opens in the app. Roast date and weight then come from the bag, unless the page gives them (27 Dec, after a page on kofio.co did). In Edit, a page's roast date is only taken if it isn't after the day the coffee was bought.
   - Websites are read by an LLM only (26 Dec, the user: "I'd remove the rules that scrape the web from that app completely"). The phone collects the page's text, the server asks the model. Without the server, or without a key on it, the page only opens and you type.
-  - The model is Gemini 3 Flash to start with (26 Dec, the user). It's a setting on the server. The key stays on the server.
+  - The model is Gemini 3 Flash to start with (26 Dec, the user). It's a setting on the server, which talks to it through the OpenAI-compatible API, so it can be another provider's or a local one (28 Dec, the user). The key stays on the server.
   - Facts are structured (26 Dec, the user: "I want this to be Structured more, so that we don't mix polish and English country, region names etc."). Everything is kept in English. Country, process and "roasted for" are one from a list, varieties are one or several from a list, altitude is a number in metres (two for a range), Q score is a number. Harvest is text, as exact as the source: "Oct 2025", "Fall 2025" or "2025" (27 Dec, the user). (proposed) A roaster that was read is written like on the coffees from before. (proposed) Region has a list per country, and one that's missing can be added. Tastes are translated by the model. Harvest is always written like "Oct–Dec 2025".
   - The website a coffee was read from is kept with the purchase (26 and 27 Dec, the user) and opens from the purchase's page. (proposed) Without tracking parts; it can be changed or removed there.
   - Picking from the lists (26 Dec, the user: "Country 3, region 1 verity 3"): countries, with flags, and varieties stand in boxes, one per part of the world, with the used ones first. Regions go from A to Z, with a letter bar when the list is long. (proposed) Process and "roasted for" use the same boxes. Mock-ups: docs/mockups/picking.
   - Flags are only on the page for picking a country, nowhere else (26 Dec, the user, after seeing docs/mockups/flags).
-  - (proposed) For each fact the model also copies the words it goes by, and the server drops it if they aren't in the text. Varieties missing on the list are written to the server's log, so it can grow. The model gets the lists of countries, processes and varieties, but not the regions, which would make the prompt too long (26 Dec, the user). The server puts regions on their list afterwards.
+  - (proposed) For each fact the model also copies the words it goes by, and the app drops it if they aren't in the text. What the model said is written to the server's log, so the list of varieties can grow. The model gets the lists of countries, processes and varieties, but not the regions, which would make the prompt too long (26 Dec, the user). The server puts regions on their list afterwards.
   - The camera keeps its own word lists and patterns on the phone, since it lights up text live. (proposed) After Next, the model also reads the bag's text and fills in what's missing.
   - (proposed) What you typed or tapped always stays, and so do roast date and weight read from the bag.
   - You check the result before saving, and anything not found stays blank.
@@ -402,7 +402,7 @@ Agreed with the user on 27 Dec, mock-up in `docs/mockups/two`. Two for now, made
 
 ## 7. Server and backup
 
-- A server you host on your NAS, run with Docker.
+- A server you host on your NAS, run with Docker. Written in Go (28 Dec, the user). It knows nothing about coffee: it keeps the copies, passes questions on to the model, looks up exchange rates and has the newest app. The questions, and the checks of the answers, are in the app.
 - The phone keeps a full copy and works fully without the server. It syncs when it can reach it.
 - Away from home, the phone reaches it through your VPN, so nothing is opened to the internet.
 - Built 26 Dec: the phone sends everything it keeps whenever something changed and the server can be reached, and again when the app is opened. The server holds the newest copy and earlier ones by date (the last 20, one a day for a month, one a month for good).

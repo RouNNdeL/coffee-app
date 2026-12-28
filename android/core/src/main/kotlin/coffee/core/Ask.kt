@@ -1,6 +1,5 @@
 package coffee.core
 
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 import java.time.LocalDate
 
@@ -22,7 +21,7 @@ fun kept(url: String): String { val u = url.substringBefore('#'); val q = u.subs
 fun host(link: String) = link.substringAfter("://").substringBefore('/').lowercase().removePrefix("www.")
 
 /** What the phone saw of a coffee, for the model to read: the shop's page, the bag, or both. */
-@Serializable data class Ask(val today: String, val title: String = "", val site: String = "", val about: String = "", val page: List<String> = emptyList(), val bag: List<String> = emptyList()) {
+data class Ask(val today: String, val title: String = "", val site: String = "", val about: String = "", val page: List<String> = emptyList(), val bag: List<String> = emptyList()) {
     val text get() = (listOf(title, site, about) + page + bag).joinToString("\n")
     companion object {
         private const val MOST = 40_000
@@ -30,7 +29,7 @@ fun host(link: String) = link.substringAfter("://").substringBefore('/').lowerca
     }
 }
 /** [found] is empty when nothing was; [trouble] says why there's no answer. */
-@Serializable data class Answer(val found: Map<Info, String> = emptyMap(), val trouble: String = "") { companion object { const val FAILED = "Couldn't read it" } }
+data class Answer(val found: Map<Info, String> = emptyMap(), val trouble: String = "") { companion object { const val FAILED = "Couldn't read it" } }
 
 /** What the model says about one fact. [quote]: the words of the text it goes by, in the text's own language. */
 data class Told(val value: String, val quote: String)

@@ -1,5 +1,5 @@
 {
-  description = "Tools for building the coffee app: Java, Gradle and the Android SDK";
+  description = "Tools for building the coffee app and its server: Java, Gradle, the Android SDK and Go";
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   outputs = { nixpkgs, ... }:
     let
@@ -17,7 +17,7 @@
       }).androidsdk;
     in {
       devShells.x86_64-linux.default = pkgs.mkShellNoCC {
-        packages = [ pkgs.jdk21 pkgs.gradle_9 sdk ];
+        packages = [ pkgs.jdk21 pkgs.gradle_9 pkgs.go sdk ];
         JAVA_HOME = pkgs.jdk21.home;
         ANDROID_HOME = "${sdk}/libexec/android-sdk";
         # GitHub's machines have an SDK of their own, and Gradle takes only one

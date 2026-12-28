@@ -132,7 +132,7 @@ class RepoTest {
 
     @Test fun `a deleted brew gives its beans back, or not`() = run {
         val c = kenya(); val b = bagOf(c).id; val one = repo.save(brew(c, b)); val two = repo.save(brew(c, b)); assertEquals(155, repo.drawn(one.id))
-        repo.delete(one.id, false); assertEquals(2190, lib { it.brews.size == 1 }.bag(b)!!.leftTenths); assertEquals(0, repo.drawn(one.id))
+        repo.delete(one.id, false); assertEquals(2190, lib { l -> l.brews.map { it.id } == listOf(two.id) }.bag(b)!!.leftTenths); assertEquals(0, repo.drawn(one.id))
         repo.delete(two.id, true); assertEquals(2345, lib { it.brews.isEmpty() && it.bag(b)!!.usedTenths == 155 }.bag(b)!!.leftTenths); repo.delete(two.id, true)
         // the last of a bag, marked as empty afterwards: with the beans back it's open again. An earlier brew doesn't open it.
         val first = repo.save(brew(c, b)); val last = repo.save(brew(c, b)); repo.empty(b); lib { it.bag(b)!!.emptied != null }

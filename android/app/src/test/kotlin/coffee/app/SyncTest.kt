@@ -4,7 +4,6 @@ import androidx.room.Room
 import coffee.app.brew.*
 import coffee.app.data.*
 import coffee.core.*
-import coffee.server.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import org.junit.*
@@ -19,46 +18,46 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 class SyncTest {
     @get:Rule val dir = TemporaryFolder()
-    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob()); private val store by lazy { Store(dir.newFolder("nas")) }; private var nas = lazy { serve(store, 0, rates = Rates("http://127.0.0.1:${bank.address.port}/")) }; private val dbs = mutableListOf<Db>()
+    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob()); private fun nas(port: Int = 0) = Nas(File(dir.root, "nas"), port, bank = "http://127.0.0.1:${bank.address.port}/"); private var started = lazy { nas() }; private val nas get() = started.value; private val dbs = mutableListOf<Db>()
     private var open = false; private val asked = mutableListOf<String>(); private val bank = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0).apply { createContext("/") { x -> asked += x.requestURI.query; val b = """[{"rate":4.0}]""".toByteArray(); x.sendResponseHeaders(if (open) 200 else 503, b.size.toLong()); x.responseBody.use { it.write(b) } }; start() }
     private inner class Phone(val name: String, var busy: Boolean = false) {
         val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), Db::class.java).allowMainThreadQueries().build().also { dbs += it }; val repo = Repo(db, scope); val files: File = dir.newFolder(name)
         val server = Server(db, repo, RuntimeEnvironment.getApplication().getSharedPreferences(name, 0), scope, files, { busy }, quiet = 60_000)
         suspend fun <T : Sync> wait(what: Class<T>): T { return what.cast(withTimeout(5000) { server.state.first { what.isInstance(it) } })!! }
-        suspend fun connect() { repo.prepare(); repo.library.first { it.loaded }; server.connect("127.0.0.1:${nas.value.address.port}") }
+        suspend fun connect() { repo.prepare(); repo.library.first { it.loaded }; server.connect(nas) }
         suspend fun coffees(n: Int) { withTimeout(5000) { repo.library.first { it.coffees.size == n } } }
     }
-    @After fun close() { runBlocking { scope.coroutineContext.job.cancelAndJoin() }; if (nas.isInitialized()) nas.value.stop(0); dbs.forEach { it.close() }; bank.stop(0) }
+    @After fun close() { runBlocking { scope.coroutineContext.job.cancelAndJoin() }; if (started.isInitialized()) nas.close(); dbs.forEach { it.close() }; bank.stop(0) }
 
     @Test fun `everything comes back on a new phone`() = runBlocking {
-        val a = Phone("a"); a.repo.prepare(); Sample.fill(a.db); a.coffees(5); a.connect(); a.wait(Sync.Done::class.java); assertEquals(5, store.about().coffees)
-        val b = Phone("b"); b.connect(); b.wait(Sync.Done::class.java); assertEquals("an empty phone has nothing to ask about", a.db.copy(), b.db.copy()); assertTrue(a.db.copy().brews.size > 20); assertEquals("and changes nothing", 0, store.older().size)
+        val a = Phone("a"); a.repo.prepare(); Sample.fill(a.db); a.coffees(5); a.connect(); a.wait(Sync.Done::class.java); assertEquals(5, nas.about().coffees)
+        val b = Phone("b"); b.connect(); b.wait(Sync.Done::class.java); assertEquals("an empty phone has nothing to ask about", a.db.copy(), b.db.copy()); assertTrue(a.db.copy().brews.size > 20); assertEquals("and changes nothing", 0, nas.older().size)
         // it goes on from there: new ones don't get an old number
-        b.repo.addCoffee(Coffee(name = "New"), 2500, null, null); b.coffees(6); b.server.sync(); assertEquals(6, store.about().coffees); assertEquals(1, store.older().size)
-        a.server.sync(); assertTrue(a.server.state.value is Sync.Done); assertEquals(b.db.copy(), a.db.copy()); assertEquals("nothing new to save", 1, store.older().size)
+        b.repo.addCoffee(Coffee(name = "New"), 2500, null, null); b.coffees(6); b.server.sync(); assertEquals(6, nas.about().coffees); assertEquals(1, nas.older().size)
+        a.server.sync(); assertTrue(a.server.state.value is Sync.Done); assertEquals(b.db.copy(), a.db.copy()); assertEquals("nothing new to save", 1, nas.older().size)
     }
     @Test fun `the phone's data can win, and the server keeps the other`() = runBlocking {
         val a = Phone("a"); a.repo.prepare(); Sample.fill(a.db); a.coffees(5); a.connect(); a.wait(Sync.Done::class.java)
-        val b = Phone("b"); b.repo.addCoffee(Coffee(name = "Mine"), 2500, null, null); b.coffees(1); b.connect(); b.wait(Sync.Ask::class.java); b.server.keepPhone().join(); assertTrue(b.server.state.value is Sync.Done); assertEquals(1, store.about().coffees); assertEquals(5, Store.describe(store.older().single().readBytes())!!.coffees)
+        val b = Phone("b"); b.repo.addCoffee(Coffee(name = "Mine"), 2500, null, null); b.coffees(1); b.connect(); b.wait(Sync.Ask::class.java); b.server.keepPhone().join(); assertTrue(b.server.state.value is Sync.Done); assertEquals(1, nas.about().coffees); assertEquals(5, json.decodeFromString<Copy>(nas.older().single().readText()).coffees.size)
         // what a phone had before a restore is kept on it
         a.server.sync(); a.wait(Sync.Ask::class.java); a.busy = true; a.server.takeServer().join(); assertEquals("not during a brew", 5, a.db.copy().coffees.size); a.busy = false; a.server.takeServer().join(); assertEquals(1, a.db.copy().coffees.size); assertEquals(5, json.decodeFromString<Copy>(File(a.files, "before-restore.json").readText()).coffees.size)
     }
-    @Test fun `a server with a secret`() = runBlocking { nas = lazyOf(serve(store, 0, secret = "correct-horse-battery")); val a = Phone("a"); a.repo.addCoffee(Coffee(name = "One"), 2500, null, null); a.coffees(1); a.connect(); assertEquals(Sync.Locked(false), a.wait(Sync.Locked::class.java))
-        a.server.unlock("not this one"); assertEquals(Sync.Locked(true), withTimeout(5000) { a.server.state.first { it == Sync.Locked(true) } }); a.server.unlock("nor-this-one"); withTimeout(5000) { a.server.state.first { it == Sync.Looking }; a.server.state.first { it == Sync.Locked(true) } }; assertEquals(0, store.about().coffees)
-        a.server.unlock(" correct-horse-battery "); a.wait(Sync.Done::class.java); assertEquals(1, store.about().coffees); assertNotNull(a.server.read(Ask("2026-12-27", page = listOf("x"))))
+    @Test fun `a server with a secret`() = runBlocking { val a = Phone("a"); a.repo.addCoffee(Coffee(name = "One"), 2500, null, null); a.coffees(1); a.server.connect(nas.address); assertEquals(Sync.Locked(false), a.wait(Sync.Locked::class.java))
+        a.server.unlock("not this one"); assertEquals(Sync.Locked(true), withTimeout(5000) { a.server.state.first { it == Sync.Locked(true) } }); a.server.unlock("nor-this-one"); withTimeout(5000) { a.server.state.first { it == Sync.Looking }; a.server.state.first { it == Sync.Locked(true) } }; assertEquals(0, nas.about().coffees)
+        a.server.unlock(" correct-horse-battery "); a.wait(Sync.Done::class.java); assertEquals(1, nas.about().coffees); assertNotNull(a.server.read(Ask("2026-12-27", page = listOf("x"))))
         // another server never hears the first one's secret
-        a.server.disconnect(); a.connect(); assertEquals(Sync.Locked(false), a.wait(Sync.Locked::class.java)) }
+        a.server.disconnect(); a.server.connect(nas.address); assertEquals(Sync.Locked(false), a.wait(Sync.Locked::class.java)) }
     @Test fun `away from home, and an empty server`() = runBlocking {
-        val a = Phone("a"); a.repo.addCoffee(Coffee(name = "One"), 2500, null, null); a.coffees(1); a.connect(); a.wait(Sync.Done::class.java); val port = nas.value.address.port
-        nas.value.stop(0); a.repo.addCoffee(Coffee(name = "Two"), 2500, null, null); a.coffees(2); a.server.sync(); assertTrue((a.server.state.value as Sync.Away).at > 0)
-        File(dir.root, "nas/copy.json").delete(); val again = serve(store, port); nas = lazyOf(again); a.server.sync(); assertTrue(a.server.state.value is Sync.Done); assertEquals(2, store.about().coffees)
+        val a = Phone("a"); a.repo.addCoffee(Coffee(name = "One"), 2500, null, null); a.coffees(1); a.connect(); a.wait(Sync.Done::class.java); val port = nas.port
+        nas.close(); a.repo.addCoffee(Coffee(name = "Two"), 2500, null, null); a.coffees(2); a.server.sync(); assertTrue((a.server.state.value as Sync.Away).at > 0)
+        nas.forget(); started = lazyOf(nas(port)); a.server.sync(); assertTrue(a.server.state.value is Sync.Done); assertEquals(2, nas.about().coffees)
         a.server.disconnect(); a.server.sync(); assertEquals(Sync.Off, a.server.state.value)
     }
     @Test fun `something else at that address, and a copy from a newer app`() = runBlocking {
         val other = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress(0), 0).apply { createContext("/") { x -> val b = "<html>router</html>".toByteArray(); x.sendResponseHeaders(200, b.size.toLong()); x.responseBody.write(b); x.close() }; start() }
         val a = Phone("a"); a.repo.addCoffee(Coffee(name = "One"), 2500, null, null); a.coffees(1); a.server.connect("127.0.0.1:${other.address.port}"); assertEquals("Not a coffee server", a.wait(Sync.Trouble::class.java).text); other.stop(0)
-        store.put("""{"format":99,"coffees":[],"brews":[]}""".toByteArray(), ""); a.connect(); assertEquals("This copy is from another version of the app", a.wait(Sync.Trouble::class.java).text); assertEquals(1, a.db.copy().coffees.size)
-        store.put("""{"format":5,"coffees":[{"id":1,"name":"A"}],"purchases":[],"bags":[{"id":1,"purchaseId":7,"startTenths":5}],"brews":[],"draws":[],"profiles":[],"words":[],"settings":[]}""".toByteArray(), store.about().rev); a.server.sync(); a.wait(Sync.Ask::class.java); a.server.takeServer().join(); assertEquals("This copy is damaged", (a.server.state.value as Sync.Trouble).text); assertEquals("a broken copy changes nothing", "One", a.db.copy().coffees.single().name)
+        nas.put("""{"format":99,"coffees":[],"brews":[]}"""); a.connect(); assertEquals("This copy is from another version of the app", a.wait(Sync.Trouble::class.java).text); assertEquals(1, a.db.copy().coffees.size)
+        nas.put("""{"format":5,"coffees":[{"id":1,"name":"A"}],"purchases":[],"bags":[{"id":1,"purchaseId":7,"startTenths":5}],"brews":[],"draws":[],"profiles":[],"words":[],"settings":[]}"""); a.server.sync(); a.wait(Sync.Ask::class.java); a.server.takeServer().join(); assertEquals("This copy is damaged", (a.server.state.value as Sync.Trouble).text); assertEquals("a broken copy changes nothing", "One", a.db.copy().coffees.single().name)
     }
     @Test fun `a price in euros is converted, and again for another currency`() = runBlocking { open = true
         val a = Phone("a"); a.connect(); a.wait(Sync.Done::class.java); val c = a.repo.addCoffee(Coffee(name = "One"), 2500, null, null, "18.50 EUR")!!; a.coffees(1); a.server.sync()
@@ -97,18 +96,18 @@ class SyncTest {
     }
     @Test fun `an answer that got lost counts nothing twice`() = runBlocking { val (a, b) = two(); val c = a.db.copy(); val p = c.purchases.first { it.coffeeId == 1L }; val bag = c.bags.first { it.purchaseId == p.id && it.emptied == null }; fun used(x: Copy) = x.bags.first { it.id == bag.id }.usedTenths - bag.usedTenths
         // the server takes it, but the phone never hears of it
-        val port = nas.value.address.port; nas.value.stop(0); var lose = true; val real = serve(store, 0); val between = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress(port), 0).apply { createContext("/") { x ->
-            val r = java.net.http.HttpClient.newHttpClient().send(java.net.http.HttpRequest.newBuilder(java.net.URI("http://127.0.0.1:${real.address.port}${x.requestURI}")).method(x.requestMethod, java.net.http.HttpRequest.BodyPublishers.ofByteArray(x.requestBody.readBytes())).apply { x.requestHeaders.getFirst("Based-On")?.let { header("Based-On", it) } }.build(), java.net.http.HttpResponse.BodyHandlers.ofByteArray())
+        val port = nas.port; nas.close(); var lose = true; val real = nas(); started = lazyOf(real); val between = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress(port), 0).apply { createContext("/") { x ->
+            val r = java.net.http.HttpClient.newHttpClient().send(java.net.http.HttpRequest.newBuilder(java.net.URI("http://${real.address}${x.requestURI}")).method(x.requestMethod, java.net.http.HttpRequest.BodyPublishers.ofByteArray(x.requestBody.readBytes())).apply { listOf("Based-On", "Authorization").forEach { h -> x.requestHeaders.getFirst(h)?.let { header(h, it) } } }.build(), java.net.http.HttpResponse.BodyHandlers.ofByteArray())
             if (x.requestMethod == "PUT" && lose) { lose = false; x.close() } else { x.sendResponseHeaders(r.statusCode(), r.body().size.toLong()); x.responseBody.use { it.write(r.body()) } } }; start() }
-        try { a.repo.save(brew(bag, 1, 150)); a.server.sync(); assertTrue("${a.server.state.value}", a.server.state.value is Sync.Away); assertEquals(150, used(json.decodeFromString(store.copy()!!.decodeToString())))
+        try { a.repo.save(brew(bag, 1, 150)); a.server.sync(); assertTrue("${a.server.state.value}", a.server.state.value is Sync.Away); assertEquals(150, used(json.decodeFromString(real.copy())))
             b.repo.save(brew(bag, 1, 100)); b.server.sync(); a.repo.save(brew(bag, 1, 10)); assertEquals(260, used(same(a, b)))
-        } finally { between.stop(0); real.stop(0) }
+        } finally { between.stop(0) }
     }
     @Test fun `not while brewing, and what's new comes while the app is open`() = runBlocking { val (a, b) = two(); b.repo.addCoffee(Coffee(name = "New"), 2500, null, null); b.server.sync(); a.busy = true; a.server.sync(); assertEquals(5, a.db.copy().coffees.size); a.busy = false
         a.server.shown.value = true; a.coffees(6); a.server.shown.value = false }
-    @Test fun `a new empty server gets all of it, and both go on`() = runBlocking { val (a, b) = two(); val port = nas.value.address.port; File(dir.root, "nas/copy.json").delete(); a.server.disconnect(); a.server.connect("127.0.0.1:$port"); a.wait(Sync.Done::class.java); b.repo.addCoffee(Coffee(name = "New"), 2500, null, null); assertEquals(6, same(a, b).coffees.size) }
+    @Test fun `a new empty server gets all of it, and both go on`() = runBlocking { val (a, b) = two(); nas.forget(); a.server.disconnect(); a.server.connect(nas); a.wait(Sync.Done::class.java); b.repo.addCoffee(Coffee(name = "New"), 2500, null, null); assertEquals(6, same(a, b).coffees.size) }
     @Test fun `a copy from before there were people belongs to the first one`() = runBlocking { val a = Phone("a"); a.repo.prepare(); Sample.fill(a.db); a.coffees(5); val c = a.db.copy(); val old = kotlinx.serialization.json.JsonObject(json.encodeToJsonElement(Copy.serializer(), c).let { it as kotlinx.serialization.json.JsonObject } - setOf("people", "reviews", "past") + ("format" to kotlinx.serialization.json.JsonPrimitive(5))).toString()
-        store.put(old.toByteArray(), ""); val b = Phone("b"); b.connect(); b.wait(Sync.Done::class.java); assertEquals(c, b.db.copy()); b.repo.belongsTo("Ola"); assertEquals(c.brews.size, withTimeout(5000) { b.repo.library.first { it.name(it.who) == "Ola" } }.brews.size); b.server.sync(); assertEquals(Copy.FORMAT, Copy.read(store.copy()!!.decodeToString()).format) }
+        nas.put(old); val b = Phone("b"); b.connect(); b.wait(Sync.Done::class.java); assertEquals(c, b.db.copy()); b.repo.belongsTo("Ola"); assertEquals(c.brews.size, withTimeout(5000) { b.repo.library.first { it.name(it.who) == "Ola" } }.brews.size); b.server.sync(); assertEquals(Copy.FORMAT, Copy.read(nas.copy()).format) }
     @Test fun `a copy from before there were notes still counts`() { val c = Copy.read("""{"format":5,"coffees":[{"id":1,"name":"A"}],"purchases":[],"bags":[],"brews":[],"draws":[],"profiles":[],"words":[],"settings":[]}"""); assertEquals(Coffee(1, "A"), c.coffees.single()) }
     @Test fun addresses() { mapOf("nas" to "http://nas:8420", " 192.168.1.20 " to "http://192.168.1.20:8420", "nas:9000" to "http://nas:9000", "https://coffee.example/" to "https://coffee.example", "http://nas" to "http://nas", "" to null, "my nas" to null, "ftp://nas" to null, "nas/coffee" to null).forEach { (t, a) -> assertEquals(t, a, Server.address(t)) } }
 }

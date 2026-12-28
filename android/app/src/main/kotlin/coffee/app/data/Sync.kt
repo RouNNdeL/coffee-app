@@ -164,7 +164,8 @@ class Server(private val db: Db, private val repo: Repo, private val kept: Share
         } finally { c.disconnect() } }
     /** Lets the server's model read it. Null: there's no server to ask. */
     suspend fun read(ask: Ask): Answer? { if (address.value.isEmpty()) return null
-        return try { val (code, body) = call("POST", "/read", json.encodeToString(Ask.serializer(), ask), wait = 90_000); if (code == 200) json.decodeFromString<Answer>(body) else Answer(trouble = Answer.FAILED) } catch (_: IOException) { Answer(trouble = "Can't reach the server") } catch (_: SerializationException) { Answer(trouble = Answer.FAILED) } }
+        return try { val (code, body) = call("POST", "/read", json.encodeToString(Question.serializer(), Model.question(ask)), wait = 90_000); if (code != 200) return Answer(trouble = Answer.FAILED)
+            val r = json.decodeFromString<Reply>(body); if (r.trouble.isNotEmpty()) Answer(trouble = r.trouble) else withContext(Dispatchers.Default) { Model.understood(r.text, ask) }?.let { Answer(it) } ?: Answer(trouble = Answer.FAILED) } catch (_: IOException) { Answer(trouble = "Can't reach the server") } catch (_: SerializationException) { Answer(trouble = Answer.FAILED) } }
     private fun open(method: String, path: String, wait: Int) = ((try { URI(address.value + path).toURL() } catch (e: Exception) { throw IOException(e) }).openConnection() as HttpURLConnection).also { c ->
         c.requestMethod = method; kept.getString("secret", null)?.let { c.setRequestProperty("Authorization", "Bearer $it") }; c.connectTimeout = 5000; c.readTimeout = wait; c.useCaches = false; c.instanceFollowRedirects = false }
     private suspend fun call(method: String, path: String, body: String? = null, on: String = "", wait: Int = 20_000): Pair<Int, String> = withContext(Dispatchers.IO) {
