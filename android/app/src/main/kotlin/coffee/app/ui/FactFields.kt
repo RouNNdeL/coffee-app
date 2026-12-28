@@ -43,11 +43,11 @@ import kotlinx.coroutines.launch
 }
 
 /** The whole list on one page, what the library already has comes first. Regions go from A to Z, everything else is in boxes. */
-@Composable fun PickFact(i: Info, value: String, country: String, had: List<String>, set: (String) -> Unit, back: () -> Unit) = Column(Modifier.fillMaxSize().imePadding()) {
+@Composable fun PickFact(i: Info, value: String, country: String, had: List<String>, set: (String) -> Unit, /** Not if nobody picked it. */ clear: Boolean = true, back: () -> Unit) = Column(Modifier.fillMaxSize().imePadding()) {
     BackHandler(onBack = back); val many = i == Info.Variety; val chosen = if (many) value.split(", ").filter { it.isNotEmpty() } else listOf(value).filter { it.isNotEmpty() }
     val all = remember(i, country) { Facts.options(i, country).orEmpty() }; val first = remember(i) { (chosen + had.filter { i == Info.Region || it in all }).distinct() }; var find by remember { mutableStateOf("") }; val p = plain(find.trim())
     fun tap(x: String) { if (many) set((if (x in chosen) chosen - x else chosen + x).joinToString()).also { find = "" } else { set(x); back() } }
-    BackBar(back, if (chosen.isEmpty()) null else "Clear") { set("") }
+    BackBar(back, if (chosen.isEmpty() || !clear) null else "Clear") { set("") }
     val az = i == Info.Region && p.isEmpty(); val letters = remember(all) { all.groupBy { plain(it).first().uppercaseChar() } }; val scroll = rememberScrollState(); val at = remember(all) { mutableMapOf<Char, Int>() }; val scope = rememberCoroutineScope()
     Column(Modifier.padding(horizontal = 18.dp)) { Title(i.title)
         if (all.size > 12 || i == Info.Region) Search(find) { find = it } }

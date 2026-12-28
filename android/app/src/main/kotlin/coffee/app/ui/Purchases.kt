@@ -35,12 +35,12 @@ fun Purchase.facts(today: LocalDate) = listOf("Purchase date" to bought?.short(t
 @Composable fun Shown(facts: List<Pair<String, String>>, modifier: Modifier = Modifier) = Column(modifier, Arrangement.spacedBy(15.dp)) { Pairs(facts) { (l, x), m -> Column(m) { T(l, 14, C.label); T(x, 17, modifier = Modifier.padding(top = 2.dp)) } } }
 
 /** What a coffee is, and every time it was bought, the newest first. */
-@Composable fun DetailsPage(v: CoffeeView, today: LocalDate, home: String, room: Dp, back: () -> Unit, edit: () -> Unit, open: (Long) -> Unit) = Column(Modifier.fillMaxSize()) {
+@Composable fun DetailsPage(v: CoffeeView, today: LocalDate, home: String, room: Dp, back: () -> Unit, edit: () -> Unit, wheel: () -> Unit, open: (Long) -> Unit) = Column(Modifier.fillMaxSize()) {
     val facts = (Info.BEANS.map { it.title to Facts.shown(it, v.coffee.fact(it)) } +
         listOf("Decaf" to if (v.coffee.decaf) "Yes" else "", "In all" to if (v.count > 1) "${v.totalG} g in ${v.count} bags" else "")).filter { it.second.isNotBlank() }
     BackBar(back, "Edit", edit)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 18.dp + room)) {
-        Title(v.coffee.name, below = 4.dp); val taste = v.coffee.fact(Info.Taste); if (taste.isNotEmpty()) T(taste, 17, C.soft, height = 1.3)
+        Title(v.coffee.name, below = 4.dp); val taste = v.coffee.fact(Info.Taste); if (taste.isNotEmpty()) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { T(taste, 17, C.soft, height = 1.3, modifier = Modifier.weight(1f)); if (v.coffee.lit.isNotEmpty()) SmallWheel(v.coffee, wheel) }
         Shown(facts, Modifier.padding(2.dp, 18.dp, 2.dp, 0.dp))
         if (v.coffee.note.isNotEmpty()) Column(Modifier.padding(2.dp, 15.dp, 2.dp, 0.dp)) { T("Notes", 14, C.label); T(v.coffee.note, 17, height = 1.35, modifier = Modifier.padding(top = 2.dp)) }
         if (v.purchases.isNotEmpty()) T(if (v.purchases.size > 1) "Purchases" else "Purchase", 22, weight = W6, modifier = Modifier.padding(top = 30.dp, bottom = 4.dp).asTitle())

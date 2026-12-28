@@ -13,6 +13,9 @@ import coffee.core.*
 // How the app looks. A look is a Palette, its letters, its corners and its Pictures, and the pages only ever ask for those.
 // A new one: one more Palette and one more entry in Look. What it draws itself it overrides from Pictures, the rest stays as in the plain look.
 
+private val WHEEL = mapOf(TasteGroup.Floral to Color(0xFFD9589A), TasteGroup.Berry to Color(0xFFD93A55), TasteGroup.DriedFruit to Color(0xFF8E57AB), TasteGroup.OtherFruit to Color(0xFFEC7A2F), TasteGroup.Citrus to Color(0xFFB5B12A), TasteGroup.Sour to Color(0xFF7376D6),
+    TasteGroup.Green to Color(0xFF4FA67F), TasteGroup.Other to Color(0xFF4A9BB3), TasteGroup.Roasted to Color(0xFF8A6E60), TasteGroup.Spices to Color(0xFFC95B3A), TasteGroup.Nutty to Color(0xFFA8714B), TasteGroup.Sweet to Color(0xFFDFA03A))
+
 /** The dial's own colours. */
 @Immutable class DialColors(val face: Color, val rim: Color, /** What's still to come. */ val rest: Color, val major: Color, val minor: Color, val number: Color, /** The pointer, and the number under it. */ val now: Color, val tones: Map<Tone, Color>, /** What a colour fades into that isn't reached yet. */ val fade: Color = face, /** Inside the rings, where the number is. */ val core: Color = face)
 
@@ -23,7 +26,7 @@ import coffee.core.*
     val bag: Color, val ice: Color, val iceBag: Color, val iceLid: Color,
     val brew: Color, val bad: Color, val rate: Color, val warn: Color, val gone: Color, val goneTile: Color, val good: Color,
     val dial: DialColors, /** The five steps of a brew. */ val steps: List<Color>, /** The three of a split. */ val split: List<Color>, val leaf: Color, val tea: Color,
-    /** A coffee's card. Null: no taste is known. */ val tastes: Map<TasteGroup?, Color>, /** What's written on it, if that's another colour than on the page. */ val inks: Map<TasteGroup?, Color> = emptyMap(),
+    /** A coffee's card. Null: no taste is known. */ val tastes: Map<TasteGroup?, Color>, /** What's written on it, if that's another colour than on the page. */ val inks: Map<TasteGroup?, Color> = emptyMap(), /** On the flavor wheel, brighter than the cards. */ val wheel: Map<TasteGroup, Color> = WHEEL,
     /** The main button, and what's picked. */ val button: Color = ink,
     val dim: Color = mut, val ghost: Color = line, val card: Color = tile, val raised: Color = tile, /** Quiet words on a tile. */ val label: Color = mut, val arrow: Color = mut, /** On the brew's screens. */ val quiet: Color = mut,
     /** A box inside a tile, a button in it, and the lines there. */ val inner: Color = press, val key: Color = press, val hair: Color = line, val seam: Color = line,

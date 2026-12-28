@@ -28,7 +28,7 @@ import java.time.*
     @Serializable data object Coffees : Page; /** Everything that was bought. */ @Serializable data object Purchases : Page; @Serializable data object Archive : Page; @Serializable data object Brews : Page; /** [of]: someone else's brews. */ @Serializable data class Filter(val of: Long? = null) : Page; @Serializable data object Settings : Page; /** Plain weighing, and tea. */ @Serializable data object Scale : Page
     /** [look]: a frozen bag to look at. */
     @Serializable data class One(val id: Long, val look: Long? = null) : Page
-    @Serializable data class Edit(val id: Long) : Page; @Serializable data class Details(val id: Long) : Page; @Serializable data class Bought(val coffee: Long, val id: Long) : Page; @Serializable data class Bag(val id: Long) : Page; /** Two entries that are the same coffee. */ @Serializable data class Merge(val id: Long) : Page
+    @Serializable data class Edit(val id: Long) : Page; @Serializable data class Details(val id: Long) : Page; /** Its flavor wheel. */ @Serializable data class Wheel(val id: Long) : Page; @Serializable data class Bought(val coffee: Long, val id: Long) : Page; @Serializable data class Bag(val id: Long) : Page; /** Two entries that are the same coffee. */ @Serializable data class Merge(val id: Long) : Page
     /** [of]: on someone else's list. */ @Serializable data class Brew(val id: Long, val edit: Boolean = false, val of: Long? = null) : Page; @Serializable data class Join(val id: Long) : Page
     /** What others in the household brewed. */ @Serializable data object Others : Page; @Serializable data class Theirs(val id: Long) : Page; @Serializable data object Whose : Page
     @Serializable data class Pours(val id: Long) : Page; @Serializable data object Words : Page; @Serializable data object Currency : Page
@@ -36,7 +36,7 @@ import java.time.*
 }
 private val TABS = setOf(Page.Coffees, Page.Purchases, Page.Brews, Page.Scale, Page.Settings)
 /** The strip at the bottom is only on pages that are looked at. */
-private val Page.strip get() = this in TABS || this is Page.Archive || this is Page.One || this is Page.Details || this is Page.Others || this is Page.Theirs
+private val Page.strip get() = this in TABS || this is Page.Archive || this is Page.One || this is Page.Details || this is Page.Wheel || this is Page.Others || this is Page.Theirs
 /** Where Back leads: every step is remembered. */
 class Nav(first: List<Page> = listOf(Page.Coffees)) {
     var stack by mutableStateOf(first); private set
@@ -125,7 +125,8 @@ private fun place(depth: Int, p: Page) = "$depth $p"
                     override fun split(b: Bag): Boolean { val ok = k.bench.split(b); if (ok) { k.ready(); nav.go(Page.Split) } else stop = true; return ok }
                     override fun takeOut(b: Bag) = launch { k.repo.takeOut(b.id) }; override fun pick(b: Bag) = launch { k.repo.pick(b.id) }; override fun openBrew(id: Long) = nav.go(Page.Brew(id))
                 }) }
-                is Page.Details -> lib.coffee(page.id)?.let { v -> DetailsPage(v, day, lib.settings.currency, room, nav::back, { nav.go(Page.Edit(page.id)) }) { nav.go(Page.Bought(page.id, it)) } }
+                is Page.Details -> lib.coffee(page.id)?.let { v -> DetailsPage(v, day, lib.settings.currency, room, nav::back, { nav.go(Page.Edit(page.id)) }, { nav.go(Page.Wheel(page.id)) }) { nav.go(Page.Bought(page.id, it)) } }
+                is Page.Wheel -> lib.coffee(page.id)?.let { WheelPage(it.coffee, room, nav::back) }
                 is Page.Bought -> lib.coffee(page.coffee)?.purchases?.find { it.id == page.id }?.let { p -> PurchasePage(p, lib, day, if (nav.before == Page.Purchases) ({ nav.go(Page.One(page.coffee)) }) else null, nav::back, lib.coffee(page.coffee)!!.bags.any { it.purchase == p.id && it.spare(inUse) }, { f -> launch { k.repo.purchase(p.id, f) } }, { launch { k.repo.weigh(p.id, it) } }, { launch { k.repo.count(p.id, it, inUse) } }, if (running) null else ({ l -> if (l == null) lib.coffee(page.coffee)?.let { if (nav.before == Page.Purchases) deleteCoffee(it, nav::back) else deleteCoffee(it) } else delete(l, { nav.back(); /* its bag goes too */ if (nav.page is Page.Bag) nav.back() }) { k.repo.deletePurchase(p.id, l.map { it.id }) } })) }
                 is Page.Bag -> OneBag(k, nav, lib, day, page, inUse)
                 is Page.Merge -> lib.coffee(page.id)?.let { v -> MergePage(v, lib, day, nav::back) { stays, goes -> launch { k.holder.merge(stays, goes); k.repo.library.first { it.coffee(goes) == null }; nav.tab(Page.Coffees); nav.go(Page.One(stays)) } } }

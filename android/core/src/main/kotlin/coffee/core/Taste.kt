@@ -16,7 +16,13 @@ enum class TasteGroup(val title: String, val notes: String) {
     Other("Other", "stale, cardboard, papery, woody, musty, animalic, bitter, salty, medicinal, petroleum, skunky, rubber");
     companion object {
         val titles = entries.map { it.title }
-        /** The group of each note, in their order: the one most of them are in. If it's a tie, the one that comes first. */ fun most(titles: String) = titles.split(',').mapNotNull(::of).groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+        /** As they stand around the wheel, from the top. */
+        val ring = (entries - Other).let { it.take(7) + Other + it.drop(7) }
+        /** The one most notes are in. If it's a tie, the one that comes first. */
+        fun most(groups: Collection<TasteGroup>) = groups.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+        /** "peach: Other fruit, jasmine: Floral" */
+        fun placed(text: String) = text.split(',').mapNotNull { x -> val note = x.substringBeforeLast(':', "").trim().lowercase(); of(x.substringAfterLast(':'))?.takeIf { note.isNotEmpty() }?.let { note to it } }.toMap()
+        fun placing(notes: Map<String, TasteGroup>) = notes.entries.joinToString { (note, g) -> "$note: ${g.title}" }
         fun of(title: String) = plain(title.trim()).let { t -> entries.find { plain(it.title) == t } }
     }
 }

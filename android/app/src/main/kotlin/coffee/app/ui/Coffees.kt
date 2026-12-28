@@ -190,7 +190,7 @@ private val Filled.names get() = facts.sorted().map { it.title } + listOfNotNull
 /** What the coffee is. Its bags and purchases are corrected on pages of their own. Everything typed counts at once. [taken]: another coffee has the name. [filled] null: nothing was read yet. */
 @Composable fun EditPage(v: CoffeeView, c: Coffee, taken: Boolean, lib: Library, today: LocalDate, reading: Reading, filled: Filled?, on: EditActions) {
     val scroll = rememberScrollState(); var pick by rememberSaveable { mutableStateOf<Info?>(null) }; val set = on::set
-    pick?.let { i -> return PickFact(i, c.fact(i), c.country, lib.had(i, c.country), { set(c.with(i, it)) }) { pick = null } }
+    pick?.let { i -> return PickFact(i, c.fact(i), c.country, lib.had(i, c.country), { set(c.with(i, it)) }, i != Info.MainTaste || c.wheel != null) { pick = null } }
     var away by remember { mutableStateOf(false) }; val focus = LocalFocusManager.current
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().imePadding()) {

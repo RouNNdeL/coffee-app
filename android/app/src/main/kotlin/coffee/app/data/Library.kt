@@ -36,7 +36,7 @@ data class CoffeeView(val coffee: Coffee, val bags: List<Bag>, /** The ones of w
     val frozen = bags.filter { it.emptied == null && it.isFrozen }
     val large get() = open.firstOrNull()
     /** What it mainly tastes of. */
-    val group get() = coffee.wheel
+    val group get() = coffee.main
     /** How much of the large bag is left, up to 1. */
     val level get() = large?.let { if (it.startTenths > 0) (it.leftTenths.toFloat() / it.startTenths).coerceIn(0f, 1f) else 0f }
     /** The large bag is nearly empty: hardly enough for one more brew. */

@@ -59,7 +59,7 @@ class ShellTest {
     @Test fun `every page, to look at`() {
         open(); see("Coffees"); c.picture("app/01-coffees"); c.onNode(hasScrollToIndexAction()).performScrollToIndex(4); c.picture("app/02-coffees-end")
         nav.go(Page.Archive); see("Archive"); c.picture("app/03-archive"); nav.tab(Page.Coffees)
-        nav.go(Page.One(1)); see("Split"); c.picture("app/04-coffee"); tap("Details"); see("Purchases"); c.picture("app/05-details"); see("288"); see("19 Nov"); touch("14 Dec"); see("Purchase date"); c.picture("app/05c-purchase"); backKey(); backKey(); tap("Split"); c.picture("app/06-which-bag"); backKey(); assertEquals(Page.One(1), nav.page)
+        nav.go(Page.One(1)); see("Split"); c.picture("app/04-coffee"); tap("Details"); see("Purchases"); c.picture("app/05-details"); press("Flavor wheel"); see("Berry"); c.picture("app/05d-wheel"); assertEquals(Page.Wheel(1), nav.page); tap("Grapefruit"); c.picture("app/05e-wheel-held"); backKey(); see("288"); see("19 Nov"); touch("14 Dec"); see("Purchase date"); c.picture("app/05c-purchase"); backKey(); backKey(); tap("Split"); c.picture("app/06-which-bag"); backKey(); assertEquals(Page.One(1), nav.page)
         nav.go(Page.One(1, 3)); see("Take it out"); c.picture("app/07-frozen"); nav.tab(Page.Coffees); nav.go(Page.One(4)); see("Take it out"); c.picture("app/08-only-frozen"); nav.go(Page.One(5)); see("finished"); c.picture("app/09-finished")
         nav.go(Page.Edit(1)); see("Done"); c.picture("app/10-edit")
         nav.tab(Page.Brews); see("December"); c.picture("app/11-brews"); press("Only Great"); press("Filter"); see("Country"); c.picture("app/12-filter"); tap("Hario V60 02"); tap("Kenya"); c.onNode(hasText("Show", substring = true)).performClick(); c.picture("app/13-filtered")
@@ -195,7 +195,7 @@ class ShellTest {
         c.runOnIdle { nav.go(Page.New(link = shopPage.url)) }; until("opened") { opened == shopPage.url }; c.runOnIdle { shop(shopPage) }; see("Couldn't read it"); c.picture("app/47-trouble"); assertEquals("not again by itself", 1, asked.get()); works = true; tap("Try again"); see("Kirinyaga")
         c.runOnIdle { shop(web("https://northpier.example/peru", "Peru Cajamarca", "North Pier", "Region", "Cajamarca")) }; see("Peru Cajamarca"); assertTrue(c.onAllNodesWithText("Kirinyaga").fetchSemanticsNodes().isEmpty()); tap("Next"); see("Save"); see("Peru Cajamarca"); assertEquals(3, asked.get())
     } }
-    @Test fun `the main taste is chosen from the list`() { open(Page.One(3), Page.Edit(3)); fun main() = lib.coffee(3)!!.coffee.wheel
+    @Test fun `the main taste is chosen from the list`() { open(Page.One(3), Page.Edit(3)); fun main() = lib.coffee(3)!!.coffee.main
         tap("Main taste"); see("Nutty/Cocoa"); c.picture("app/30f-main-taste"); tap("Citrus fruit"); until("chosen") { main() == TasteGroup.Citrus }; see("Decaf"); see("Citrus fruit"); c.picture("app/30g-main-taste-chosen")
         tap("Main taste"); tap("Clear"); until("none") { main() == null }; tap("Berry"); until("another") { main() == TasteGroup.Berry }; backKey(); see("Split"); assertEquals(TasteGroup.Berry, lib.coffee(3)!!.group)
     }
