@@ -5,7 +5,7 @@ import kotlinx.serialization.json.*
 import java.io.File
 import java.security.*
 
-/** The app for the phones, from a folder server/offer.sh puts it in: the file, what the build says about it, and what's new in news.txt, one thing a line. */
+/** The app for the phones, from the server's app folder: the file, what the build says about it, and what's new in news.txt, one thing a line. */
 class Releases(private val dir: File?) {
     class Apk(val about: Release, val file: File)
     private var known: Pair<List<Long>, Apk?>? = null
