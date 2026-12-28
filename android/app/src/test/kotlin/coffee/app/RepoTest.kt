@@ -23,7 +23,11 @@ class RepoTest {
     @After fun close() { runBlocking { scope.coroutineContext.job.cancelAndJoin() }; db.close() }
 
     private fun run(f: suspend () -> Unit) = runBlocking { repo.prepare(); f() }
-    private suspend fun lib(until: (Library) -> Boolean = { true }) = withTimeout(5000) { repo.library.first { it.loaded && until(it) } }
+    /** What's in the database now. The app's own library comes from several queries, so right after a change it can be half new for a moment: it has to end up the same. */
+    private suspend fun lib(until: (Library) -> Boolean = { true }) = withTimeout(5000) {
+        val once = CoroutineScope(Dispatchers.Default + Job()); val l = try { Repo(db, once).library.first { it.loaded } } finally { once.coroutineContext.job.cancelAndJoin() }
+        repo.library.first { it == l }; assertTrue(until(l)); l
+    }
     private suspend fun kenya(start: Int = 2500, tag: String? = null) = repo.addCoffee(Coffee(name = "Kenya Kiambu"), start, LocalDate.of(2026, 12, 14), tag)!!
     private suspend fun bagOf(c: Long) = lib { it.coffee(c)?.large != null }.coffee(c)!!.large!!
 
