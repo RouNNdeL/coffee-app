@@ -12,7 +12,7 @@ android {
         applicationId = "coffee.dial"
         minSdk = 31; targetSdk = 36
         // until 1.0: the middle number goes up when something breaks (the app is emptied, or app and server have to change together), the last one for everything else
-        versionCode = 61; versionName = "0.15.1"
+        versionCode = 62; versionName = "0.15.2"
         ndk { abiFilters += "arm64-v8a" }
     }
     // the key and its password are in ~/.gradle/gradle.properties, on GitHub in secrets. Without them the release build isn't signed

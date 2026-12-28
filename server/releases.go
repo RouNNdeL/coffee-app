@@ -25,7 +25,7 @@ type Release struct {
 	path string
 }
 
-// Releases reads the app's folder: the APK, the output-metadata.json Gradle wrote beside it,
+// Releases reads the app's folder, which is part of the image: the APK, the output-metadata.json Gradle wrote beside it,
 // and news.txt with what's new, one thing a line.
 type Releases struct {
 	dir string

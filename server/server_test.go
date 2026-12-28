@@ -215,7 +215,7 @@ func TestTheAppForThePhones(t *testing.T) {
 		t.Errorf("got %+v", rel)
 	}
 	r := s.phone("GET", "/app.apk", "")
-	if r.body != string(apk) || r.header.Get("Content-Length") != "300000" || r.header.Get("Content-Type") != "application/vnd.android.package-archive" || !strings.Contains(r.header.Get("Content-Disposition"), "c-58.apk") {
+	if r.body != string(apk) || r.header.Get("Content-Length") != "300000" || r.header.Get("Content-Type") != "application/vnd.android.package-archive" || !strings.Contains(r.header.Get("Content-Disposition"), "coffee-0.58.0.apk") {
 		t.Errorf("%d, %v", len(r.body), r.header)
 	}
 	if page := s.phone("GET", "/", "").body; !strings.Contains(page, "App 0.58.0") {

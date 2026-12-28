@@ -1,10 +1,10 @@
-# Coffee server. See README.md for the .env file and the two folders it needs, then: docker compose up -d
+# Coffee server. See README.md for the .env file and the folder it needs, then: docker compose up -d
 services:
   coffee:
-    # latest is the newest version. To stay on one, put the app's version there, such as 0.15.1
+    # latest is the newest version. To stay on one, put the app's version there, such as 0.15.2
     image: ghcr.io/rounndel/coffee-server:latest
     container_name: coffee
-    # who owns ./data and ./app: see id -u and id -g
+    # who owns ./data: see id -u and id -g
     user: "1000:1000"
     # SECRET and LLM_API_KEY
     env_file: .env
@@ -19,7 +19,6 @@ services:
       - "8420:8420"
     volumes:
       - ./data:/data
-      - ./app:/app:ro
     read_only: true
     cap_drop:
       - ALL

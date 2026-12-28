@@ -6,6 +6,8 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags=
 
 FROM alpine:3.25
 COPY --from=build /coffee-server /coffee-server
+# news.txt, and in a release also the APK for the phones
+COPY app /app
 ENV DATA=/data APP=/app
 EXPOSE 8420
 VOLUME /data

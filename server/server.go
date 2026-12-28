@@ -13,7 +13,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 )
@@ -185,7 +184,7 @@ func (s *server) apk(w http.ResponseWriter, r *http.Request) {
 	defer f.Close()
 	note(w, "%s", rel.Name)
 	w.Header().Set("Content-Type", "application/vnd.android.package-archive")
-	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filepath.Base(rel.path)}))
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": "coffee-" + rel.Name + ".apk"}))
 	http.ServeContent(w, r, "", time.Time{}, f)
 }
 

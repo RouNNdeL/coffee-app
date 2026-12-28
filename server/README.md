@@ -3,7 +3,7 @@
 A small Go program without dependencies. Keeps a copy of everything in the app. The phone works without it and sends its data whenever something changed and the server can be reached.
 
 1. Put `compose.yaml` and `.env.example` in a folder on the NAS, the second one as `.env` (`chmod 600 .env`). In `compose.yaml`, set `user:` to yours (`id -u`, `id -g`).
-2. In that folder: `mkdir data app`, and fill in `.env`. `compose.yaml` is set up for Gemini. Any other provider or local model with an OpenAI-compatible API works too, with its address and model name in `LLM_URL` and `LLM_MODEL`. For one that needs no key, put any word there.
+2. In that folder: `mkdir data`, and fill in `.env`. `compose.yaml` is set up for Gemini. Any other provider or local model with an OpenAI-compatible API works too, with its address and model name in `LLM_URL` and `LLM_MODEL`. For one that needs no key, put any word there.
 3. `docker compose up -d`. `docker compose logs` says where it listens.
 4. In the app: Settings, Server, enter `<nas>:8420`, then the secret. In a browser it's the password; the name can be anything.
 
@@ -25,8 +25,8 @@ A small Go program without dependencies. Keeps a copy of everything in the app. 
 
 ## A new version
 
-Raise `versionName` and `versionCode` in `android/app/build.gradle.kts`, then tag that change `v` and the version: `jj tag set v0.15.2 -r @`, `jj git push --tag v0.15.2`. GitHub tests it, makes the server's image, and puts the app on the tag's release page.
+Raise `versionName` and `versionCode` in `android/app/build.gradle.kts`, then write what's new in `server/app/news.txt`, and tag that change `v` and the version: `jj tag set v0.15.2 -r @`, `jj git push --tag v0.15.2`. GitHub tests it, puts the app on the tag's release page, and makes the server's image with the app in it.
 
 Phones only take an update signed with the key they already know. Its path and password are in `~/.gradle/gradle.properties` as `signingKey` and `signingPassword`; GitHub has both as the repository secrets `SIGNING_KEY` (the file in base64) and `SIGNING_PASSWORD`. Keep a copy of both somewhere safe.
 
-The server offers the phones what's in its `app` folder: the APK, the `output-metadata.json` Gradle writes beside it (its `outputFile` is the APK's name), and `news.txt` with what's new, one thing a line. The phones ask the next time they're used, and load it from the server. A new phone gets it from the server's page in the browser. When app and server have to change together, change the server first.
+The app is part of the server's image, so updating the server also offers it to the phones. They ask the next time they're used, show what's new from `server/app/news.txt` (one thing a line, rewritten for every version), and load it from the server. A new phone gets it from the server's page in the browser. An image built by hand has no app in it, unless the APK and the `output-metadata.json` Gradle writes beside it are put in `server/app` first.
