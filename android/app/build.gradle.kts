@@ -15,7 +15,7 @@ android {
         versionCode = 58; versionName = "0.13.0"
         ndk { abiFilters += "arm64-v8a" }
     }
-    // runs much smoother than the debug build; signed with this computer's key, so updates have to be built here
+    // runs much smoother than the debug build; signed with ~/.android/debug.keystore, which GitHub has as a secret: a phone only takes updates with the same key
     buildTypes { release { signingConfig = signingConfigs.getByName("debug"); isMinifyEnabled = false } }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }

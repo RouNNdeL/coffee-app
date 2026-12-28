@@ -24,6 +24,8 @@ Keeps a copy of everything in the app. The phone works without it and sends its 
 
 ## A new version
 
-Raise `versionName` and `versionCode` in `android/app/build.gradle.kts`, then tag that change `v` and the version: `jj tag set v0.13.1 -r @`, `jj git push --tag v0.13.1`. GitHub tests it and makes the server's image.
+Raise `versionName` and `versionCode` in `android/app/build.gradle.kts`, then tag that change `v` and the version: `jj tag set v0.13.1 -r @`, `jj git push --tag v0.13.1`. GitHub tests it, makes the server's image, and puts the app on the tag's release page.
 
-The app for the phones isn't made there. Build it on the computer with the signing key, then `server/offer.sh <the server's app folder> "What's new"`. The phones ask the next time they're used, and load it from the server. A new phone gets it from the server's page in the browser. When app and server have to change together, change the server first.
+Phones only take an update signed with the key they already know, `~/.android/debug.keystore`. GitHub needs it once, as the repository secret `SIGNING_KEY`: `base64 -w0 ~/.android/debug.keystore | gh secret set SIGNING_KEY`. Keep a copy of that file somewhere safe.
+
+To offer the app to the phones: build it on the computer with the signing key, then `server/offer.sh <the server's app folder> "What's new"`. The phones ask the next time they're used, and load it from the server. A new phone gets it from the server's page in the browser. When app and server have to change together, change the server first.

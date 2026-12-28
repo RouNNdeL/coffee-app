@@ -40,6 +40,49 @@ jobs:
         with:
           name: reports
           path: android/*/build/reports
+  # the app for the phones: only for a version tag. Signed with the key in the secret SIGNING_KEY, because a phone takes an update only with the same key
+  app:
+    needs: android
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Signing key
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        run: |
+          if [ -z "$SIGNING_KEY" ]; then echo "::error::the secret SIGNING_KEY is missing, see server/README.md"; exit 1; fi
+          mkdir -p ~/.android; (umask 077; echo "$SIGNING_KEY" | base64 -d > ~/.android/debug.keystore)
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/build-cache-1
+          key: gradle-${{ hashFiles('flake.lock', 'android/**/*.gradle.kts') }}
+          restore-keys: gradle-
+      - name: Build
+        run: |
+          version=$(sed -nE 's/.*versionName = "([0-9.]+)".*/\1/p' android/app/build.gradle.kts)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then echo "::error::the tag is $GITHUB_REF_NAME, the app is $version"; exit 1; fi
+          nix develop -c gradle -p android :app:assembleRelease --console=plain
+          mv android/app/build/outputs/apk/release/app-release.apk "coffee-$version.apk"
+          nix develop -c sh -c '"$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$1"' sh "coffee-$version.apk" | tee certs.txt
+          if ! grep -q "$CERT" certs.txt; then echo "::error::signed with another key, the phones wouldn't take it"; exit 1; fi
+        env:
+          CERT: ae0e4f3683e9cd4c2504c2a98a3ddc7a4a15e6efd5cb29be8ccdfb05e3524b90
+      - name: Put it on the tag's release page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes ""
+          gh release upload "$GITHUB_REF_NAME" coffee-*.apk --clobber
   # the server for the NAS: only for a version tag, and only what passed everything above
   image:
     needs: android
