@@ -3,7 +3,7 @@
 Keeps a copy of everything in the app. The phone works without it and sends its data whenever something changed and the server can be reached.
 
 1. Put `compose.yaml` in a folder on the NAS. In it, set `OWNER` to the GitHub name, and `user:` to yours (`id -u`, `id -g`).
-2. In that folder: `mkdir data`, then `(umask 077; openssl rand -hex 16 > secret; touch gemini.key)`. For Gemini to read pages and bags, put the key from https://aistudio.google.com/api-keys in `gemini.key`.
+2. In that folder: `mkdir data app`, then `(umask 077; openssl rand -hex 16 > secret; touch gemini.key)`. For Gemini to read pages and bags, put the key from https://aistudio.google.com/api-keys in `gemini.key`.
 3. If the image is private: `docker login ghcr.io` with a token that can only read packages.
 4. `docker compose up -d`. `docker compose logs` says where it listens.
 5. In the app: Settings, Server, enter `<nas>:8420`, then the secret (`cat secret`). In a browser it's the password; the name can be anything.
@@ -21,3 +21,7 @@ Keeps a copy of everything in the app. The phone works without it and sends its 
 **Updating:** `docker compose pull && docker compose up -d`. Every push to main that passes the checks makes a new image, tagged `latest`, with the app's version, and with the commit. When the middle number of the version goes up (0.10 to 0.11), update the app and the server together.
 
 **Building it by hand:** `./dev gradle -p android :server:serverJar`, then `docker build -f server/Dockerfile android/server/build/libs`.
+
+## A new version of the app
+
+Build it on the computer with the signing key, then `server/offer.sh <the server's app folder> "What's new"`. The phones ask the next time they're used, and load it from the server. A new phone gets it from the server's page in the browser. When app and server have to change together, change the server first.

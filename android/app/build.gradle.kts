@@ -17,7 +17,7 @@ android {
     }
     // runs much smoother than the debug build; signed with this computer's key, so updates have to be built here
     buildTypes { release { signingConfig = signingConfigs.getByName("debug"); isMinifyEnabled = false } }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
     // stored compressed: the camera's reader would make the file twice as large
     packaging { jniLibs { useLegacyPackaging = true }; dex { useLegacyPackaging = true } }

@@ -14,6 +14,9 @@
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- new versions come from the user's own server -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
 
@@ -41,5 +44,6 @@
         <service android:name=".brew.TeaService" android:exported="false" android:foregroundServiceType="connectedDevice" />
         <receiver android:name=".brew.TeaReceiver" android:exported="false" />
         <receiver android:name=".brew.ReminderReceiver" android:exported="false" />
+        <receiver android:name=".InstallReceiver" android:exported="false"><intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
     </application>
 </manifest>

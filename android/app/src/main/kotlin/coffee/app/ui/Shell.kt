@@ -50,7 +50,7 @@ class Nav(first: List<Page> = listOf(Page.Coffees)) {
 }
 
 /** Everything the screens need. Tests build one with a made-up scale. */
-class Kitchen(val repo: Repo, val holder: BrewHolder, val scale: Scale, val thermometer: Thermometer, val splitter: Splitter, val tea: TeaHolder, val server: Server, val scope: CoroutineScope, val now: () -> Long = System::currentTimeMillis, val tags: TagDesk = TagDesk(), val looks: Looks = Looks(),
+class Kitchen(val repo: Repo, val holder: BrewHolder, val scale: Scale, val thermometer: Thermometer, val splitter: Splitter, val tea: TeaHolder, val server: Server, val scope: CoroutineScope, val now: () -> Long = System::currentTimeMillis, val tags: TagDesk = TagDesk(), val looks: Looks = Looks(), val updates: Updates? = null,
     /** Asks for what Bluetooth needs, if it's missing. */ val ready: () -> Unit = {}, /** Null: this phone has no NFC. */ val nfc: () -> Boolean? = { true }, val turnOnNfc: () -> Unit = {}, /** The camera, reading. Null: there's none, or it's not allowed. */ val camera: @Composable () -> (@Composable ((List<Seen>, String?) -> Unit) -> Unit)? = { null }, val page: @Composable (String, (Site) -> Unit) -> Unit = { u, see -> Browser(u, see) }) {
     val bench = Bench(holder, splitter, tea)
 }
@@ -115,7 +115,7 @@ private fun place(depth: Int, p: Page) = "$depth $p"
                 Page.Whose -> WhosePage(lib, nav::back, { launch { k.repo.belongsTo(it) } }, { launch { k.repo.belongsTo(it) } }) { launch { k.repo.rename(it) } }
                 is Page.Join -> lib.all.find { it.id == page.id }?.let { b -> JoinPage(b, lib, day, nav::back, { w, got -> launch { got(k.repo.word(w)) } }) { r, words, note -> launch { k.repo.join(b.id, r, words, note) }; nav.tab(Page.Brews) } }
                 Page.Settings -> { val sb by k.scale.battery.collectAsState(); val tb by k.thermometer.battery.collectAsState(); val tl by k.thermometer.link.collectAsState(); val sync by k.server.state.collectAsState(); val at by k.server.address.collectAsState()
-                    SettingsPage(lib, Device("Timemore Dot", link, sb) { if (it) { k.ready(); k.scale.connect() } else k.scale.disconnect() }, Device("Deiss TMWR1516U", tl, tb) { if (it) { k.ready(); k.thermometer.connect() } else k.thermometer.disconnect() }, ServerLine(at, sync, day, running, k.server::connect, k.server::unlock, k.server::disconnect, { k.server.keepPhone() }, { k.server.takeServer() }, { k.server.retry() }), room, { f -> launch { k.repo.settings(f) } }, { nav.go(Page.Pours(it)) }, { launch { nav.go(Page.Pours(k.repo.saveProfile(Profile.new))) } }, { nav.go(Page.Words) }, { nav.go(Page.Currency) }, { nav.go(Page.Whose) }, { k.looks.set(it.name) }) }
+                    SettingsPage(lib, Device("Timemore Dot", link, sb) { if (it) { k.ready(); k.scale.connect() } else k.scale.disconnect() }, Device("Deiss TMWR1516U", tl, tb) { if (it) { k.ready(); k.thermometer.connect() } else k.thermometer.disconnect() }, ServerLine(at, sync, day, running, k.server::connect, k.server::unlock, k.server::disconnect, { k.server.keepPhone() }, { k.server.takeServer() }, { k.server.retry() }, k.updates?.state?.collectAsState()?.value?.let { it.release.name to k.updates::ask }), room, { f -> launch { k.repo.settings(f) } }, { nav.go(Page.Pours(it)) }, { launch { nav.go(Page.Pours(k.repo.saveProfile(Profile.new))) } }, { nav.go(Page.Words) }, { nav.go(Page.Currency) }, { nav.go(Page.Whose) }, { k.looks.set(it.name) }) }
                 Page.Scale -> ScaleTab(k, link, room, running) { stop = true }
                 Page.Currency -> CurrencyPage(lib.settings.currency, nav::back) { c -> launch { k.repo.settings { it.copy(currency = c) } }; nav.back() }
                 Page.Words -> if (lib.loaded) WordsPage(lib.words, k.repo::newId, nav::back) { launch { k.repo.words(it) } }
@@ -161,6 +161,8 @@ private fun place(depth: Int, p: Page) = "$depth $p"
             Rising(tabs, Modifier.align(Alignment.BottomCenter)) { Row(Modifier.fillMaxWidth().height(TAB_BAR).background(C.black)) { listOf(Triple(Page.Coffees, "Coffees", R.drawable.ic_step_bean), Triple(Page.Brews, "Brews", R.drawable.ic_nav_brews), Triple(Page.Scale, "Scale", R.drawable.ic_nav_scale), Triple(Page.Settings, "Settings", R.drawable.ic_nav_settings)).forEach { (p, t, i) -> val on = p == if (tab == Page.Purchases) Page.Coffees else tab; val c = if (on) C.ink else C.tabOff; Column(Modifier.weight(1f).fillMaxHeight().tap(selected = on) { nav.tab(p) }, Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { Ic(i, 24, c); T(t, 14, c, W5) } } } }
             val sync by k.server.state.collectAsState()
             if (lib.loaded && lib.nobody && tabs && !running && sync is Sync.Done) Box(Modifier.fillMaxSize().background(C.black).pointerInput(Unit) {}) { WhosePage(lib, null, { launch { k.repo.belongsTo(it) } }, { launch { k.repo.belongsTo(it) } }) {} }
+            // it closes the app, so not while something runs
+            else if (k.updates != null) { val new by k.updates.state.collectAsState(); val asks by k.updates.asks.collectAsState(); new?.takeIf { asks && tabs && !running && !teaRuns }?.let { UpdatePopup(it, k.updates::later, k.updates::install) } }
     } } }
 }
 

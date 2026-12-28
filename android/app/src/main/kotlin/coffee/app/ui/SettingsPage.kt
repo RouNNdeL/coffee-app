@@ -23,7 +23,7 @@ import coffee.core.*
 import java.time.*
 
 data class Device(val name: String, val link: Link, /** The last one known. */ val battery: Charge?, val connect: (Boolean) -> Unit)
-class ServerLine(val address: String, val state: Sync, val today: LocalDate, val busy: Boolean, val connect: (String) -> Unit, val unlock: (String) -> Unit, val disconnect: () -> Unit, val keepPhone: () -> Unit, val takeServer: () -> Unit, val retry: () -> Unit)
+class ServerLine(val address: String, val state: Sync, val today: LocalDate, val busy: Boolean, val connect: (String) -> Unit, val unlock: (String) -> Unit, val disconnect: () -> Unit, val keepPhone: () -> Unit, val takeServer: () -> Unit, val retry: () -> Unit, /** A newer app, and to get it. */ val update: Pair<String, () -> Unit>? = null)
 private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp to "1.3.0, 1.3.1, 1.3.2, 1.4.0", Grinder.C40 to "23, 24, 25", Grinder.KUltra to "7.4, 7.5, 7.6", Grinder.Encore to "21, 22, 23", Grinder.K6 to "89, 90, 91")
 
 /** One box per group, a line per setting. A tap folds the setting out in place, one at a time. */
@@ -59,6 +59,7 @@ private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp t
             if (lib.others.isNotEmpty()) { Rule(C.seam); Switch("Month’s cost for everyone", R.drawable.ic_people, s.everyone) { set { it.copy(everyone = !it.everyone) } } }
             if (!lib.nobody) { Rule(C.seam); SetRow("This phone", { icon(R.drawable.ic_set_phone) }, Modifier.tap(onClick = person)) { text(lib.name(lib.who)); Ic(R.drawable.ic_right, 20, C.mut) } }
             line("Server", { icon(R.drawable.ic_set_server) }, { ServerState(server) }) { ServerBody(server) }
+            server.update?.let { (name, get) -> Rule(C.seam); SetRow("Update", { icon(R.drawable.ic_set_update) }, Modifier.tap(onClick = get)) { text(name); Ic(R.drawable.ic_right, 20, C.mut) } }
         }
     }
 }

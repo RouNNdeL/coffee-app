@@ -65,6 +65,8 @@ class Server(private val db: Db, private val repo: Repo, private val kept: Share
     val state = MutableStateFlow<Sync>(if (address.value.isEmpty()) Sync.Off else Sync.Away(kept.getLong("at", 0)))
     /** The model the server asks, empty for none. */
     val model = MutableStateFlow(kept.getString("model", "").orEmpty())
+    /** The app the server has, each time it says so. */
+    val offered = MutableSharedFlow<Int>(replay = 1, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
     /** Somebody looks at the app: then what others changed comes at once. */
     val shown = MutableStateFlow(false)
     private val one = Mutex(); private val rows = db.rows()
@@ -80,7 +82,9 @@ class Server(private val db: Db, private val repo: Repo, private val kept: Share
 
     suspend fun sync() = guarded { even(about()) }
     /** Only asks whether there's something new, which is quick. What the user has to look at first is left alone. */
-    private suspend fun look() = guarded { val s = state.value; if (s is Sync.Trouble || s is Sync.Locked || busy()) return@guarded
+    private suspend fun look() = guarded { val s = state.value; if (s is Sync.Locked || busy()) return@guarded
+        // a newer app may be what helps
+        if (s is Sync.Trouble) { try { about() } catch (_: IOException) { } catch (_: SerializationException) { }; return@guarded }
         val there = about(); if (s is Sync.Ask) { if (there.rev != s.there.rev) even(there) } else if (s !is Sync.Done || there.rev != marks().firstOrNull()) even(there) }
     private suspend fun even(first: About) { var there = first
         repeat(6) {
@@ -149,14 +153,23 @@ class Server(private val db: Db, private val repo: Repo, private val kept: Share
         withContext(Dispatchers.IO) { files.listFiles { f -> f.name.startsWith(FILE) && f.name != file(k.rev).name }?.forEach { it.delete() } }
         kept.edit { putLong("at", now()) }; state.value = Sync.Done(kept.getLong("at", 0)) }
     private fun ask(there: About) { val l = repo.library.value; state.value = Sync.Ask(there, l.coffees.size, l.all.size) }
-    private suspend fun about(): About { val (code, body) = call("GET", "/about"); if (code != 200) throw SerializationException(); return json.decodeFromString<About>(body).also { a -> model.value = a.model; kept.edit { putString("model", a.model) } } }
+    private suspend fun about(): About { val (code, body) = call("GET", "/about"); if (code != 200) throw SerializationException(); return json.decodeFromString<About>(body).also { a -> model.value = a.model; kept.edit { putString("model", a.model) }; offered.tryEmit(a.app) } }
+    /** What's known about the app there. Null: it can't say now. */
+    suspend fun release(): Release? = try { val (code, body) = call("GET", "/app"); if (code == 200) json.decodeFromString<Release>(body) else null } catch (_: IOException) { null } catch (_: SerializationException) { null }
+    /** All of the app, or an IOException. */
+    suspend fun download(r: Release, to: java.io.OutputStream, part: (Float) -> Unit) = withContext(Dispatchers.IO) { val c = open("GET", "/app.apk", 20_000)
+        try { if (c.responseCode != 200) throw IOException("${c.responseCode}"); val sum = java.security.MessageDigest.getInstance("SHA-256"); val b = ByteArray(1 shl 16); var n = 0L; var told = 0
+            c.inputStream.use { while (true) { ensureActive(); val k = it.read(b); if (k < 0) break; n += k; if (n > r.size) throw IOException("too long"); to.write(b, 0, k); sum.update(b, 0, k); val p = (n * 100 / r.size).toInt(); if (p != told) { told = p; part(p / 100f) } } }
+            if (n != r.size || sum.digest().toHexString() != r.sha) throw IOException("another file")
+        } finally { c.disconnect() } }
     /** Lets the server's model read it. Null: there's no server to ask. */
     suspend fun read(ask: Ask): Answer? { if (address.value.isEmpty()) return null
         return try { val (code, body) = call("POST", "/read", json.encodeToString(Ask.serializer(), ask), wait = 90_000); if (code == 200) json.decodeFromString<Answer>(body) else Answer(trouble = Answer.FAILED) } catch (_: IOException) { Answer(trouble = "Can't reach the server") } catch (_: SerializationException) { Answer(trouble = Answer.FAILED) } }
+    private fun open(method: String, path: String, wait: Int) = ((try { URI(address.value + path).toURL() } catch (e: Exception) { throw IOException(e) }).openConnection() as HttpURLConnection).also { c ->
+        c.requestMethod = method; kept.getString("secret", null)?.let { c.setRequestProperty("Authorization", "Bearer $it") }; c.connectTimeout = 5000; c.readTimeout = wait; c.useCaches = false; c.instanceFollowRedirects = false }
     private suspend fun call(method: String, path: String, body: String? = null, on: String = "", wait: Int = 20_000): Pair<Int, String> = withContext(Dispatchers.IO) {
-        val c = (try { URI(address.value + path).toURL() } catch (e: Exception) { throw IOException(e) }).openConnection() as HttpURLConnection
+        val c = open(method, path, wait)
         try {
-            c.requestMethod = method; kept.getString("secret", null)?.let { c.setRequestProperty("Authorization", "Bearer $it") }; c.connectTimeout = 5000; c.readTimeout = wait; c.useCaches = false; c.instanceFollowRedirects = false
             if (body != null) { val b = body.toByteArray(); c.doOutput = true; c.setRequestProperty("Based-On", on); c.setRequestProperty("Content-Type", "application/json"); c.setFixedLengthStreamingMode(b.size); c.outputStream.use { it.write(b) } }
             val code = c.responseCode; if (code == 401) throw Refused(); code to ((if (code < 400) c.inputStream else c.errorStream)?.use { it.readBytes().decodeToString() }.orEmpty())
         } finally { c.disconnect() }

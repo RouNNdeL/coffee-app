@@ -3,7 +3,7 @@ services:
   coffee:
     image: ghcr.io/OWNER/coffee-server:latest
     container_name: coffee
-    # who owns ./data, ./secret and ./gemini.key: see id -u and id -g
+    # who owns ./data, ./app, ./secret and ./gemini.key: see id -u and id -g
     user: "1000:1000"
     environment:
       MODEL: gemini-3-flash-preview
@@ -12,6 +12,7 @@ services:
       - "8420:8420"
     volumes:
       - ./data:/data
+      - ./app:/app:ro
       - ./secret:/run/secrets/secret:ro
       - ./gemini.key:/run/secrets/gemini:ro
     read_only: true

@@ -48,10 +48,10 @@ class Store(private val dir: File, private val now: () -> Instant = Instant::now
     }
 }
 
-/** GET /about, GET and PUT /copy, POST /read, GET /rate, and a small page for people. All of it only for who knows the [secret]. Null: for everyone, in tests. */
-fun serve(store: Store, port: Int, gemini: Gemini = Gemini({ null }), rates: Rates = Rates(), secret: String? = null): HttpServer = HttpServer.create(InetSocketAddress(port), 0).apply {
+/** GET /about, GET and PUT /copy, POST /read, GET /rate, GET /app and /app.apk, and a small page for people. All of it only for who knows the [secret]. Null: for everyone, in tests. */
+fun serve(store: Store, port: Int, gemini: Gemini = Gemini({ null }), rates: Rates = Rates(), secret: String? = null, releases: Releases = Releases(null)): HttpServer = HttpServer.create(InetSocketAddress(port), 0).apply {
     executor = Executors.newVirtualThreadPerTaskExecutor()
-    createContext("/") { x -> val t = System.nanoTime(); var note = ""; try { if (x.requestURI.path == "/health") x.send(200, "text/plain", "ok\n") else if (secret != null && !x.knows(secret)) x.refuse() else answer(store, gemini, rates, x) { note = ", $it" } } catch (e: Exception) { System.err.println("${x.requestMethod} ${x.requestURI.path}: $e"); runCatching { x.send(500, "text/plain", "Something went wrong, see the log\n") } } finally { x.close(); if (x.requestURI.path !in setOf("/about", "/health") || x.responseCode != 200) println(line(store, x, (System.nanoTime() - t) / 1_000_000) + note) } }
+    createContext("/") { x -> val t = System.nanoTime(); var note = ""; try { if (x.requestURI.path == "/health") x.send(200, "text/plain", "ok\n") else if (secret != null && !x.knows(secret)) x.refuse() else answer(store, gemini, rates, releases, x) { note = ", $it" } } catch (e: Exception) { System.err.println("${x.requestMethod} ${x.requestURI.path}: $e"); runCatching { x.send(500, "text/plain", "Something went wrong, see the log\n") } } finally { x.close(); if (x.requestURI.path !in setOf("/about", "/health") || x.responseCode != 200) println(line(store, x, (System.nanoTime() - t) / 1_000_000) + note) } }
     start()
 }
 /** Who asked for what, and how it went. A refused copy also says what each side has. */
@@ -69,8 +69,8 @@ private fun sha(s: String) = MessageDigest.getInstance("SHA-256").digest(s.toByt
 private fun HttpExchange.refuse() { if (requestHeaders.getFirst("Authorization") != null) Thread.sleep(1000); responseHeaders.add("WWW-Authenticate", "Basic realm=\"Coffee\", charset=\"UTF-8\""); send(401, "text/plain", "Needs the secret\n") }
 /** What's in [f], if it's long enough not to be guessed. */
 fun secret(f: File): String? = f.takeIf { it.isFile }?.readText()?.trim()?.takeIf { s -> s.length >= 16 && s.none { it.isWhitespace() || it.isISOControl() || it.code > 126 } }
-private fun answer(store: Store, gemini: Gemini, rates: Rates, x: HttpExchange, note: (String) -> Unit) {
-    val path = x.requestURI.path; val m = x.requestMethod; val about = { Json.encodeToString(About.serializer(), store.about().copy(model = if (gemini.ready) gemini.model else "")) }
+private fun answer(store: Store, gemini: Gemini, rates: Rates, releases: Releases, x: HttpExchange, note: (String) -> Unit) {
+    val path = x.requestURI.path; val m = x.requestMethod; val about = { Json.encodeToString(About.serializer(), store.about().copy(model = if (gemini.ready) gemini.model else "", app = releases.now()?.about?.code ?: 0)) }
     when {
         m == "GET" && path == "/about" -> x.send(200, "application/json", about())
         m == "GET" && path == "/copy" -> store.copy()?.let { x.send(200, "application/json", it) } ?: x.send(404, "text/plain", "Nothing here yet\n")
@@ -87,15 +87,17 @@ private fun answer(store: Store, gemini: Gemini, rates: Rates, x: HttpExchange, 
             if (r == null) x.send(404, "text/plain", "No such rate\n") else x.send(200, "application/json", Json.encodeToString(Rate.serializer(), Rate(r)))
         }
         m == "GET" && path.startsWith("/older/") -> store.older().find { it.name == path.removePrefix("/older/") }?.let { x.send(200, "application/json", it.readBytes()) } ?: x.send(404, "text/plain", "Not here\n")
-        m == "GET" && path == "/" -> x.send(200, "text/html; charset=utf-8", page(store))
+        m == "GET" && path == "/app" -> releases.now()?.let { x.send(200, "application/json", Json.encodeToString(Release.serializer(), it.about)) } ?: x.send(404, "text/plain", "No app here\n")
+        m == "GET" && path == "/app.apk" -> releases.now()?.let { a -> x.responseHeaders.add("Content-Type", "application/vnd.android.package-archive"); x.responseHeaders.add("Content-Disposition", "attachment; filename=\"${a.file.name}\""); a.file.inputStream().use { x.sendResponseHeaders(200, a.about.size); it.transferTo(x.responseBody) }; note(a.about.name) } ?: x.send(404, "text/plain", "No app here\n")
+        m == "GET" && path == "/" -> x.send(200, "text/html; charset=utf-8", page(store, releases.now()?.about))
         else -> x.send(404, "text/plain", "Not here\n")
     }
 }
 private fun HttpExchange.send(code: Int, type: String, body: String) = send(code, type, body.toByteArray())
 private fun HttpExchange.send(code: Int, type: String, body: ByteArray) { responseHeaders.add("Content-Type", type); responseHeaders.add("Cache-Control", "no-store"); responseHeaders.add("X-Content-Type-Options", "nosniff"); sendResponseHeaders(code, if (body.isEmpty()) -1 else body.size.toLong()); responseBody.write(body) }
-private fun page(store: Store): String { val a = store.about(); val zone = ZoneId.systemDefault(); val f = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, H:mm", java.util.Locale.UK)
+private fun page(store: Store, app: Release?): String { val a = store.about(); val zone = ZoneId.systemDefault(); val f = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, H:mm", java.util.Locale.UK)
     return """<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Coffee</title><style>body{background:#000;color:#f4f3f1;font:17px/1.5 system-ui;max-width:34rem;margin:2rem auto;padding:0 1.2rem}a{color:inherit}li{margin:.3rem 0}</style><h1>Coffee</h1>""" +
-        (if (a.rev.isEmpty()) "<p>Nothing here yet. Enter this address in the app: Settings, Server." else "<p>${a.coffees} coffees, ${a.brews} brews<br>Saved ${f.format(Instant.ofEpochMilli(a.at).atZone(zone))}<p><a href=/copy download=coffee.json>Download</a>") +
+        (if (a.rev.isEmpty()) "<p>Nothing here yet. Enter this address in the app: Settings, Server." else "<p>${a.coffees} coffees, ${a.brews} brews<br>Saved ${f.format(Instant.ofEpochMilli(a.at).atZone(zone))}<p><a href=/copy download=coffee.json>Download</a>") + (if (app == null) "" else "<p><a href=/app.apk>App ${app.name}</a>") +
         store.older().take(60).joinToString("") { "<li><a href=/older/${it.name} download>${it.name.take(10)} ${it.name.substring(11, 16).replace('-', ':')} UTC</a>" }.let { if (it.isEmpty()) "" else "<h2>Earlier</h2><ul>$it</ul>" } + "</html>" }
 
 fun main() {
@@ -105,5 +107,5 @@ fun main() {
     if (!dir.isDirectory && !dir.mkdirs() || !dir.canWrite()) { System.err.println("Can't write to ${dir.absolutePath}"); kotlin.system.exitProcess(1) }
     val lock = File(System.getenv("SECRET_FILE") ?: "secret"); val secret = secret(lock) ?: run { System.err.println("No secret in ${lock.absolutePath}. It has to be alone in that file, at least 16 letters and digits. To make one: openssl rand -hex 16"); kotlin.system.exitProcess(1) }
     val gemini = Gemini(Gemini.fromFile(File(System.getenv("KEY_FILE") ?: "gemini.key")), System.getenv("MODEL")?.ifBlank { null } ?: Gemini.MODEL)
-    val s = serve(Store(dir), port, gemini, secret = secret); Runtime.getRuntime().addShutdownHook(Thread { s.stop(2) }); println("Coffee server on port $port, data in ${dir.absolutePath}, ${if (gemini.ready) gemini.model else "no Gemini key yet"}")
+    val s = serve(Store(dir), port, gemini, secret = secret, releases = Releases(File(System.getenv("APP") ?: "app"))); Runtime.getRuntime().addShutdownHook(Thread { s.stop(2) }); println("Coffee server on port $port, data in ${dir.absolutePath}, ${if (gemini.ready) gemini.model else "no Gemini key yet"}")
 }

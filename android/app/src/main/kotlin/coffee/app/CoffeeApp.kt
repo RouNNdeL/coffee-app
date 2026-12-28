@@ -22,12 +22,17 @@ class CoffeeApp : Application() {
     lateinit var server: Server; private set
     lateinit var tea: TeaHolder; private set
     lateinit var looks: Looks; private set
+    lateinit var updates: Updates; private set
+    val updating by lazy { getSharedPreferences("update", MODE_PRIVATE) }
 
     override fun onCreate() {
         super.onCreate()
         Channels.create(this); looks = Looks(getSharedPreferences("look", MODE_PRIVATE))
         val kept = getSharedPreferences("server", MODE_PRIVATE)
-        val db = Repo.open(this); repo = Repo(db, scope); reminder = Reminder(this)
+        val db = Repo.open(this)
+        // once after an update, and before anything else looks at the database
+        val luggage = Luggage(filesDir, db, BuildConfig.VERSION_CODE); if (luggage.here) runBlocking { luggage.unpack() }
+        repo = Repo(db, scope); reminder = Reminder(this)
         val charges = Charges(getSharedPreferences("devices", MODE_PRIVATE))
         scale = Scale(BleWire(this, scope, "TIMEMORE", Dot.SERVICE, listOf(Dot.NOTIFY), true, { repo.library.value.settings.scale }) { a -> repo.settings { it.copy(scale = a) } }, scope, charge = charges.last("scale"))
         thermometer = Thermometer(BleWire(this, scope, Thermo.NAME, Thermo.SERVICE, listOf(Thermo.EVENTS, Thermo.TEMPS), false, { repo.library.value.settings.thermometer }) { a -> repo.settings { it.copy(thermometer = a) } }, scope, charge = charges.last("thermometer"))
@@ -39,6 +44,7 @@ class CoffeeApp : Application() {
             onWater = { bell.once(when (it) { Alert.Boil -> 0; Alert.Near -> 2; Alert.Ready -> 3 }) }, onSettled = { reminder.cancel(it) })
         tea = TeaHolder(scale, thermometer, getSharedPreferences("tea", MODE_PRIVATE), File(filesDir, "tea.json"), scope, alarm = { TeaReceiver.plan(this, it) }, bell = bell::ring)
         server = Server(db, repo, kept, scope, filesDir, { holder.brew.value != null || splitter.state.value != null })
+        updates = Updates(server, BuildConfig.VERSION_CODE, updating, scope, PhoneInstaller(this), luggage::pack) { java.time.LocalDate.now().toEpochDay() }
         scope.launch { repo.prepare(); repo.library.first { it.loaded }; holder.resume() }
         scope.launch { holder.brew.map { it?.live == true }.distinctUntilChanged().filter { it }.collect { keepAlive() } }
         scope.launch { tea.tea.map { it?.start != null }.distinctUntilChanged().filter { it }.collect { keepTea() } }
