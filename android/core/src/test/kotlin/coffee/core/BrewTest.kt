@@ -151,6 +151,12 @@ class BrewTest {
             assertEquals("$target", when { target < 94 -> listOf(Alert.Boil); target == 94 -> listOf(Alert.Boil, Alert.Near); else -> Alert.entries }, alerts.map { it.second }) }
         assertEquals(listOf(283 to Alert.Boil, 339 to Alert.Near, 357 to Alert.Ready), real(96).first)
     }
+    @Test fun `how long it boils`() {
+        fun boils(vararg t: Pair<Double, Int>): List<Boolean> { var k = Kettle(); return t.map { (s, x) -> k = k.read(x, 93, (s * 1000).toLong()); k.boils((s * 1000).toLong()) } }
+        // as recorded on 27 and 28 December
+        assertEquals(listOf(false, true, true, true, true, true, true, true, false), boils(0.0 to 99, 1.0 to 100, 1.4 to 98, 1.9 to 100, 7.0 to 100, 8.0 to 99, 9.0 to 99, 10.0 to 100, 13.0 to 99))
+        assertFalse(Kettle().read(100, 93, 0).read(null, 93, 1000).boils(1000))
+    }
     /** A second between two readings. */
     private fun Brew.each(vararg t: Int) = t.fold(this) { b, x -> b.thermometer(x, (b.kettle.recent.lastOrNull()?.at ?: 0) + 1000) }
     @Test fun `a probe taken out of the kettle doesn't change the water's temperature`() {

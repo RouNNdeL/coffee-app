@@ -96,6 +96,15 @@ const val FOLD = 220
     LaunchedEffect(open) { if (open) { if (moves) kotlinx.coroutines.delay(FOLD + 30L); into.bringIntoView() } }
     return bringIntoViewRequester(into)
 }
+/** Comes and goes on the spot. */
+@Composable fun Popping(shown: Boolean, content: @Composable () -> Unit) {
+    if (!LocalMotion.current) { if (shown) content() } else AnimatedVisibility(shown, enter = fadeIn(tween(FOLD)) + scaleIn(tween(FOLD), .85f), exit = fadeOut(tween(160)) + scaleOut(tween(160), .92f)) { content() }
+}
+/** Like a bell, once a second: as long as the beep that goes with it. */
+@Composable fun Shaking(content: @Composable () -> Unit) {
+    val turn = if (!LocalMotion.current) null else rememberInfiniteTransition().animateFloat(0f, 0f, infiniteRepeatable(keyframes { durationMillis = 1000; listOf(80, 240, 400).forEach { 15f at it; -15f at it + 80 }; 0f at 600 }))
+    Box(Modifier.graphicsLayer { rotationZ = turn?.value ?: 0f; transformOrigin = TransformOrigin(.5f, .15f) }) { content() }
+}
 /** The arrow of something that folds out. */
 @Composable fun turned(open: Boolean): Float { val a by animateFloatAsState(if (open) 180f else 0f, if (LocalMotion.current) tween(FOLD) else snap()); return a }
 /** The bar with the three tabs. */

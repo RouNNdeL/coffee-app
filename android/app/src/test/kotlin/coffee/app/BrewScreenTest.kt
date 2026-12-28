@@ -20,11 +20,11 @@ class BrewScreenTest {
     @get:Rule val c = createComposeRule()
     private val did = mutableListOf<String>()
     private var brew by mutableStateOf(Brew(1, "Kenya", 10, Brewer.V60, Grinder.Ode2, Profile.defaults[0], 16, 60, 93, lastMix = 60, best = setOf(16, 17)))
-    private var link by mutableStateOf(Link.On); private var time = 0L
+    private var link by mutableStateOf(Link.On); private var ringing by mutableStateOf(false); private var time = 0L
     private val bags = listOf(Bag(10, 1, 2500, 2400), Bag(11, 1, 2500, 0))
     private val on = object : BrewActions {
         override fun next() { did += "next" }; override fun back() { did += "back" }; override fun tare() { did += "tare" }; override fun strength(by: Int) { did += "strength $by" }; override fun target(by: Int) { did += "target $by" }
-        override fun grind(n: Int) { did += "grind $n"; brew = brew.copy(grind = n) }; override fun leave() { did += "leave" }; override fun close() { did += "close" }; override fun empty(yes: Boolean) { did += "empty $yes" }
+        override fun grind(n: Int) { did += "grind $n"; brew = brew.copy(grind = n) }; override fun leave() { did += "leave" }; override fun close() { did += "close" }; override fun empty(yes: Boolean) { did += "empty $yes" }; override fun dismiss() { did += "dismiss"; ringing = false }
     }
     private fun Brew.on(t: Int, flow: Int = 0) = (1..6).fold(this) { b, _ -> b.scale(t, flow) }
     /** A minute between two readings. */ private fun Brew.temps(vararg t: Int) = t.fold(this) { b, x -> b.thermometer(x, (b.kettle.recent.lastOrNull()?.at ?: 0) + 60_000) }
@@ -45,7 +45,7 @@ class BrewScreenTest {
             "34-ground-off" to (ground.tare().on(148).on(-5200) to 0), "35-pour-off" to (pour.pouring(all.copy(liftedAt = 118.0)).on(-5200) to 119_000), "36-dripper-off" to (pour.pouring(wait.copy(liftedAt = 20.0)).on(-150) to 21_000), "37-only-dripper" to (pour.pouring(all.copy(liftedAt = 118.0)).on(1630) to 119_000),
         )
     }
-    private fun screen(empty: Bag? = null) = c.show { BrewScreen(brew, link, bags, empty, { time }, on) }
+    private fun screen(empty: Bag? = null) = c.show { BrewScreen(brew, link, bags, empty, { time }, on, ringing = ringing) }
     private fun set(b: Pair<Brew, Long>) { time = b.second; brew = b.first }
     private fun all(suffix: String) { val l = states(); screen(Bag(10, 1, 2500, 2460)); l.forEach { (n, b) -> link = if (n == "22-lost") Link.Connecting else Link.On; set(b); c.picture("brew$suffix/$n") } }
 
@@ -60,6 +60,12 @@ class BrewScreenTest {
         set(s["11-cooling"]!!); c.waitForIdle(); c.onNodeWithContentDescription("Target down").performClick(); c.onNodeWithContentDescription("Grind up").performClick()
         assertEquals(listOf("tare", "next", "leave", "back", "strength 5", "target -1", "grind 17"), did); assertEquals(17, brew.grind)
     }
+    private fun rings(to: String) { val s = states(); screen(); ringing = true; brew = s["16b-ground-cooling"]!!.first.copy(kettle = Kettle(100, 100, recent = listOf(Degrees(0, 100)))); c.picture("$to/26b-boils-ground"); brew = s["10-heating"]!!.first.temps(98, 100); c.picture("$to/26-boils")
+        fun places() = listOf("100 °C", "Grind", "Next").map { c.onNodeWithText(it).getUnclippedBoundsInRoot() }
+        val before = places()
+        c.onNodeWithText("Dismiss").performClick(); c.onNodeWithText("Dismiss").assertDoesNotExist(); assertEquals(listOf("dismiss"), did); assertEquals("nothing moves", before, places()) }
+    @Test fun `the boil is dismissed`() = rings("brew")
+    @Test @Config(qualifiers = "w360dp-h616dp-xhdpi") fun `the boil on a small phone`() = rings("brew-small")
     @Test fun `nothing to press by mistake while pouring`() {
         screen(); set(states()["18-pour"]!!); c.waitForIdle(); c.onNodeWithText("Next").assertDoesNotExist(); c.onNodeWithText("Tare").assertDoesNotExist(); c.onNodeWithText("70 g").assertExists()
         c.onNodeWithContentDescription("Back").performClick(); set(states()["23-done"]!!.let { (b, t) -> b.copy(savedId = 7) to t }); c.waitForIdle(); c.onNodeWithContentDescription("Back").performClick(); assertEquals(listOf("back", "back"), did); c.picture("brew/25-done-back")

@@ -32,5 +32,5 @@ class BleWireTest {
         val (from, bytes) = withTimeout(5000) { got.await() }; assertEquals(Dot.NOTIFY, from); assertArrayEquals(reading, bytes)
         assertTrue(wire.write(Dot.WRITE, byteArrayOf(9, 8))); assertArrayEquals(byteArrayOf(9, 8), g.latestWrittenBytes); wire.stop()
     }
-    @Test @Config(sdk = [31]) fun `the beeps shake the phone on Android 12 too`() { val c = RuntimeEnvironment.getApplication(); val bell = coffee.app.brew.Bell(c); bell.once(3); val v = Shadows.shadowOf(c.getSystemService(android.os.Vibrator::class.java)); assertTrue(v.isVibrating); bell.ring(true); assertTrue(v.isVibrating); bell.ring(false); assertFalse(v.isVibrating) }
+    @Test @Config(sdk = [31]) fun `the beeps shake the phone on Android 12 too`() { val c = RuntimeEnvironment.getApplication(); val bell = coffee.app.brew.Bell(c); bell.once(3); val v = Shadows.shadowOf(c.getSystemService(android.os.Vibrator::class.java)); assertTrue(v.isVibrating); bell.ring(true); assertTrue(v.isVibrating); bell.ring(false); assertFalse(v.isVibrating); bell.boil(); assertTrue(v.isVibrating); bell.stop(); assertFalse(v.isVibrating) }
 }

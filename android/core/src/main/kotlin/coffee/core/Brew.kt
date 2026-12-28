@@ -58,6 +58,8 @@ import kotlin.math.roundToInt
         target - now >= 2 -> Heat.Under
         else -> Heat.Ready
     }
+    /** Still at 100 °C. While it boils the readings fall below that for up to 2 seconds. */
+    fun boils(at: Long) = recent.any { it.t >= BOIL && at - it.at < 3000 }
     /** What's worth an alert now, and wasn't yet with the reading before, [was]. */
     fun alert(was: Kettle, target: Int): Alert? {
         val s = state(target); val before = was.state(target)

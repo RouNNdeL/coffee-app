@@ -28,10 +28,10 @@ class HolderTest {
         val db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), Db::class.java).allowMainThreadQueries().setQueryExecutor { it.run() }.setTransactionExecutor { it.run() }.build()
         val bg = t.backgroundScope
         val repo = Repo(db, bg, now); val dot = FakeDot(bg, now); val bbq = FakeThermo()
-        val file = File(dir.root, "brew.json"); val alerts = mutableListOf<Alert>(); var undone = 0; val saved = mutableListOf<BrewRow>()
+        val file = File(dir.root, "brew.json"); val alerts = mutableListOf<Alert>(); var quiet = 0; var undone = 0; val saved = mutableListOf<BrewRow>()
         var life = CoroutineScope(bg.coroutineContext + SupervisorJob(bg.coroutineContext[Job]))
         lateinit var scale: Scale; lateinit var splitter: Splitter
-        fun make(): BrewHolder { scale = Scale(dot, life, now); splitter = Splitter(repo, scale, life); return BrewHolder(repo, scale, Thermometer(bbq, life), file, life, now, { saved += it }, { alerts += it }, { undone++ }) }
+        fun make(): BrewHolder { scale = Scale(dot, life, now); splitter = Splitter(repo, scale, life); return BrewHolder(repo, scale, Thermometer(bbq, life), file, life, now, { saved += it }, { alerts += it }, { quiet++ }, { undone++ }) }
         var h = make(); var coffee = 0L; var bag = 0L
         val b get() = h.brew.value!!
 
@@ -58,6 +58,14 @@ class HolderTest {
     }
     private fun kitchen(f: suspend Kitchen.() -> Unit) = runTest { Kitchen(this).run { try { f() } finally { db.close() } } }
 
+    private suspend fun Kitchen.boil() { bbq.there = true; open(); toHeat(); listOf(98, 99).forEach { bbq.temp(it); wait(1.0) }; assertFalse(h.ringing.value); reads(100); assertTrue(h.ringing.value); assertEquals(listOf(Alert.Boil), alerts) }
+    private fun Kitchen.reads(vararg t: Int) = t.forEach { bbq.temp(it); wait(1.0) }
+    @Test fun `the boil rings until it's over`() = kitchen { boil(); listOf(98, 100, 99, 99, 100, 99, 99).forEach { reads(it); assertTrue(h.ringing.value) }; reads(99); assertFalse(h.ringing.value); assertEquals(1, quiet)
+        reads(100); assertFalse("once is enough", h.ringing.value); assertEquals(listOf(Alert.Boil), alerts) }
+    @Test fun `the boil rings until it's dismissed`() = kitchen { boil(); h.dismiss(); assertFalse(h.ringing.value); assertEquals(1, quiet); reads(100, 100, 100); assertFalse(h.ringing.value); h.dismiss(); assertEquals(1, quiet); assertEquals(listOf(Alert.Boil), alerts) }
+    @Test fun `whoever goes on has heard the boil`() = kitchen { boil(); next(); assertEquals(Step.Ground, b.step); assertFalse(h.ringing.value); assertEquals(1, quiet) }
+    @Test fun `no brew, no ringing`() = kitchen { boil(); h.stop(false); assertFalse(h.ringing.value); assertEquals(1, quiet) }
+    @Test fun `a kettle that keeps it at 100, and nobody there`() = kitchen { boil(); repeat(295) { reads(100) }; assertTrue(h.ringing.value); repeat(8) { reads(100) }; assertFalse(h.ringing.value) }
     @Test fun `a whole brew, from the bag to the summary`() = kitchen {
         bbq.there = true; open(); toHeat()
         listOf(60, 98, 99).forEach { bbq.temp(it); wait(20.0) }; assertEquals(emptyList<Alert>(), alerts); listOf(100, 99, 100, 99, 97, 96, 95).forEach { bbq.temp(it); wait(20.0) }; assertEquals(listOf(Alert.Boil), alerts); assertEquals(93, b.target)

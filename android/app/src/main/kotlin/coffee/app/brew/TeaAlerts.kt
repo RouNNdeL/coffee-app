@@ -55,18 +55,13 @@ class TeaReceiver : BroadcastReceiver() {
 /** Two short beeps, over and over, as loud as an alarm: also when the phone is on silent. */
 class Bell(private val c: Context) {
     private var sound: AudioTrack? = null
-    fun ring(on: Boolean) {
-        val shake = c.getSystemService(Vibrator::class.java)
-        sound?.runCatching { stop(); release() }; sound = null; shake?.cancel(); if (!on) return
-        shake?.alarm(VibrationEffect.createWaveform(longArrayOf(0, 130, 90, 130, 750), 0))
-        play(beeps(), true)
-    }
-    /** Once: [short] beeps, or a long one for 0. */
-    fun once(short: Int) {
-        ring(false); val shake = if (short == 0) longArrayOf(0, 600) else LongArray(2 * short) { if (it == 0) 0 else if (it % 2 == 1) 130 else 90 }
-        c.getSystemService(Vibrator::class.java)?.alarm(VibrationEffect.createWaveform(shake, -1))
-        play(if (short == 0) beep() else beeps(short, .1), false)
-    }
+    fun ring(on: Boolean) { stop(); if (on) shaking(beeps(), true, 0, 130, 90, 130, 750) }
+    /** Long beeps, until [stop]. */
+    fun boil() { stop(); shaking(beep(), true, 0, 600, 400) }
+    /** Once: [n] short beeps. */
+    fun once(n: Int) { stop(); shaking(beeps(n, .1), false, *LongArray(2 * n) { if (it == 0) 0 else if (it % 2 == 1) 130 else 90 }) }
+    fun stop() { sound?.runCatching { stop(); release() }; sound = null; c.getSystemService(Vibrator::class.java)?.cancel() }
+    private fun shaking(pcm: ShortArray, again: Boolean, vararg shake: Long) { c.getSystemService(Vibrator::class.java)?.alarm(VibrationEffect.createWaveform(shake, if (again) 0 else -1)); play(pcm, again) }
     private fun play(pcm: ShortArray, again: Boolean) {
         sound = runCatching {
             AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
@@ -77,7 +72,8 @@ class Bell(private val c: Context) {
     companion object {
         private const val RATE = 44100
         private fun tone(s: Double, x: Double, length: Double) = if (x < 0 || x > length) 0.toShort() else (sin(2 * PI * 1760 * s) * min(1.0, min(x, length - x) / .005) * 22000).toInt().toShort()
-        fun beep() = ShortArray(RATE * 7 / 10) { i -> val s = i.toDouble() / RATE; tone(s, s, .6) }
+        /** A long one and a pause, a second together. */
+        fun beep() = ShortArray(RATE) { i -> val s = i.toDouble() / RATE; tone(s, s, .6) }
         /** Beep, beep, and [quiet] seconds after them. The ends are soft, or they would click. */
         fun beeps(n: Int = 2, quiet: Double = .75) = ShortArray((RATE * (n * .22 - .09 + quiet)).roundToInt()) { i -> val s = i.toDouble() / RATE; tone(s, s - .22 * min(n - 1, (s / .22).toInt()), .13) }
     }

@@ -41,7 +41,7 @@ class CoffeeApp : Application() {
         val bell = Bell(this)
         holder = BrewHolder(repo, scale, thermometer, File(filesDir, "brew.json"), scope,
             onSaved = { row -> reminder.plan(row, repo.library.value.coffee(row.coffeeId)?.coffee?.name.orEmpty(), repo.library.value.settings.reminderMin) },
-            onWater = { bell.once(when (it) { Alert.Boil -> 0; Alert.Near -> 2; Alert.Ready -> 3 }) }, onSettled = { reminder.cancel(it) })
+            onWater = { when (it) { Alert.Boil -> bell.boil(); Alert.Near -> bell.once(2); Alert.Ready -> bell.once(3) } }, onQuiet = bell::stop, onSettled = { reminder.cancel(it) })
         tea = TeaHolder(scale, thermometer, getSharedPreferences("tea", MODE_PRIVATE), File(filesDir, "tea.json"), scope, alarm = { TeaReceiver.plan(this, it) }, bell = bell::ring)
         server = Server(db, repo, kept, scope, filesDir, { holder.brew.value != null || splitter.state.value != null })
         updates = Updates(server, BuildConfig.VERSION_CODE, updating, scope, PhoneInstaller(this), luggage::pack) { java.time.LocalDate.now().toEpochDay() }

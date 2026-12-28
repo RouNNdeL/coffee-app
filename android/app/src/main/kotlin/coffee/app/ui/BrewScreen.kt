@@ -9,8 +9,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
@@ -25,12 +27,12 @@ import kotlin.math.*
 
 /** What the brew screens can ask for. The holder does the work; pictures and tests use their own. */
 interface BrewActions {
-    fun next(); fun back(); fun tare(); fun strength(by: Int); fun target(by: Int); fun grind(n: Int); fun leave(); fun close(); fun empty(yes: Boolean)
+    fun next(); fun back(); fun tare(); fun strength(by: Int); fun target(by: Int); fun grind(n: Int); fun leave(); fun close(); fun empty(yes: Boolean); fun dismiss()
 }
 fun BrewHolder.actions(leave: () -> Unit) = object : BrewActions {
     override fun next() = this@actions.next(); override fun back() = this@actions.back(); override fun tare() = this@actions.tare()
     override fun strength(by: Int) = this@actions.strength(by); override fun target(by: Int) = this@actions.target(by); override fun grind(n: Int) = this@actions.grind(n)
-    override fun leave() = leave(); override fun close() = leave(); override fun empty(yes: Boolean) = answerEmpty(yes)
+    override fun leave() = leave(); override fun close() = leave(); override fun empty(yes: Boolean) = answerEmpty(yes); override fun dismiss() = this@actions.dismiss()
 }
 
 /** Fixed sizes: these screens fill the phone exactly, and their numbers are huge already. */
@@ -44,7 +46,7 @@ fun BrewHolder.actions(leave: () -> Unit) = object : BrewActions {
 }
 
 /** Every step from the beans to the summary: a dial on top, one large number, and at most two buttons. */
-@Composable fun BrewScreen(b: Brew, link: Link, bags: List<Bag>, askEmpty: Bag?, now: () -> Long, on: BrewActions, /** What the coffee tastes of. */ tastes: List<String> = emptyList()) = FixedText {
+@Composable fun BrewScreen(b: Brew, link: Link, bags: List<Bag>, askEmpty: Bag?, now: () -> Long, on: BrewActions, /** What the coffee tastes of. */ tastes: List<String> = emptyList(), /** The water boils. */ ringing: Boolean = false) = FixedText {
     val at = clockFor(b, now); val f = b.face(at, link == Link.On, link == Link.Connecting); val low = b.step == Step.Done
     BoxWithConstraints(Modifier.fillMaxSize(), Alignment.TopCenter) {
         val w = min(maxWidth.value, 430f); val h = maxHeight.value; val q = dialScale(h); val top = if (low || h < 640) 72f else 88f; val small = h < 730
@@ -76,11 +78,11 @@ fun BrewHolder.actions(leave: () -> Unit) = object : BrewActions {
                 if (!low) Spacer(Modifier.weight(1f))
                 BigNumber(f, w, h, b.step)
                 Box(Modifier.fillMaxWidth().padding(top = if (small) 7.dp else 10.dp).then((if (small) 26.dp else 30.dp).let { if (f.kept != null) Modifier.height(it) else Modifier.heightIn(it) }), Alignment.TopCenter) { f.kept?.let { Kept(it, b.step) } ?: T(stars(f.sub), if (small) 20 else 23, C.quiet, height = 1.3) }
-                if (!low) { pictures.Live({ b.scene(f) }, tastes, Modifier.fillMaxWidth().weight(5f).heightIn(max = 210.dp).padding(vertical = 6.dp)); Spacer(Modifier.weight(1f)) }
+                if (!low) { val heat = b.step == Step.Heat; pictures.Live({ b.scene(f) }, tastes, Modifier.fillMaxWidth().weight(5f).heightIn(max = 210.dp).padding(top = 6.dp, bottom = if (heat && ringing) 44.dp else 6.dp)); if (heat) Boils(ringing, small, 0.dp, Modifier.weight(1f), on::dismiss) else Spacer(Modifier.weight(1f)) }
                 f.second?.let { SecondLine(it, w, h, f.dimSecond); Spacer(Modifier.weight(1f)) }
                     // its room is there before the first pour too, or the large number would jump up just then
                     ?: if (b.step == Step.Pour) { Box(Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics { }) { SecondLine("*0*s", w, h, false) }; Spacer(Modifier.weight(1f)) } else Unit
-                f.warm?.let { Kettle(it, small); Spacer(Modifier.weight(1f)) }
+                f.warm?.let { Kettle(it, small, ringing); Boils(ringing, small, if (small) 24.dp else 28.dp, Modifier.weight(1f), on::dismiss) }
                 if (f.fields.isNotEmpty()) Fields(f.fields, w - 48)
                 Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(if (small) 6.dp else 8.dp)) { Extra(b, bags, askEmpty, small, on) }
                 if (low) { Spacer(Modifier.height(14.dp)); Spacer(Modifier.weight(1f)) }
@@ -143,12 +145,23 @@ private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_
         T(rest, 18, C.quiet, modifier = Modifier.alignByBaseline(), lines = 1)
     }
 }
-@Composable private fun Kettle(w: Warm, small: Boolean) = Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "Water ${w.degrees} °C, ${w.word.replace("*", "")}" }, horizontalAlignment = Alignment.CenterHorizontally) {
+@Composable private fun Kettle(w: Warm, small: Boolean, /** The word makes room for the button. */ ringing: Boolean) = Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "Water ${w.degrees} °C, ${w.word.replace("*", "")}" }, horizontalAlignment = Alignment.CenterHorizontally) {
     Row(horizontalArrangement = Arrangement.spacedBy(if (small) 11.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
         StepPicture(Step.Heat, if (small) 34 else 42)
         T(unit("${w.degrees}", "°C", (if (small) 19 else 23).sp), if (small) 52 else 66, if (w.ready) C.ready else C.ink, W5, font = Digits, height = 1.0, spacing = -.05, lines = 1)
     }
-    T(stars(w.word), if (small) 18 else 21, C.quiet, height = 1.3)
+    T(stars(w.word), if (small) 18 else 21, C.quiet, modifier = Modifier.alpha(if (ringing) 0f else 1f), height = 1.3)
+}
+/** Fills the room below the temperature. While the water boils there's a button in the middle of it, and of the [word] above that's hidden now. If the room is low it reaches up, and is a little lower itself: nothing moves when it comes and goes, and nothing below is covered. */
+@Composable private fun Boils(ringing: Boolean, small: Boolean, word: Dp, modifier: Modifier, dismiss: () -> Unit) = Box(modifier.fillMaxWidth().layout { m, room ->
+    val h = room.maxHeight; val up = word.roundToPx(); val p = m.measure(room.copy(minHeight = 0, maxHeight = max(h + up, 40.dp.roundToPx())))
+    layout(p.width, h) { p.place(0, min((h - up - p.height) / 2, h - p.height)) }
+}, Alignment.Center) {
+    Popping(ringing) {
+        Row(Modifier.width(190.dp).height(if (small) 46.dp else 54.dp).background(C.dial.tones.getValue(Tone.Over), corner(14)).tap(onClick = dismiss), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+            Shaking { Ic(R.drawable.ic_bell, 25, Color.White) }; T("Dismiss", 19, Color.White, W6, height = 1.15)
+        }
+    }
 }
 @Composable private fun Fields(l: List<Field>, room: Float) {
     val m = rememberTextMeasurer(); val d = LocalDensity.current; val digits = Digits; val letters = Letters

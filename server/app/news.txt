@@ -1,1 +1,2 @@
-Updates now come with the server
+When the water boils it beeps until you tap Dismiss, or until it stops boiling
+Updates come with the server
