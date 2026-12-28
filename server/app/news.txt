@@ -1,3 +1,2 @@
-Tea has a target for its water, with the beeps you know from coffee
-While the water cools, its temperature stays in the notifications and in the Now Bar
-The scale and the thermometer stay connected while tea waits for its water
+The Now Bar shows Coffee under its own name and icon, not as Gemini
+The phone needs "Live notifications for all apps" on for it, in the developer options

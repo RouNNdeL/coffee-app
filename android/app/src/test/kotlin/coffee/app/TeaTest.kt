@@ -80,7 +80,7 @@ class TeaTest {
     private fun Cup.toWater2() { put(312.0); h.open(); wait(1.0); h.next(); wait(1.0); pour(30.0); assertNotNull(tea.start) }
 
     private fun Notification.says(title: String, text: String?, short: String?, vararg taps: String) { assertEquals(title, extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()); assertEquals(text, extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()); assertEquals(short, NotificationCompat.getShortCriticalText(this)); assertEquals(taps.toList(), actions.orEmpty().map { it.title.toString() })
-        assertFalse(extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)); assertFalse(extras.getBoolean(Notification.EXTRA_SHOW_WHEN)); assertTrue("asked for", NotificationCompat.isRequestPromotedOngoing(this)); assertTrue("for Samsung", extras.getBoolean(SAMSUNG_LIVE)); assertFalse("undoes it", extras.containsKey("android.ongoingActivityNoti.style")); allowed(this) }
+        assertFalse(extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)); assertFalse(extras.getBoolean(Notification.EXTRA_SHOW_WHEN)); assertTrue("asked for", NotificationCompat.isRequestPromotedOngoing(this)); assertTrue("under its own name", extras.keySet().none { "ongoingActivityNoti" in it }); allowed(this) }
     @Test @Config(sdk = [36]) fun `the notification may go to the top of the screen`() {
         val t = Tea(start = 0, step = TeaStep.Steep); teaNote(c, t, 14_500).says("2:46 left", "Tea", "2:46", "Finish"); teaNote(c, t, 180_100).says("0:00 left", "Tea", "0:00", "Finish"); val up = teaNote(c, t.up(), 190_000); assertEquals(Channels.TEA_UP, up.channelId); up.says("Tea is ready", null, "Ready", "Finish")
         fun k(vararg d: Int) = d.foldIndexed(Tea(step = TeaStep.Water)) { i, x, d -> x.warm(d, i * 20_000L) }
@@ -90,7 +90,7 @@ class TeaTest {
         val b = Brew(1, "Kenya", 10, Brewer.V60, Grinder.Ode2, Profile.defaults[0], 16, 60, 93, lastMix = 60)
         val heat = b.copy(step = Step.Heat, dose = 150).thermometer(100, 0).thermometer(96, 10_000).thermometer(95, 20_000)
         brewNote(c, heat, false).says("95 °C", "Water, target 93 °C", "95 °C"); brewNote(c, heat.copy(step = Step.Ground), true).says("95 °C", "Water is boiling", "95 °C", "Dismiss")
-        listOf(heat.copy(step = Step.Distilled), heat.copy(probe = false)).forEach { x -> val n = brewNote(c, x, false); assertEquals(x.step.title, n.extras.getCharSequence(Notification.EXTRA_TITLE).toString()); assertEquals("Kenya", n.extras.getCharSequence(Notification.EXTRA_TEXT).toString()); assertFalse(NotificationCompat.isRequestPromotedOngoing(n)); assertFalse(n.extras.containsKey(SAMSUNG_LIVE)) }
+        listOf(heat.copy(step = Step.Distilled), heat.copy(probe = false)).forEach { x -> val n = brewNote(c, x, false); assertEquals(x.step.title, n.extras.getCharSequence(Notification.EXTRA_TITLE).toString()); assertEquals("Kenya", n.extras.getCharSequence(Notification.EXTRA_TEXT).toString()); assertFalse(NotificationCompat.isRequestPromotedOngoing(n)) }
     }
     /** Google's conditions of today. The first Android 16, which the tests run on, asked for a coloured one instead. */
     private fun allowed(n: Notification) { assertTrue(n.flags and Notification.FLAG_ONGOING_EVENT != 0); assertFalse(n.extras.getCharSequence(Notification.EXTRA_TITLE).isNullOrEmpty()); assertFalse(n.extras.getBoolean(Notification.EXTRA_COLORIZED)); assertNull(n.contentView); assertNull(n.bigContentView); assertEquals(0, n.flags and Notification.FLAG_GROUP_SUMMARY)

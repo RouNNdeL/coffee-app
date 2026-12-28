@@ -15,26 +15,14 @@ import kotlinx.coroutines.flow.*
 import kotlin.math.*
 
 /**
- * Asks Samsung's One UI to treat a live notification like any other Android phone does. Not documented by Samsung, so an update may end it; then the notification is still there, only not in the Now Bar.
+ * Something that goes on: one number and a few words. Android may show it in the status bar. [taps]: what a button says, and what [TeaReceiver] does then.
  *
- * One UI had the Now Bar before Android had live notifications (Android 16). It has a list of its own of apps that may use it, and ignores `setRequestPromotedOngoing` from all others.
- * With this extra it skips the list, as long as the notification meets Android's own conditions. Other phones don't know the key.
- * Never add `android.ongoingActivityNoti.style` as well: that one is for the apps on the list, and undoes this.
- *
- * Without it: Developer options, "Live notifications for all apps", on every phone.
- *
- * Sources:
- * - found in One UI 8.5's SystemUI, and tried on One UI 8.5 and 9 (8.0 doesn't show any): https://github.com/tigerduck-app/tigerduck-app-android/pull/126
- * - another app that does the same: https://github.com/UsefGamal/tafra/pull/364
- * - the list and the developer option: https://github.com/static-var/vlr-gg/issues/418, https://github.com/home-assistant/android/issues/6559
- * - Android's conditions: https://developer.android.com/develop/ui/views/notifications/live-update
+ * Samsung's Now Bar shows it when "Live notifications for all apps" is on in the phone's developer options; without that, only apps on Samsung's own list get there.
+ * The extra `android.ongoingActivityNoti.automation` gets past the list too, but it's meant for Gemini: the notification then carries Gemini's name and logo (seen on the user's phone, and https://github.com/raja2102598/gymlog/pull/39).
  */
-const val SAMSUNG_LIVE = "android.ongoingActivityNoti.automation"
-
-/** Something that goes on: one number and a few words. Android may show it in the status bar, and Samsung in the Now Bar. [taps]: what a button says, and what [TeaReceiver] does then. */
 fun liveNote(c: Context, channel: String, icon: Int, n: Notice, open: PendingIntent, category: String, loud: Boolean = false, taps: List<Pair<String, String>> = emptyList()): Notification =
     NotificationCompat.Builder(c, channel).setSmallIcon(icon).setOngoing(true).setOnlyAlertOnce(!loud).setRequestPromotedOngoing(true).setShowWhen(false).setCategory(category).setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-        .addExtras(Bundle().apply { putBoolean(SAMSUNG_LIVE, true) }).setContentTitle(n.title).setContentText(n.text.ifEmpty { null }).setShortCriticalText(n.short).setContentIntent(open)
+        .setContentTitle(n.title).setContentText(n.text.ifEmpty { null }).setShortCriticalText(n.short).setContentIntent(open)
         .apply { taps.forEach { (name, what) -> addAction(0, name, PendingIntent.getBroadcast(c, 0, Intent(c, TeaReceiver::class.java).setAction(what), PendingIntent.FLAG_IMMUTABLE)) } }.build()
 /** While the water boils. */
 val DISMISS = "Dismiss" to TeaReceiver.DISMISS
