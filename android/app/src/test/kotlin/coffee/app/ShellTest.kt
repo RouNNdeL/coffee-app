@@ -239,6 +239,15 @@ class ShellTest {
         lib.coffee(2)!!.run { assertEquals("SMALLAAA", frozen.minBy { it.id }.tag); assertEquals(9960 - 503 - 486, large!!.leftTenths) }
     }
 
+    @Test fun `a frozen bag is split and stays in the freezer`() { open(Page.One(4)); see("Take it out"); val b = lib.coffee(4)!!.main!!; c.picture("app/45-frozen"); tap("Split"); assertEquals(Page.Split, nav.page); assertEquals(b.id, k.splitter.state.value!!.bag.id); until("the scale") { scale.link.value == Link.On }
+        dot.load = 3.6; until("tared") { k.splitter.state.value!!.run { phase == Fill.Fill && now == 0 } }; dot.load = 23.6; until("full") { k.splitter.state.value!!.canSave }; c.picture("app/45b-frozen-split"); val had = lib.coffee(4)!!.frozen.size; tap("Save without tag"); until("one more") { lib.coffee(4)!!.frozen.size == had + 1 }
+        assertEquals("as long as the other", b.frozen, lib.coffee(4)!!.frozen.maxBy { it.id }.frozen); assertTrue(lib.bag(b.id)!!.isFrozen); tap("Finish"); see("In small bags"); c.picture("app/45c-frozen-done")
+        // one that's only looked at, while another is open
+        nav.go(Page.One(1)); press("Look at the frozen bag with 51 g"); see("Take it out"); tap("Split"); assertEquals(Page.Split, nav.page); assertEquals(5L, k.splitter.state.value!!.bag.id)
+    }
+    @Test fun `long farms, several varieties and the website`() { open(); val v = lib.coffee(1)!!.coffee; runBlocking { repo.edit(v.copy(farm = "Gititu Farmers Cooperative Society washing station", variety = listOf("SL28", "SL34", "Ruiru 11", "Batian"))); repo.purchase(2) { it.copy(website = "https://northpier.example/an-older-one") } }; nav.go(Page.One(1)); tap("Details"); see("washing station"); see("northpier.example"); c.onNodeWithContentDescription("Open northpier.example").assertHasClickAction()
+        runBlocking { repo.purchase(1) { it.copy(website = "https://kofio.example/kenya") } }; see("kofio.example"); c.onNodeWithText("northpier.example").assertDoesNotExist(); press("Open kofio.example"); assertEquals("https://kofio.example/kenya", org.robolectric.Shadows.shadowOf(c.activity).nextStartedActivity.dataString); c.picture("app/96-details"); nav.go(Page.Edit(1)); see("Batian"); c.onNodeWithText("Variety").performScrollTo(); c.picture("app/96b-edit")
+    }
     @Test fun `a brew started while splitting has the scale for itself`() {
         open(Page.One(2)); tap("Split"); until("the scale") { scale.link.value == Link.On }; c.runOnUiThread { nav.go(Page.One(1)) }; tap("Brew"); tap("Weigh beans"); assertEquals(Step.Beans, holder.brew.value!!.step)
         dot.load = 180.0; until("the cup") { holder.brew.value!!.hold.shown == 1800 }; Thread.sleep(1500); assertEquals(0, dot.written.count { it.cmd == Dot.TARE }); assertEquals(1800, holder.brew.value!!.hold.shown)

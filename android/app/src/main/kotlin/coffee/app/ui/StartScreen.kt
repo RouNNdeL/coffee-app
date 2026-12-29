@@ -134,4 +134,5 @@ class Picks(val brewer: (Brewer) -> Unit, val grinder: (Grinder) -> Unit, val pr
         }
     }
 }
-@Composable fun <X> Pairs(l: List<X>, item: @Composable (X, Modifier) -> Unit) = l.chunked(2).forEach { r -> Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(10.dp)) { r.forEach { item(it, Modifier.weight(1f).fillMaxHeight()) }; if (r.size == 1) Spacer(Modifier.weight(1f)) } }
+/** Two next to each other. [wide] ones have the whole row. */
+@Composable fun <X> Pairs(l: List<X>, wide: (X) -> Boolean = { false }, item: @Composable (X, Modifier) -> Unit) = l.fold(emptyList<List<X>>()) { rows, x -> val last = rows.lastOrNull(); if (last?.size == 1 && !wide(last[0]) && !wide(x)) rows.dropLast(1) + listOf(last + x) else rows + listOf(listOf(x)) }.forEach { r -> Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(10.dp)) { r.forEach { item(it, Modifier.weight(1f).fillMaxHeight()) }; if (r.size == 1 && !wide(r[0])) Spacer(Modifier.weight(1f)) } }

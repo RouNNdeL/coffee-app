@@ -10,7 +10,7 @@ class PageRulesTest {
     private fun bag(left: Int, frozen: LocalDate? = null, thawed: LocalDate? = null) = Bag(1, 1, 2500, 2500 - left, frozen = frozen, thawed = thawed)
 
     @Test fun `what can be done with a bag`() {
-        assertTrue(bag(1).canSplit); assertFalse(bag(0).canSplit); assertFalse("it was frozen before", bag(500, day, day).canSplit)
+        assertTrue(bag(1).canSplit); assertFalse(bag(0).canSplit); assertTrue("still frozen", bag(500, day).canSplit); assertFalse("it was taken out", bag(500, day, day).canSplit)
         assertFalse(bag(100).asksBeforeEmpty); assertTrue(bag(101).asksBeforeEmpty); assertFalse(bag(50).maybeEmpty); assertTrue(bag(49).maybeEmpty); assertTrue(bag(-20).maybeEmpty)
         assertTrue(bag(2500).spare(null)); assertFalse("a brew is made from it", bag(2500).spare(1)); assertFalse(bag(2490).spare(null)); assertFalse(bag(2500, day).spare(null))
     }

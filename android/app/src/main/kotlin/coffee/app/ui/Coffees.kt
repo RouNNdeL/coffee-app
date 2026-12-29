@@ -160,10 +160,10 @@ interface CoffeeActions { fun back(); fun edit(); fun details(); fun brew(); /**
                     val outside = if (frozen != null) v.open else v.others; val cold = v.frozen.filter { it.id != frozen?.id }.sortedBy { it.id }
                     if (outside.isNotEmpty()) BagTaps(v, outside.inOrder(), false, latest) { look = null; on.pick(it) }; if (cold.isNotEmpty()) BagTaps(v, cold, true, latest) { look = it.id }
                 } } }
-                val first = v.open.find { it.canSplit }
+                val first = if (frozen != null) frozen.takeIf { it.canSplit } else v.open.find { it.canSplit }
                 item {
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(9.dp)) {
-                        if (frozen == null && first != null) Tile(Modifier.weight(1f).origin(C.tile), onClick = { if (v.filled.size > 1) ask = true else on.split(first) }) { Ic(R.drawable.ic_flake, 21, C.soft); T("Split", 17, weight = W5) }
+                        if (first != null) Tile(Modifier.weight(1f).origin(C.tile), onClick = { if (frozen == null && v.filled.size > 1) ask = true else on.split(first) }) { Ic(R.drawable.ic_flake, 21, C.soft); T("Split", 17, weight = W5) }
                         Tile(Modifier.weight(1f), onClick = on::details) { T("Details", 17, weight = W5, lines = 1) }
                     }
                 }

@@ -118,11 +118,11 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     suspend fun bag(id: Long) = rows.bag(id)?.whole()
     private suspend fun BagRow.whole() = rows.purchase(purchaseId)?.let(::bag)
 
-    /** One small bag for the freezer, filled from [fromBag]. Which bag is the large one doesn't change. */
+    /** One small bag for the freezer, filled from [fromBag]. Which bag is the large one doesn't change. From a frozen bag, it has been in there as long. */
     suspend fun split(fromBag: Long, tenths: Int, tag: String?): Long? = db.withTransaction {
         val b = rows.bag(fromBag) ?: return@withTransaction null
         freeTag(tag); rows.set(b.copy(usedTenths = b.usedTenths + tenths))
-        rows.add(BagRow(id(), b.purchaseId, tenths, frozen = today(), tag = tag))
+        rows.add(BagRow(id(), b.purchaseId, tenths, frozen = b.frozen ?: today(), tag = tag))
     }
     /** Gives a bag this tag, or takes its tag off. */
     suspend fun retag(bagId: Long, tag: String?) = db.withTransaction { freeTag(tag); rows.bag(bagId)?.let { rows.set(it.copy(tag = tag)) }; Unit }

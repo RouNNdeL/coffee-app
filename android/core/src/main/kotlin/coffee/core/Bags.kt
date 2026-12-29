@@ -14,8 +14,8 @@ data class Bag(
     val untouched get() = usedTenths == 0 && frozen == null && emptied == null
     /** Could be one that was never there, if there was one less. Not the one a brew is made from. */
     fun spare(inUse: Long?) = untouched && id != inUse
-    /** Into small bags for the freezer. What was frozen before isn't frozen again. */
-    val canSplit get() = !wasFrozen && leftTenths > 0
+    /** Into small bags for the freezer. A frozen one stays frozen, and so do they. What was taken out isn't frozen again. */
+    val canSplit get() = thawed == null && leftTenths > 0
     /** Marking it as empty is likely a mistake with this much in it. */
     val asksBeforeEmpty get() = leftTenths > MUCH
     /** So little is left that it may be empty. */

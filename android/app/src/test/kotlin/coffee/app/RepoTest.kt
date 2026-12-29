@@ -172,6 +172,10 @@ class RepoTest {
         // more than there was at first. The brews are still counted
         val d = repo.save(brew(c, a)); repo.left(a, 3000); assertEquals(3000, left()); repo.delete(d.id, true); assertEquals(3155, left()); repo.left(a, 0); assertEquals(0, left()); assertNull(repo.bag(a)!!.emptied)
     }
+    @Test fun `a frozen bag is split and stays frozen`() = run {
+        val c = kenya(); val a = bagOf(c).id; val x = LocalDate.of(2026, 12, 20); repo.freeze(a); repo.frozen(a, x); val s = repo.split(a, 500, "T1")!!
+        assertEquals(x, repo.bag(s)!!.frozen); assertEquals(500, repo.bag(s)!!.leftTenths); repo.bag(a)!!.run { assertTrue(isFrozen); assertEquals(x, frozen); assertEquals(2000, leftTenths); assertEquals(6, ageDays(day)) }; assertEquals(6, repo.bag(s)!!.ageDays(day))
+    }
     @Test fun `splitting keeps the roast date, and age stands still in the freezer`() = run {
         val c = kenya(); val a = bagOf(c).id; val s = repo.split(a, 503, "T1")!!
         assertEquals(1997, lib { it.bag(s) != null && it.bag(a)!!.usedTenths > 0 }.bag(a)!!.leftTenths)

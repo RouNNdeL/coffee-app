@@ -121,7 +121,7 @@ private val SPLIT_ICONS = listOf(R.drawable.ic_split_bag, R.drawable.ic_step_bea
                 Spacer(Modifier.weight(1f))
                 Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), Arrangement.spacedBy(10.dp), Alignment.Bottom) {
                 @OptIn(ExperimentalLayoutApi::class) FlowRow(Modifier.weight(1f), Arrangement.spacedBy(9.dp), Arrangement.spacedBy(9.dp), itemVerticalAlignment = Alignment.Bottom) {
-                    val left = wholeGrams(s.left); Box(Modifier.size(74.dp, 80.dp), Alignment.Center) { Pouch(left.coerceAtLeast(0) / wholeGrams(s.bag.startTenths).coerceAtLeast(1).toFloat(), Modifier.fillMaxSize()); T(if (left < 0) "+${-left}" else "$left", 20, weight = W5, font = Digits, modifier = Modifier.padding(top = 20.dp)) }
+                    val left = wholeGrams(s.left); Box(Modifier.size(74.dp, 80.dp), Alignment.Center) { Pouch(left.coerceAtLeast(0) / wholeGrams(s.bag.startTenths).coerceAtLeast(1).toFloat(), Modifier.fillMaxSize(), if (s.bag.isFrozen) C.frozen else C.bagBack, if (s.bag.isFrozen) C.iceBag else C.bag, if (s.bag.isFrozen) C.iceLid else C.bagTop, if (s.bag.isFrozen) C.frozenEdge else C.rim); T(if (left < 0) "+${-left}" else "$left", 20, weight = W5, font = Digits, modifier = Modifier.padding(top = 20.dp)) }
                     s.made.forEach { MiniBag(wholeGrams(it), true) }
                 }
                 if (linked && s.phase != Fill.Saved) Small("Tare", Modifier.width(88.dp), color = C.inner, size = 17, height = 54.dp, onClick = on::tare)
@@ -139,7 +139,7 @@ private val SPLIT_ICONS = listOf(R.drawable.ic_split_bag, R.drawable.ic_step_bea
     val left = wholeGrams(s.rest); @Composable fun kv(k: String, v: String, u: String) { Rule(); Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), Arrangement.SpaceBetween) { T(k, 18, modifier = Modifier.alignByBaseline()); T(unit(v, u, 17.sp), 25, weight = W5, font = Digits, modifier = Modifier.alignByBaseline()) } }
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(18.dp, 22.dp, 18.dp, 0.dp)) {
         Title(name); @OptIn(ExperimentalLayoutApi::class) FlowRow(Modifier.padding(top = 8.dp, bottom = 26.dp), Arrangement.spacedBy(12.dp), Arrangement.spacedBy(12.dp)) { s.made.forEach { MiniBag(wholeGrams(it), true, large = true) } }
-        kv("Into the freezer", "${wholeGrams(s.made.sum())}", "g"); if (left < 0) kv("More than expected", "${-left}", "g") else kv("Left in the big bag", "$left", "g"); s.bag.ageDays(today)?.let { kv("Age when frozen", "$it", if (it == 1) "day" else "days") }
+        kv(if (s.bag.isFrozen) "In small bags" else "Into the freezer", "${wholeGrams(s.made.sum())}", "g"); if (left < 0) kv("More than expected", "${-left}", "g") else kv("Left in the big bag", "$left", "g"); s.bag.ageDays(today)?.let { kv("Age when frozen", "$it", if (it == 1) "day" else "days") }
     }
     Column(Modifier.padding(18.dp, 10.dp, 18.dp, 18.dp), Arrangement.spacedBy(10.dp)) {
         if (s.maybeEmpty) { T("Is the big bag empty?", 21, weight = W6); Big("Yes, it's empty", Modifier.fillMaxWidth()) { on.done(true) }; Big("No, there's some left", Modifier.fillMaxWidth(), false) { on.done(false) } } else Big("Done", Modifier.fillMaxWidth()) { on.done(false) }

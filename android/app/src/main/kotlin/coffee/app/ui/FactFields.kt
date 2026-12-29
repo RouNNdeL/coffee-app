@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
     Field("Taste", get(Info.Taste)) { set(Info.Taste, it) }; Picked(Info.MainTaste.title, get(Info.MainTaste), Modifier.fillMaxWidth()) { pick(Info.MainTaste) }
     // the details can take a few lines
     Picked(Info.Process.title, get(Info.Process), Modifier.fillMaxWidth()) { pick(Info.Process) }; Field(Info.ProcessDetails.title, get(Info.ProcessDetails)) { set(Info.ProcessDetails, it) }
-    Pairs(Info.BEANS - Info.Process - Info.ProcessDetails + Info.Decaf) { i, m -> when (i) {
+    Pairs(Info.BEANS - Info.Process - Info.ProcessDetails + Info.Decaf, { it in Info.WIDE }) { i, m -> when (i) {
         Info.Decaf -> Check("Decaf", decaf, m, isDecaf)
         Info.Country, Info.Region, Info.Variety, Info.Roaster, Info.RoastedFor -> Picked(i.title, get(i), m) { pick(i) }
         Info.Altitude -> Metres(get(i), m) { set(i, it) }

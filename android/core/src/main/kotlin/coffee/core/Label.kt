@@ -9,7 +9,7 @@ import kotlin.math.roundToInt
 data class Seen(val text: String, val left: Float, val top: Float, val right: Float, val bottom: Float) { val height get() = bottom - top }
 /** What can be known about a coffee and its bag, in the order it has everywhere. */
 enum class Info { Name, Date, Weight, Price, Taste, /** One of [TasteGroup], or where each note belongs. */ MainTaste, Process, /** What else was done to it, in a few words: how it was fermented, and with what. */ ProcessDetails, Country, Region, Farm, Variety, Altitude, Harvest, Roaster, RoastedFor, Score, Decaf;
-    companion object { /** What's below the name and the taste. */ val FACTS = entries.filter { it in Process..Score }; /** The ones that are the same every time it's bought. */ val BEANS = FACTS - Harvest; /** All that can be missing on a coffee. */ val COFFEE = listOf(Taste, MainTaste) + BEANS }
+    companion object { /** What's below the name and the taste. */ val FACTS = entries.filter { it in Process..Score }; /** The ones that are the same every time it's bought. */ val BEANS = FACTS - Harvest; /** Can be long, or several: a row of their own. */ val WIDE = setOf(Farm, Variety); /** All that can be missing on a coffee. */ val COFFEE = listOf(Taste, MainTaste) + BEANS }
 }
 /** [value]: a date as 2026-12-14, a weight in grams, otherwise text. */
 data class Hit(val info: Info, val value: String, val at: Seen)
