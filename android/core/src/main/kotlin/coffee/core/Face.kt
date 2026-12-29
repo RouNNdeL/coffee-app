@@ -113,8 +113,8 @@ private fun Brew.still(at: Long, linked: Boolean, connecting: Boolean): Face {
 }
 
 private fun Brew.pourFace(at: Long, linked: Boolean): Face {
-    val targets = profile.targets(pourDose); val marks = targets.map { it.toDouble() }
-    val t = track ?: Track(); val p = PourTracker(profile, pourDose, t); val free = profile.free
+    val targets = course.targets(pourDose); val marks = targets.map { it.toDouble() }
+    val t = track ?: Track(); val p = PourTracker(course, pourDose, t); val free = course.free
     if (t.phase != Phase.Running) return Face(whole(hold.now), 3, "g", if (free) "" else "pour to *${targets[0]}* g",
         fields = listOf(Field("time", "0:00"), Field("g/s", "0.0", true)), rings = listOf(coffee(0.0, marks.firstOrNull() ?: 0.0, marks), time(0.0, if (free) 0.0 else p.ends[0], p.ends)))
     val s = p.seconds(at)

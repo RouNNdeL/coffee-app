@@ -77,6 +77,29 @@ class PourTrackerTest {
         assertEquals(listOf(50, 120, 240), totals)
     }
 
+    // another profile in the middle of it
+
+    private val free = Profile.defaults[1]
+    @Test fun `from a free pour to one with targets, and back`() = Sim(free).run {
+        start(45.0); until(33.0); pour(70.0); assertEquals(1, p.pour); val before = p.track
+        p.follow(mine); assertEquals(mine, p.plan); assertEquals(before, p.track); assertEquals(63.0, p.ends[1], .5)
+        p.follow(free); assertEquals(before, p.track); p.follow(mine)
+        pour(90.0); until(64.0); pour(225.0); wait(10.0); lift(3.0); assertEquals(listOf(45, 90, 225), totals); assertEquals(Phase.Ended, p.track.phase)
+    }
+    @Test fun `it's as if it had been chosen from the start`() {
+        // stops, a top-up after a long pause and one just before the next pour is due
+        fun pours(f: Profile, then: Profile?) = Sim(f).run { start(20.0); wait(7.0); pour(44.0); until(27.0); pour(60.0); wait(3.0); pour(90.0); until(64.0); pour(225.0); wait(9.0); pour(240.0); wait(5.0); then?.let { p.follow(it) }; p.poured }
+        fun same(a: List<Poured>, b: List<Poured>) { assertEquals(a.map { it.tenths }, b.map { it.tenths }); a.zip(b).forEach { (x, y) -> assertEquals(x.start, y.start, .3); assertEquals(x.end, y.end, .3) } }
+        same(pours(mine, null), pours(free, mine)); same(pours(free, null), pours(mine, free)); assertNotEquals(pours(free, null).size, pours(mine, null).size)
+    }
+    @Test fun `targets that are long passed are left out`() = Sim(free).run {
+        start(60.0); p.follow(mine); assertEquals("still the first", mine, p.plan); p.follow(free)
+        pour(120.0); p.follow(mine); assertEquals(listOf(90, 225), p.plan.targets(150)); assertEquals("when it would have ended", 60.0, p.ends[0], .1); assertEquals(135.0, p.ends[1], .1); assertEquals(0, p.pour)
+        until(62.0); pour(225.0); wait(5.0); lift(3.0); assertEquals(listOf(120, 225), totals)
+    }
+    @Test fun `before the first water it's simply the other one`() = Sim(free).run { wait(1.0); p.follow(mine); assertEquals(Phase.Armed, p.track.phase); start(45.0); until(33.0); pour(90.0); wait(3.0); assertEquals(listOf(45, 90), totals) }
+    @Test fun `a swirl isn't water for the other one either`() = Sim(free).run { start(45.0); wait(10.0); w = 53.0; wait(3.0); w = 45.0; wait(3.0); assertEquals(1, p.poured.size); p.follow(mine); p.follow(free); assertEquals(listOf(45), totals); assertEquals(1, p.track.streams.size) }
+
     @Test fun `carries on from what was saved`() = Sim().run {
         start(45.0); until(33.0); pour(80.0)
         val q = PourTracker(mine, 150, kotlinx.serialization.json.Json.decodeFromString(kotlinx.serialization.json.Json.encodeToString(Track.serializer(), p.track)))

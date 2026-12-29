@@ -20,7 +20,7 @@ fun Brew.scene(f: Face): Scene? { val r = f.rings.firstOrNull() ?: return null; 
         Step.Distilled -> Scene(Scene.What.Distilled, v, part(v, r.next))
         Step.Heat -> Scene(Scene.What.Heat, v, part(v, target.toDouble()), probe && kettle.now != null && kettle.state(target) == Heat.Ready)
         Step.Ground -> Scene(Scene.What.Ground, v, if (tared) part(v, (dose ?: 0) / 10.0) else 0f, tared && dose.let { it != null && v * 10 >= it - NEAR_GROUND })
-        Step.Pour -> { val all = profile.targets(pourDose).lastOrNull() ?: 0; Scene(Scene.What.Pour, v, part(v, all.toDouble()), track?.phase == Phase.Running && all > 0 && v >= all - NEAR_POUR) }
+        Step.Pour -> { val all = course.targets(pourDose).lastOrNull() ?: 0; Scene(Scene.What.Pour, v, part(v, all.toDouble()), track?.phase == Phase.Running && all > 0 && v >= all - NEAR_POUR) }
         Step.Start, Step.Done -> null
     }
 }

@@ -1,2 +1,2 @@
-The Now Bar shows Coffee under its own name and icon, not as Gemini
-The phone needs "Live notifications for all apps" on for it, in the developer options
+The pour page shows the profile before the first water, and all the others to pick from
+Tap it while pouring to switch: the grams and the time stay

@@ -125,7 +125,7 @@ class Picks(val brewer: (Brewer) -> Unit, val grinder: (Grinder) -> Unit, val pr
             0 -> Pairs((s.brewers + brewer).distinct()) { x, m -> tile(x.icon, x.title, x == brewer, m) { on.brewer(x) } }
             1 -> Pairs((s.grinders + grinder).distinct()) { x, m -> tile(x.icon, x.title, x == grinder, m) { on.grinder(x) } }
             else -> {
-                (if (lib.profiles.any { it.id == profile.id }) lib.profiles else lib.profiles + profile).filter { it.fits(brewer) }.forEach { p -> val chosen = p.id == profile.id; val c = if (chosen) C.dark else C.ink
+                lib.choices(brewer, profile).forEach { p -> val chosen = p.id == profile.id; val c = if (chosen) C.dark else C.ink
                     Row(Modifier.fillMaxWidth().heightIn(76.dp).background(if (chosen) C.button else C.tile, corner(20)).tap(selected = chosen) { on.profile(p); done() }.padding(16.dp), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
                         ProfilePicture(p, 58, 44, c); T(p.name, 17, c, W5, Modifier.weight(1f)); if (!p.free) T(clock(p.ends().last()), 17, if (chosen) C.darkSoft else C.mut, W5, font = Digits)
                     } }

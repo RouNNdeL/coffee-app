@@ -102,6 +102,8 @@ data class Library(val coffees: List<CoffeeView> = emptyList(), /** Made by [who
     fun cost(l: List<BrewRow>): Double? = l.flatMap { draws[it.id].orEmpty() }.mapNotNull { d -> val p = bought[d.bagId]; val all = whole[p?.id] ?: 0; p?.price?.inside(settings.currency)?.takeIf { all > 0 }?.let { it * p.bags * d.tenths / all } }.takeIf { it.isNotEmpty() }?.sum()
 
     fun past() = brews.past()
+    /** To pick from for this brewer. The one [now] is there even if it isn't in the settings any more. */
+    fun choices(b: Brewer, now: Profile) = (if (profiles.any { it.id == now.id }) profiles else profiles + now).filter { it.fits(b) }
     private fun List<BrewRow>.past() = mapNotNull { b -> byId[b.coffeeId]?.let { Past(b.coffeeId, it.coffee.name, b.at, b.brewer, b.grinder, b.profile.id, b.grind, b.strength, b.target, b.rating) } }
     /** From the own brews. For a coffee that has none, from what others made of it. */
     fun start(coffeeId: Long, brewer: Brewer? = null, grinder: Grinder? = null) =

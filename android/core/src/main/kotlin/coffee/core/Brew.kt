@@ -99,7 +99,7 @@ enum class Alert { Boil, Near, Ready }
     val parts: List<Part> = emptyList(), val weighed: Int = 0, val dose: Int? = null,
     val concentrate: Int = 0, val mixed: Mixed? = null,
     val probe: Boolean = false, val kettle: Kettle = Kettle(), val kettleAt: Int? = null,
-    val ground: Int? = null, val track: Track? = null, val flowTenths: Int = 0, val savedId: Long? = null,
+    val ground: Int? = null, val track: Track? = null, /** What's left of [profile], if it was chosen after some of its targets were passed. */ val plan: Profile? = null, val flowTenths: Int = 0, val savedId: Long? = null,
 ) {
     /** Something was weighed, so leaving means the brew goes on. */
     val live get() = step != Step.Done && (step > Step.Beans || dose != null || parts.isNotEmpty() || weighing && hold.shown >= 10)
@@ -110,6 +110,8 @@ enum class Alert { Boil, Near, Ready }
     val need get() = Water.need(dose ?: 150, profile, extraG)
     /** The dose the pour targets follow. */
     val pourDose get() = ground ?: dose ?: 150
+    /** What the pour follows. */
+    val course get() = plan ?: profile
     val fill get() = Water.total(need.toDouble(), concentrate / 10.0, strength)
     /** What was weighed isn't on the scale right now. */
     val off get() = (step.weighs || step == Step.Pour) && hold.now < -10 || step == Step.Pour && track?.phase == Phase.Running && track.liftedAt != null
@@ -194,7 +196,7 @@ enum class Alert { Boil, Near, Ready }
         Step.Distilled -> if (hold.shown > concentrate + 10) copy(mixed = mix()).go(Step.Concentrate) else again(Step.Concentrate, concentrate)
         Step.Heat -> mixed?.takeIf { zero == Step.Concentrate && !it.leftover }?.let { again(Step.Distilled, it.tenths) } ?: go(Step.Concentrate)
         Step.Ground -> copy(step = Step.Heat, tared = false)
-        Step.Pour, Step.Done -> copy(track = null, kettleAt = null, savedId = null).go(Step.Ground)
+        Step.Pour, Step.Done -> copy(track = null, plan = null, kettleAt = null, savedId = null).go(Step.Ground)
     }
 
     /** The first water: from now on the kettle's temperature is known, if it was measured on the way down from the boil. */

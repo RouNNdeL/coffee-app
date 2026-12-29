@@ -36,6 +36,8 @@ import kotlin.math.roundToInt
     fun ending(i: Int, at: Boolean): Profile { val x = pours[i]; val end = ends()[i].toInt(); return if (x.endsAt == at) this else set(i, Pour(x.times, if (at) end else end - before(i), at)) }
     private fun before(i: Int) = ends().getOrNull(i - 1)?.toInt() ?: 0
     fun without(i: Int) = copy(pours = pours.filterIndexed { j, _ -> j != i })
+    /** For a pour that already went past target [i]: without it, and the next one ends when it would have anyway. */
+    fun passed(i: Int, starts: List<Double>): Profile { val end = ends(starts)[i + 1].roundToInt(); return without(i).run { set(i, pours[i].copy(seconds = end, endsAt = true)) } }
     fun longer() = copy(pours = pours + Pour((pours.lastOrNull()?.times ?: 0.0) + 3, 30))
 
     companion object {

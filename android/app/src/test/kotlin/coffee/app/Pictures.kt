@@ -23,8 +23,8 @@ class LongerScreen : org.junit.rules.TestWatcher() {
     override fun starting(d: org.junit.runner.Description) { if (testLook != Look.Plain && d.getAnnotation(Longer::class.java) != null) org.robolectric.RuntimeEnvironment.setQualifiers("+h1250dp") }
 }
 /** Draws a screen into build/pictures, to look at. */
-fun ComposeContentTestRule.picture(name: String, /** A window of its own, over the page. */ dialog: Boolean = false) {
-    mainClock.advanceTimeBy(1500); waitForIdle()
+fun ComposeContentTestRule.picture(name: String, /** A window of its own, over the page. */ dialog: Boolean = false, /** In the middle of a movement. */ moving: Boolean = false) {
+    if (!moving) { mainClock.advanceTimeBy(1500); waitForIdle() }
     val f = File("$pictureFolder/$name.png"); f.parentFile!!.mkdirs()
     f.outputStream().use { (if (dialog) onNode(isDialog()) else onRoot()).captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
 }

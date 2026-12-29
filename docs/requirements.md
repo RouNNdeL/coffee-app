@@ -192,6 +192,10 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
 
 ### 4.6 Pour
 - Next on the ground coffee screen tares and gets the scale ready. The timer starts with the first pour. There's no other Start button.
+- The profile is on the pour page (29 Dec, the user: "My last brew I didn't spot that free pour was selected up until I started pouring"; "3"). Until the first water all profiles for this brewer are listed there, the chosen one bright. With the first water the list folds up into the chosen one's row at the bottom.
+- A tap on that row opens the list again, also in the middle of a pour. Picking one, a tap beside the list or Back closes it. The grams stay visible and don't move. Opening and closing is a transition, unless animations are off.
+- Switching in the middle of a brew: grams and time stay, and the water so far is read as if the new profile had been chosen from the start, so going there and back changes nothing. A target is left out if the water is already more than halfway from it to the next one (my addition). The brew is saved with the profile it ended with.
+- With only one profile for the brewer there's nothing to pick and no row.
 - While pouring: weight and its target, flow rate, total time.
 - While waiting: seconds until the next pour, its target, total time.
 - If you wait longer than planned, it doesn't show "+3 s". It shows how long the step has taken so far and keeps counting up, such as 33, 34, 35 s.

@@ -9,6 +9,9 @@ import kotlin.math.roundToInt
 /** [atLeast]: the scale was gone at the end, so more may have been poured. */
 @Serializable data class Ended(val seconds: Double, val tenths: Int, val atLeast: Boolean)
 
+/** Water without a stop, in seconds of the brew, and the running [total] in grams after it. A pour can have several, see [PourTracker.follow]. */
+@Serializable data class Stream(val from: Double, val to: Double = 0.0, val total: Double = 0.0)
+
 @Serializable enum class Phase { Waiting, Armed, Running, Ended }
 
 /** Everything needed to carry on after the app was closed. */
@@ -17,22 +20,25 @@ import kotlin.math.roundToInt
     val level: Double = 0.0, val rise: Double = 0.0, val stop: Double = 0.0, val from: Double? = null, val base: Double = 0.0,
     val pouring: Boolean = false, val starts: List<Double> = listOf(0.0), val stops: List<Double> = emptyList(), val totals: List<Double> = emptyList(),
     val liftedAt: Double? = null, val finalTenths: Int? = null, val lost: Boolean = false, val ended: Ended? = null,
+    /** All the water so far. The last one is still open while [pouring]. */ val streams: List<Stream> = listOf(Stream(0.0)),
 )
 
 /**
  * Reads the pours from the weight. The scale itself notices the first pour (stage 3); the rest comes from here.
  * The numbers were found with a real scale (docs/mockups/live). Weights in grams, times in seconds since the first pour.
  */
-class PourTracker(private val profile: Profile, doseTenths: Int, track: Track = Track()) {
+class PourTracker(profile: Profile, private val doseTenths: Int, track: Track = Track()) {
     var track = track; private set
-    private val targets = profile.targets(doseTenths)
+    /** What the pours follow: the brew's profile, or what's left of it after [follow]. */
+    var plan = profile; private set(p) { field = p; targets = p.targets(doseTenths) }
+    private var targets = profile.targets(doseTenths)
     private val buf = ArrayDeque<Double>()
     private var jump: Pair<Double, Long>? = null
     private var backAt = 0L
 
     /** The pour that's running or was last, counted from 0. */
     val pour get() = track.starts.lastIndex
-    val ends get() = profile.ends(track.starts)
+    val ends get() = plan.ends(track.starts)
     fun seconds(at: Long) = if (track.phase == Phase.Running) (at - track.t0) / 1000.0 else track.ended?.seconds ?: 0.0
     /** What's shown: a lifted brewer keeps the last weight. */
     val shownTenths get() = track.ended?.tenths ?: tenths(max(0.0, if (track.liftedAt != null || track.lost) track.level else buf.lastOrNull() ?: track.level))
@@ -69,28 +75,49 @@ class PourTracker(private val profile: Profile, doseTenths: Int, track: Track = 
 
     /** Water again after a stop: a top-up of the same pour, unless that one is full and the next is due, or the plan is over. */
     private fun again(t: Double, m: Double) {
-        val i = pour; val gap = t - track.stop; val full = targets.getOrNull(i)?.let { (track.totals.getOrNull(i) ?: 0.0) / it }
-        if (i >= targets.size - 1 && gap >= PAUSE && (full == null || full >= .8)) {
-            if (m > track.base + MORE) next(track.from ?: (t - .4), t)
-            return
+        when (after(t - track.stop, track.totals.getOrNull(pour) ?: 0.0, t)) {
+            After.Extra -> if (m > track.base + MORE) next(track.from ?: (t - LATE), t)
+            After.Next -> next(t - LATE, t)
+            After.Same -> track = track.copy(stops = track.stops.take(pour), pouring = true, rise = t, streams = track.streams + Stream(t - LATE))
         }
-        val due = (ends.getOrNull(i) ?: 0.0) - t
-        if (i < targets.size - 1 && full != null && (if (gap >= PAUSE) full >= .8 else if (due <= 8) full >= .95 && due <= 5 else false)) next(t - .4, t)
-        else track = track.copy(stops = track.stops.take(i), pouring = true, rise = t)
     }
-    private fun next(start: Double, t: Double) { track = track.copy(starts = track.starts + start, pouring = true, rise = t) }
+    private enum class After { /** A top-up. */ Same, Next, /** Beyond the plan. */ Extra }
+    /** What water is that comes at [t], after a stop of [gap] seconds with [total] grams poured. */
+    private fun after(gap: Double, total: Double, t: Double): After {
+        val i = pour; val full = targets.getOrNull(i)?.let { total / it }
+        if (i >= targets.size - 1 && gap >= PAUSE && (full == null || full >= .8)) return After.Extra
+        val due = (ends.getOrNull(i) ?: 0.0) - t
+        return if (i < targets.size - 1 && full != null && (if (gap >= PAUSE) full >= .8 else full >= .95 && due <= 5)) After.Next else After.Same
+    }
+    private fun next(start: Double, t: Double) { track = track.copy(starts = track.starts + start, pouring = true, rise = t, streams = track.streams + Stream(start)) }
     private fun close() {
         val i = pour
         track = track.copy(pouring = false, stop = track.rise, base = track.level, from = null,
-            stops = track.stops.take(i) + max(track.rise, track.starts[i] + .5), totals = track.totals.take(i) + track.level)
+            stops = track.stops.take(i) + max(track.rise, track.starts[i] + .5), totals = track.totals.take(i) + track.level,
+            streams = track.streams.dropLast(1) + track.streams.last().run { copy(to = max(track.rise, from + .5), total = track.level) })
     }
     /** Takes an extra pour back when its weight didn't stay: a swirl or a knock. */
     private fun undo(w: Double): Boolean {
         val i = pour
         if (i < max(1, targets.size) || w - track.totals[i - 1] >= MORE) return false
         val l = track.totals[i - 1]
-        track = track.copy(starts = track.starts.take(i), stops = track.stops.take(i), totals = track.totals.take(i), base = l, level = l)
+        track = track.copy(starts = track.starts.take(i), stops = track.stops.take(i), totals = track.totals.take(i), base = l, level = l, streams = track.streams.filter { it.from < track.starts[i] })
         return true
+    }
+
+    /**
+     * Another profile, also in the middle of the brew. The water so far is read as if it had been this one from the start, so going there and back changes nothing.
+     * Targets the water is well past already are left out of the [plan]: the next one is closer.
+     */
+    fun follow(p: Profile) {
+        plan = p; if (track.phase != Phase.Running) return
+        val all = track.streams; track = track.copy(starts = listOf(0.0), stops = emptyList(), totals = emptyList())
+        all.forEachIndexed { k, r ->
+            val open = track.pouring && k == all.lastIndex; val total = if (open) track.level else r.total
+            all.getOrNull(k - 1)?.let { b -> val a = after(r.from + LATE - b.to, b.total, r.from + LATE); if (a == After.Next || a == After.Extra && total > b.total + MORE) track = track.copy(starts = track.starts + r.from) }
+            if (!open) track = track.copy(stops = track.stops.take(pour) + r.to, totals = track.totals.take(pour) + total)
+        }
+        while (pour < targets.lastIndex && track.level > (targets[pour] + targets[pour + 1]) / 2.0) plan = plan.passed(pour, track.starts)
     }
 
     /** Lifting before the last target is a pause. After it, or without coming back, the brew is over from the moment of the lift. */
@@ -159,6 +186,6 @@ class PourTracker(private val profile: Profile, doseTenths: Int, track: Track = 
     private fun tenths(g: Double) = (g * 10).roundToInt()
 
     private companion object {
-        const val PAUSE = 6.0; const val MORE = 5.0; const val LIFT = 15.0; const val AWAY = 20.0
+        const val PAUSE = 6.0; const val MORE = 5.0; const val LIFT = 15.0; const val AWAY = 20.0; /** This long until water is noticed. */ const val LATE = .4
     }
 }

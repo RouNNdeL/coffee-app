@@ -1,6 +1,8 @@
 package coffee.app.ui
 
 import android.graphics.Paint
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
@@ -10,9 +12,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.input.pointer.*
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
@@ -27,12 +31,12 @@ import kotlin.math.*
 
 /** What the brew screens can ask for. The holder does the work; pictures and tests use their own. */
 interface BrewActions {
-    fun next(); fun back(); fun tare(); fun strength(by: Int); fun target(by: Int); fun grind(n: Int); fun leave(); fun close(); fun empty(yes: Boolean); fun dismiss()
+    fun next(); fun back(); fun tare(); fun strength(by: Int); fun target(by: Int); fun grind(n: Int); fun leave(); fun close(); fun empty(yes: Boolean); fun dismiss(); fun profile(p: Profile)
 }
 fun BrewHolder.actions(leave: () -> Unit) = object : BrewActions {
     override fun next() = this@actions.next(); override fun back() = this@actions.back(); override fun tare() = this@actions.tare()
     override fun strength(by: Int) = this@actions.strength(by); override fun target(by: Int) = this@actions.target(by); override fun grind(n: Int) = this@actions.grind(n)
-    override fun leave() = leave(); override fun close() = leave(); override fun empty(yes: Boolean) = answerEmpty(yes); override fun dismiss() = this@actions.dismiss()
+    override fun leave() = leave(); override fun close() = leave(); override fun empty(yes: Boolean) = answerEmpty(yes); override fun dismiss() = this@actions.dismiss(); override fun profile(p: Profile) = this@actions.profile(p)
 }
 
 /** Fixed sizes: these screens fill the phone exactly, and their numbers are huge already. */
@@ -46,7 +50,7 @@ fun BrewHolder.actions(leave: () -> Unit) = object : BrewActions {
 }
 
 /** Every step from the beans to the summary: a dial on top, one large number, and at most two buttons. */
-@Composable fun BrewScreen(b: Brew, link: Link, bags: List<Bag>, askEmpty: Bag?, now: () -> Long, on: BrewActions, /** What the coffee tastes of. */ tastes: List<String> = emptyList(), /** The water boils. */ ringing: Boolean = false) = FixedText {
+@Composable fun BrewScreen(b: Brew, link: Link, bags: List<Bag>, askEmpty: Bag?, now: () -> Long, on: BrewActions, /** What the coffee tastes of. */ tastes: List<String> = emptyList(), /** The water boils. */ ringing: Boolean = false, /** To pick from for the pour. */ profiles: List<Profile> = emptyList()) = FixedText {
     val at = clockFor(b, now); val f = b.face(at, link == Link.On, link == Link.Connecting); val low = b.step == Step.Done
     BoxWithConstraints(Modifier.fillMaxSize(), Alignment.TopCenter) {
         val w = min(maxWidth.value, 430f); val h = maxHeight.value; val q = dialScale(h); val top = if (low || h < 640) 72f else 88f; val small = h < 730
@@ -57,7 +61,8 @@ fun BrewHolder.actions(leave: () -> Unit) = object : BrewActions {
         var held by remember { mutableStateOf<Double?>(null) }; val grind = remember { androidx.compose.animation.core.Animatable(b.grind.toFloat()) }
         LaunchedEffect(b.grind, held) { held?.let { grind.snapTo(it.toFloat()) } ?: grind.animateTo(b.grind.toFloat(), androidx.compose.animation.core.spring(stiffness = 300f, dampingRatio = 1f)) }
         val brew by rememberUpdatedState(b)
-        Box(Modifier.width(w.dp).fillMaxHeight().then(if (b.step != Step.Heat) Modifier else Modifier.pointerInput(w, h) {
+        val list = if (b.step == Step.Pour && profiles.size > 1) rememberUnfolding(b.track?.phase == Phase.Running) else null
+        Box(Modifier.width(w.dp).fillMaxHeight().onPlaced { list?.page = it }.then(if (b.step != Step.Heat) Modifier else Modifier.pointerInput(w, h) {
             awaitEachGesture {
                 val d = awaitFirstDown(); val cx = w / 2; val cy = top + w * RIM; fun angle(o: androidx.compose.ui.geometry.Offset) = atan2(o.x / density - cx, cy - o.y / density).toDouble()
                 val far = hypot(d.position.x / density - cx, d.position.y / density - cy); val r = innerRing(w, q); if (far > r + 8 || far < r - 125 * q) return@awaitEachGesture
@@ -77,13 +82,14 @@ fun BrewHolder.actions(leave: () -> Unit) = object : BrewActions {
             Column(body) {
                 if (!low) Spacer(Modifier.weight(1f))
                 BigNumber(f, w, h, b.step)
-                Box(Modifier.fillMaxWidth().padding(top = if (small) 7.dp else 10.dp).then((if (small) 26.dp else 30.dp).let { if (f.kept != null) Modifier.height(it) else Modifier.heightIn(it) }), Alignment.TopCenter) { f.kept?.let { Kept(it, b.step) } ?: T(stars(f.sub), if (small) 20 else 23, C.quiet, height = 1.3) }
-                if (!low) { val heat = b.step == Step.Heat; pictures.Live({ b.scene(f) }, tastes, Modifier.fillMaxWidth().weight(5f).heightIn(max = 210.dp).padding(top = 6.dp, bottom = if (heat && ringing) 44.dp else 6.dp)); if (heat) Boils(ringing, small, 0.dp, Modifier.weight(1f), on::dismiss) else Spacer(Modifier.weight(1f)) }
-                f.second?.let { SecondLine(it, w, h, f.dimSecond); Spacer(Modifier.weight(1f)) }
+                Box(Modifier.fillMaxWidth().onPlaced { list?.below(it) }.padding(top = if (small) 7.dp else 10.dp).then((if (small) 26.dp else 30.dp).let { if (f.kept != null) Modifier.height(it) else Modifier.heightIn(it) }), Alignment.TopCenter) { f.kept?.let { Kept(it, b.step) } ?: T(stars(f.sub), if (small) 20 else 23, C.quiet, height = 1.3) }
+                if (!low) { val heat = b.step == Step.Heat; pictures.Live({ b.scene(f) }, tastes, Modifier.under(list).fillMaxWidth().weight(5f).heightIn(max = 210.dp).padding(top = 6.dp, bottom = if (heat && ringing) 44.dp else 6.dp)); if (heat) Boils(ringing, small, 0.dp, Modifier.weight(1f), on::dismiss) else Spacer(Modifier.weight(1f)) }
+                f.second?.let { SecondLine(it, w, h, f.dimSecond, Modifier.under(list)); Spacer(Modifier.weight(1f)) }
                     // its room is there before the first pour too, or the large number would jump up just then
                     ?: if (b.step == Step.Pour) { Box(Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics { }) { SecondLine("*0*s", w, h, false) }; Spacer(Modifier.weight(1f)) } else Unit
                 f.warm?.let { Kettle(it, small, ringing); Boils(ringing, small, if (small) 24.dp else 28.dp, Modifier.weight(1f), on::dismiss) }
-                if (f.fields.isNotEmpty()) Fields(f.fields, w - 48)
+                if (f.fields.isNotEmpty()) Fields(f.fields, w - 48, Modifier.under(list))
+                list?.let { l -> Spacer(Modifier.padding(top = if (small) 8.dp else 16.dp).fillMaxWidth().height(row(small)).onPlaced { l.place(it) }) }
                 Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(if (small) 6.dp else 8.dp)) { Extra(b, bags, askEmpty, small, on) }
                 if (low) { Spacer(Modifier.height(14.dp)); Spacer(Modifier.weight(1f)) }
                 if (f.next != null || f.tare != Button.None) Row(Modifier.fillMaxWidth().padding(top = if (small) 10.dp else 14.dp), Arrangement.spacedBy(8.dp)) {
@@ -92,10 +98,60 @@ fun BrewHolder.actions(leave: () -> Unit) = object : BrewActions {
                     f.next?.let { Big(it, Modifier.weight(1f), f.nextButton == Button.Loud, f.nextOn, if (f.tare != Button.None && it != "Next") 16 else 19, size) { if (low) on.close() else on.next() } }
                 }
             }
+            list?.let { ProfileList(it, b.profile, profiles, small, on::profile) }
         }
         Box(Modifier.width(w.dp)) {
             if (b.canBack) Corner(R.drawable.ic_back, "Back", Modifier.align(Alignment.TopStart), on::back)
             if (!low) Corner(R.drawable.ic_leave, "Leave, the brew goes on", Modifier.align(Alignment.TopEnd), on::leave)
+        }
+    }
+}
+
+// the profile of the pour
+
+private fun row(small: Boolean) = if (small) 46.dp else 54.dp
+/**
+ * The profiles on the pour page: all of them until the first water comes, then only the chosen one, in its [place] at the bottom. A tap there shows them all again.
+ * [part]: how far it is open. What the list would cover goes away meanwhile, see [under]. The grams never do.
+ */
+@Stable private class Unfolding(private val pouring: State<Boolean>, val part: State<Float>, private val shown: MutableState<Boolean>) {
+    var page: LayoutCoordinates? = null
+    /** Where the list ends, and what it may reach up to at most, in pixels of the page. */ var bottom by mutableFloatStateOf(0f); private set; var most by mutableFloatStateOf(0f); private set
+    /** Where it begins when it's open. */ var top by mutableFloatStateOf(0f)
+    val open get() = shown.value
+    /** Before the first water there's nothing else to do here, so it stays. */ val closes get() = open && pouring.value
+    fun open() { shown.value = true }
+    fun close() { if (pouring.value) shown.value = false }
+    fun ends(c: LayoutCoordinates) = page?.takeIf { it.isAttached && c.isAttached }?.let { it.localPositionOf(c, Offset(0f, c.size.height.toFloat())).y } ?: 0f
+    fun place(c: LayoutCoordinates) { bottom = ends(c) }
+    fun below(c: LayoutCoordinates) { most = ends(c) }
+}
+@Composable private fun rememberUnfolding(pouring: Boolean): Unfolding {
+    val now = rememberUpdatedState(pouring); val shown = remember { mutableStateOf(!pouring) }; LaunchedEffect(pouring) { shown.value = !pouring }
+    val part = animateFloatAsState(if (shown.value) 1f else 0f, if (LocalMotion.current) tween(UNFOLD, easing = FastOutSlowInEasing) else snap(), label = "profiles")
+    return remember { Unfolding(now, part, shown) }
+}
+private const val UNFOLD = 280
+@Composable private fun Modifier.under(l: Unfolding?): Modifier { if (l == null) return this; var end by remember { mutableFloatStateOf(0f) }
+    return onPlaced { end = l.ends(it) }.graphicsLayer { alpha = if (end > l.top) (1 - l.part.value * 4).coerceAtLeast(0f) else 1f } }
+
+/** The window grows upwards from the chosen row, and all rows move with that one as one piece. */
+@Composable private fun ProfileList(l: Unfolding, chosen: Profile, all: List<Profile>, small: Boolean, pick: (Profile) -> Unit) {
+    val d = LocalDensity.current; val row = with(d) { row(small).roundToPx() }; val gap = with(d) { 8.dp.roundToPx() }; val n = all.indexOfFirst { it.id == chosen.id }.coerceAtLeast(0)
+    if (l.closes) { BackHandler(onBack = l::close); Box(Modifier.fillMaxSize().tap("Close", onClick = l::close)) }
+    if (l.bottom <= 0f) return
+    // when they don't all fit, half of one shows that there are more
+    val most = (l.bottom - l.most).toInt() - gap; val every = all.size * (row + gap) - gap
+    val whole = if (every <= most) every else ((most - row / 2) / (row + gap) * (row + gap) + row / 2).coerceAtLeast(row); SideEffect { l.top = l.bottom - whole }
+    val y = n * (row + gap); val scroll = rememberScrollState(max(0, y - (whole - row) / 2)); val open = l.open
+    Box(Modifier.layout { m, room -> val h = row + ((whole - row) * l.part.value).roundToInt(); val p = m.measure(room.copy(minHeight = h, maxHeight = h)); layout(room.maxWidth, room.maxHeight) { p.place(0, l.bottom.roundToInt() - h) } }.padding(horizontal = 18.dp).clip(corner(18))) {
+        Column(Modifier.wrapContentHeight(Alignment.Top, unbounded = true).height(with(d) { whole.toDp() }).offset { IntOffset(0, -((y - scroll.value) * (1 - l.part.value)).roundToInt()) }.verticalScroll(scroll, open), Arrangement.spacedBy(8.dp)) {
+            all.forEachIndexed { i, p -> val here = i == n; val a = if (here) l.part.value else 0f; val ink = if (a > .5f) C.dark else C.ink // in between it would be the row's own colour
+                Row(Modifier.fillMaxWidth().height(row(small)).then(if (here || open) Modifier else Modifier.clearAndSetSemantics { }).background(lerp(C.raised, C.button, a), corner(18))
+                    .tap(if (open) null else "Profile ${p.name}", here || open, if (open) here else null) { if (!open) l.open() else { pick(p); l.close() } }.padding(horizontal = 13.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                    ProfilePicture(p, 46, if (small) 30 else 36, ink); T(p.name, 16, ink, W5, Modifier.weight(1f), lines = 1)
+                    if (here) Ic(R.drawable.ic_down, 18, C.arrow, Modifier.graphicsLayer { alpha = 1 - l.part.value; rotationZ = 180f })
+                } }
         }
     }
 }
@@ -137,10 +193,10 @@ private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_
         }
     }
 }
-@Composable private fun SecondLine(s: String, w: Float, h: Float, dim: Boolean) {
+@Composable private fun SecondLine(s: String, w: Float, h: Float, dim: Boolean, modifier: Modifier = Modifier) {
     val (mono, sans) = paints(); val tight = LocalLook.current.type.tight.toFloat(); val size = remember(w, h, mono) { mono.textSize = 100f; Sizes(w, h, Step.Pour, mono, sans, tight).three * .56f }
     val (_, value, rest) = s.split('*')
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+    Row(modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
         T(if (':' in value) value else value.padStart(3), size, if (dim) C.dim else C.ink, W5, Modifier.alignByBaseline(), Digits, height = 1.05)
         T(rest, 18, C.quiet, modifier = Modifier.alignByBaseline(), lines = 1)
     }
@@ -163,12 +219,12 @@ private fun paint(c: android.content.Context, id: Int) = Paint(Paint.ANTI_ALIAS_
         }
     }
 }
-@Composable private fun Fields(l: List<Field>, room: Float) {
+@Composable private fun Fields(l: List<Field>, room: Float, modifier: Modifier = Modifier) {
     val m = rememberTextMeasurer(); val d = LocalDensity.current; val digits = Digits; val letters = Letters
     val size = remember(l.map { it.label to it.value.length }, room, digits) {
         (34 downTo 14 step 2).first { z -> z == 14 || l.sumOf { f -> (m.measure(f.value, TextStyle(fontFamily = digits, fontWeight = W5, fontSize = z.sp)).size.width + m.measure(f.label, TextStyle(fontFamily = letters, fontSize = 16.sp)).size.width) / d.density.toDouble() + 7 } + 16 * (l.size - 1) <= room }
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), if (l.size == 1 && l[0].unitAfter) Arrangement.End else Arrangement.SpaceBetween) {
+    Row(modifier.fillMaxWidth().padding(horizontal = 6.dp), if (l.size == 1 && l[0].unitAfter) Arrangement.End else Arrangement.SpaceBetween) {
         l.forEach { f -> Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             val value = @Composable { T(f.value, size, if (f.dim) C.off else C.ink, W5, Modifier.alignByBaseline(), Digits, height = 1.1, spacing = 0.0, lines = 1) }
             if (f.unitAfter) value(); T(f.label, 16, if (f.dim) C.off else C.quiet, modifier = Modifier.alignByBaseline(), lines = 1); if (!f.unitAfter) value()

@@ -90,6 +90,17 @@ class HolderTest {
         assertEquals(Link.On, dot.link.value); wait(61.0); assertEquals(Link.Off, dot.link.value)
     }
 
+    @Test fun `another profile in the middle of the pour`() = kitchen {
+        val (steps, free) = Profile.defaults; open(); h.profile(free); toPour(); assertEquals("", b.face(now(), true).sub); pour(45.0); wait(3.0); assertEquals("poured", b.face(now(), true).sub)
+        h.profile(steps); assertEquals("next *89* g", b.face(now(), true).sub); until(33.0); pour(20.0); assertEquals("of *89* g", b.face(now(), true).sub)
+        h.profile(free); assertEquals("", b.face(now(), true).sub); assertEquals(2, b.track!!.starts.size); h.profile(steps); restart(); wait(1.0); assertEquals(steps, b.profile); assertEquals("89", b.face(now(), true).sub.split('*')[1])
+        pour(24.0); until(64.0); pour(134.0); until(125.0); dot.load = 0.0; wait(4.0)
+        val r = row(); assertEquals(steps, r.profile); assertEquals(listOf(45, 89, 223), r.pours.map { it.tenths / 10 }); assertTrue(db.rows().record(r.id)!!.record.marks.any { it.what == "profile Free pour" }); assertEquals("the next one starts with it", steps, repo.library.first { it.brews.isNotEmpty() }.start(coffee)!!.profile)
+    }
+    @Test fun `another profile when its first targets are long passed`() = kitchen {
+        val (steps, free) = Profile.defaults; open(); h.profile(free); toPour(); pour(130.0); wait(3.0); h.profile(steps); assertEquals(steps, b.profile); assertEquals("next *222* g", b.face(now(), true).sub); restart(); wait(1.0); assertEquals("next *222* g", b.face(now(), true).sub)
+        h.back(); wait(1.0); assertNull("a new pour has all of them", b.plan); next(); assertEquals("pour to *44* g", b.face(now(), true).sub)
+    }
     @Test fun `a lost scale and a restart are in the record`() = kitchen {
         open(); toHeat(); dot.reason = 8; dot.inRange = false; wait(3.0); dot.inRange = true; wait(2.0); wait(12.0); restart(); next(); put(180.0); tare(); put(194.8); next(); put(520.0, 4.0); pour(45.0); until(33.0); pour(44.0); until(64.0); pour(134.0); until(125.0); dot.load = 0.0; wait(4.0)
         val m = db.rows().record(row().id)!!.record.marks; val lost = m.indexOfFirst { it.what == "scale looking, 8" }; assertTrue("$m", lost > 0); assertEquals("scale on", m[lost + 1].what); assertEquals(30.0, m[lost + 1].at - m[lost].at + 0.0, 5.0)

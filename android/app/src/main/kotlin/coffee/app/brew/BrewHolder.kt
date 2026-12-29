@@ -41,7 +41,7 @@ class BrewHolder(
             _brew.value = b
             val old = runCatching { json.decodeFromString<Record>(recorded.readText()) }.getOrNull(); recorder = Recorder(old?.start ?: now(), old); mark("restart, ${b.step}")
             armed = b.step == Step.Pour
-            if (armed) tracker = PourTracker(b.profile, b.pourDose, b.track ?: Track()).also { it.lost(now()) }
+            if (armed) tracker = PourTracker(b.course, b.pourDose, b.track ?: Track()).also { it.lost(now()) }
         }
         scope.launch { scale.events.collect { (at, e) -> event(at, e) } }
         // begun, and then forgotten before anything was weighed
@@ -130,7 +130,13 @@ class BrewHolder(
         val l = repo.library.value; val s = l.start(b.coffeeId, brewer ?: b.brewer, grinder ?: b.grinder) ?: return@change b
         b.copy(brewer = s.brewer, grinder = s.grinder, grind = s.grind, best = best(l, b.coffeeId, s.brewer, s.grinder), profile = if (brewer != null) s.profile else b.profile)
     }
-    fun profile(p: Profile) = change { it.copy(profile = p) }
+    /** Also while the water runs: what was poured stays, and the targets are the new ones. */
+    fun profile(p: Profile) {
+        val b = _brew.value ?: return; val t = tracker
+        if (b.step != Step.Pour || t == null) return change { it.copy(profile = p) }
+        if (p == b.profile) return
+        t.follow(p); mark("profile ${p.name}"); set(b.copy(profile = p, plan = t.plan.takeIf { it != p }, track = t.track))
+    }
     fun grind(n: Int) = change { it.copy(grind = n.coerceIn(it.grinder.scale.range)) }
     fun strength(by: Int) = change { it.copy(strength = (it.strength + by).coerceIn(Water.strengths)) }
     fun target(by: Int) = change { it.copy(target = (it.target + by).coerceIn(Water.targets)) }

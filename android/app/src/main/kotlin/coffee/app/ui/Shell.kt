@@ -215,7 +215,7 @@ private fun place(depth: Int, p: Page) = "$depth $p"
             override fun grind(n: Int) = k.holder.grind(n); override fun profile(p: Profile) = k.holder.profile(p); override fun edit(p: Profile) = nav.go(Page.Pours(p.id))
         })
     } else { val ask by k.holder.askEmpty.collectAsState(); val ringing by k.holder.ringing.collectAsState(); val a = remember(k) { k.holder.actions { } }
-        BrewScreen(b, link, lib.coffee(b.coffeeId)?.bags.orEmpty(), ask, k.now, tastes = lib.coffee(b.coffeeId)?.coffee?.taste.orEmpty(), ringing = ringing, on = object : BrewActions by a { override fun next() { if (link != Link.On) k.ready(); a.next() }; override fun leave() { leave() }; override fun close() { leave() } }) }
+        BrewScreen(b, link, lib.coffee(b.coffeeId)?.bags.orEmpty(), ask, k.now, tastes = lib.coffee(b.coffeeId)?.coffee?.taste.orEmpty(), ringing = ringing, profiles = lib.choices(b.brewer, b.profile), on = object : BrewActions by a { override fun next() { if (link != Link.On) k.ready(); a.next() }; override fun leave() { leave() }; override fun close() { leave() } }) }
 }
 
 @Composable private fun KeepOn() { val v = LocalView.current; DisposableEffect(v) { v.keepScreenOn = true; onDispose { v.keepScreenOn = false } } }
