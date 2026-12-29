@@ -57,7 +57,7 @@ interface NewActions { fun link(); fun back(); /** For the next bag, null for no
     if (other != null) return NotEmpty(other, lib.coffee(other.coffeeId)?.coffee?.name.orEmpty(), reuse)
     val scroll = rememberScrollState(); var pick by rememberSaveable { mutableStateOf<Info?>(null) }; var shop by rememberSaveable { mutableStateOf(false) }; var money by rememberSaveable { mutableStateOf(false) }; var roasted by rememberSaveable { mutableStateOf(false) }; var bought by rememberSaveable { mutableStateOf(false) }
     pick?.takeIf { n.step == Add.Form }?.let { i -> val k = NewBag.KEYS.getValue(i); return PickFact(i, n[k], n["country"], lib.had(i, n["country"]), { set(n.typed(k, it)) }) { pick = null } }
-    if (shop) return PickShop(n.shop, lib.shops, lib.shop(n.page, n["roaster"]), { set(n.copy(shop = it, mine = n.mine + "shop")) }) { shop = false }
+    if (shop) return PickName("shop", n.shop, lib.shops, { set(n.copy(shop = it, mine = n.mine + "shop")) }, lib.shop(n.page, n["roaster"])) { shop = false }
     if (money) return CurrencyPage(n.price.substringAfter(' ', n.currency.ifEmpty { lib.settings.currency }), { money = false }) { set(n.paidIn(it)); money = false }
     if (roasted) DateDialog("Roast date", n.day?.let(LocalDate::ofEpochDay), today, { set(n.copy(day = null, mine = n.mine + "day")) }, { roasted = false }) { set(n.copy(day = it.toEpochDay(), noDay = false, mine = n.mine + "day")) }
     if (bought) DateDialog("Purchase date", n.bought?.let(LocalDate::ofEpochDay), today, null, { bought = false }) { set(n.copy(bought = it.toEpochDay())) }

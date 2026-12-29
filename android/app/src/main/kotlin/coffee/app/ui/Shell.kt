@@ -235,10 +235,22 @@ private class TagWait(val failed: Boolean, val other: Bag?, val answer: (Boolean
     var scan by rememberSaveable { mutableStateOf(false) }; val wait = WantTag(k, scan, b.id) { id -> scan = false; k.scope.launch { k.repo.retag(b.id, id) } }; val other = wait.other; val nfc = k.nfc(); val moves = LocalMotion.current
     if (scan) { val back = { if (other != null) wait.answer(false) else scan = false }; BackHandler(onBack = back)
         if (other != null) NotEmpty(other, lib.coffee(other.coffeeId)?.coffee?.name.orEmpty(), wait.answer) else Column(Modifier.fillMaxSize()) { BackBar(back); TagPage(emptyList(), 1, if (wait.failed) FAILED else null, nfc, k.turnOnNfc, null) }
-    } else BagPage(b, lib.coffee(b.coffeeId)?.purchases?.find { it.id == b.purchase }, day, BagActions(nav::back,
+    } else BagPage(b, lib.coffee(b.coffeeId)?.purchases?.find { it.id == b.purchase }, day, object : BagActions {
+        fun save(f: suspend Repo.() -> Unit) { k.scope.launch { k.repo.f() } }
+        override val free = b.id != inUse
+        override fun back() { nav.back() }
+        override fun left(tenths: Int) = save { left(b.id, tenths) }
+        override fun freeze() = save { freeze(b.id) }
+        override fun takeOut() = save { takeOut(b.id) }
+        override fun frozen(day: LocalDate?) = save { frozen(b.id, day) }
+        override fun thawed(day: LocalDate?) = save { thawed(b.id, day) }
         // away from its page first, then it's gone from the others
-        if (b.id == inUse) null else ({ nav.back(); k.scope.launch { if (moves) delay(TIME + 20L); k.repo.empty(b.id) } }), { k.scope.launch { k.repo.undoEmpty(b.id) } }, { k.scope.launch { k.repo.takeOut(b.id) } },
-        if (nfc == null) null else ({ scan = true }), { k.scope.launch { k.repo.retag(b.id, null) } }) { nav.go(Page.Bought(b.coffeeId, b.purchase)) })
+        override fun empty() { nav.back(); save { if (moves) delay(TIME + 20L); empty(b.id) } }
+        override fun undoEmpty() = save { undoEmpty(b.id) }
+        override val tag = if (nfc == null) null else ({ scan = true })
+        override fun untag() = save { retag(b.id, null) }
+        override fun purchase() { nav.go(Page.Bought(b.coffeeId, b.purchase)) }
+    })
 }
 /** Correcting a coffee. A bag or a website can be read for what's missing; what's there already stays. */
 @Composable private fun EditCoffee(k: Kitchen, nav: Nav, lib: Library, day: LocalDate, v: CoffeeView, inUse: Long?, delete: () -> Unit) {

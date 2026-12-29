@@ -56,6 +56,7 @@ class ShellTest {
     private fun see(t: String) = until("see '$t'") { c.onAllNodesWithText(t, substring = true).fetchSemanticsNodes().isNotEmpty() }
     private fun tap(t: String) { see(t); val n = c.onAllNodes(hasText(t) and hasClickAction()).onFirst(); runCatching { n.performScrollTo() }; n.performClick(); c.waitForIdle() }
     /** Something that says more than [t]. */
+    private fun button(t: String): SemanticsNodeInteraction { see(t); return c.onNode(hasText(t) and SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Button)) }
     private fun touch(t: String) { see(t); val n = c.onAllNodes(hasText(t, substring = true) and hasClickAction() and !hasSetTextAction()).onFirst(); runCatching { n.performScrollTo() }; n.performClick(); c.waitForIdle() }
     private fun press(d: String) { val n = c.onAllNodes(hasContentDescription(d, substring = true) and hasClickAction()).onFirst(); runCatching { n.performScrollTo() }; n.performClick(); c.waitForIdle() }
     private fun scan(id: String?) { val mine = k.tags.wanted; k.tags.scans.tryEmit(Scan(id, mine)) }
@@ -173,7 +174,7 @@ class ShellTest {
         tap("Next"); see("Scan bag"); see("Reading"); c.picture("app/50b-edit-reading"); gate.countDown(); until("filled in") { coffee().region == "Huila" }; see("Filled in"); see("Region, Farm or station, Variety, Altitude, Roaster, Website"); c.picture("app/50c-edit-filled")
         assertEquals(before.copy(region = "Huila", farm = "El Mirador", variety = listOf("Caturra"), altitude = 1700, roaster = "North Pier"), coffee()); lib.coffee(3)!!.purchase!!.run { assertEquals(page.url, website); assertEquals("", shop) }
         // what's changed by hand afterwards isn't undone
-        c.onNodeWithContentDescription("Roaster").performScrollTo().performTextReplacement("Mine"); until("typed") { coffee().roaster == "Mine" }; press("Undo filling in"); until("undone") { coffee() == before.copy(roaster = "Mine") && lib.coffee(3)!!.purchase!!.run { website.isEmpty() } }; c.onAllNodesWithText("Filled in").assertCountEquals(0)
+        c.onNodeWithText("Roaster").performScrollTo(); tap("Roaster"); c.onNodeWithContentDescription("New roaster").performTextInput("Mine"); press("Add"); until("typed") { coffee().roaster == "Mine" }; press("Undo filling in"); until("undone") { coffee() == before.copy(roaster = "Mine") && lib.coffee(3)!!.purchase!!.run { website.isEmpty() } }; c.onAllNodesWithText("Filled in").assertCountEquals(0)
         // the bag has the date, and looking without going on changes nothing
         eye = { s -> look = s; FakeBag(BACK) }; tap("Scan bag"); see("Bag weight"); repeat(6) { c.runOnIdle { look(lines(BACK), null) } }; see("16 Dec"); backKey(); see("Scan bag"); c.waitForIdle(); assertEquals(null, lib.coffee(3)!!.large!!.roasted)
         tap("Scan bag"); repeat(6) { c.runOnIdle { look(lines(BACK), null) } }; see("16 Dec"); tap("Next"); until("the date") { lib.coffee(3)!!.large!!.roasted == java.time.LocalDate.of(2026, 12, 16) }; see("Roast date"); assertEquals("Colombia Huila", coffee().name); assertEquals("Washed", coffee().process)
@@ -286,7 +287,7 @@ class ShellTest {
         press("New tag"); until("wanted") { k.tags.wanted }; scan("GUJIAAAA"); tap("It's empty, use it again"); until("moved") { lib.bag(1)!!.tag == "GUJIAAAA" && lib.bag(6)!!.run { tag == null && emptied != null } }
         tap("Purchase"); assertEquals(Page.Bought(1, 1), nav.page); backKey(); backKey(); assertEquals(Page.Edit(1), nav.page); see("Bags")
         // without NFC there's nothing to scan
-        nfc = null; press("Bag with 19 g"); see("27 days in the freezer"); see("13 days old"); see("26 Nov"); see("Taken out"); see("23 Dec"); c.onNodeWithText("No tag").assertDoesNotExist(); c.onNodeWithText("Add").assertDoesNotExist()
+        nfc = null; press("Bag with 19 g"); see("27 days in the freezer"); see("13 days old"); see("26 Nov"); see("Taken out"); see("23 Dec"); button("Freeze").assertIsNotEnabled(); c.picture("app/52c-bag-was-frozen"); c.onNodeWithText("No tag").assertDoesNotExist(); c.onNodeWithText("Add").assertDoesNotExist()
     }
     @Test fun `every popup is in the middle of the screen`() { open()
         fun middle(title: String, name: String) { see(title); c.picture("app/$name"); val p = c.onNode(isDialog()).fetchSemanticsNode().boundsInRoot; val all = c.onRoot().fetchSemanticsNode().boundsInRoot
@@ -295,7 +296,28 @@ class ShellTest {
         nav.go(Page.Bought(1, 2)); tap("Delete purchase"); middle("Delete this purchase?", "54c-middle"); nav.go(Page.Brew(3, true)); tap("Delete brew"); middle("Delete this brew?", "54d-middle")
         nav.go(Page.One(1)); tap("Split"); middle("Split which bag?", "54e-middle")
     }
-    @Test fun `a frozen bag is taken out on its page`() { open(Page.Edit(1), Page.Bag(3)); see("Frozen for 6 days"); see("8 days old"); c.onNodeWithText("Empty").assertDoesNotExist(); c.picture("app/53-bag-frozen"); tap("Take it out"); until("out") { lib.bag(3)!!.thawed != null }; see("6 days in the freezer"); see("Empty"); see("Taken out"); c.picture("app/53b-bag-out"); backKey(); press("Bag with 50 g, has a tag"); assertEquals(Page.Bag(3), nav.page) }
+    @Test fun `a frozen bag is taken out on its page`() { open(Page.Edit(1), Page.Bag(3)); see("Frozen for 6 days"); see("8 days old"); button("Empty").assertIsEnabled(); c.picture("app/53-bag-frozen"); tap("Take it out"); until("out") { lib.bag(3)!!.thawed != null }; see("6 days in the freezer"); button("Freeze").assertIsNotEnabled(); button("Empty").assertIsEnabled(); see("Taken out"); c.picture("app/53b-bag-out"); backKey(); press("Bag with 50 g, has a tag"); assertEquals(Page.Bag(3), nav.page) }
+    @Test fun `a bag is frozen on its page, and the days can be corrected`() { open(Page.Edit(1), Page.Bag(1)); see("14 days old"); c.onNodeWithText("Frozen").assertDoesNotExist(); tap("Freeze"); until("frozen") { lib.bag(1)!!.frozen == Sample.today }; see("Frozen today"); see("Take it out"); c.picture("app/53c-bag-just-frozen")
+        fun day(d: String) { c.onNode(hasText("$d, 2026", substring = true) and hasClickAction() and hasAnyAncestor(isDialog())).performClick(); c.waitForIdle() }
+        touch("Today"); see("Clear"); c.picture("app/53d-frozen-day"); day("December 20"); tap("OK"); until("on the 20th") { lib.bag(1)!!.frozen?.dayOfMonth == 20 }; see("Frozen for 6 days"); see("8 days old"); see("20 Dec")
+        tap("Take it out"); until("out") { lib.bag(1)!!.thawed != null }; see("Taken out")
+        // it can't have been taken out before it went in
+        touch("Taken out"); see("Clear"); c.onNode(hasText("December 19, 2026", substring = true) and hasAnyAncestor(isDialog())).assertIsNotEnabled(); day("December 22"); tap("OK"); until("on the 22nd") { lib.bag(1)!!.thawed?.dayOfMonth == 22 }; see("2 days in the freezer")
+        touch("Taken out"); tap("Clear"); until("back in") { lib.bag(1)!!.isFrozen }; see("Take it out"); touch("20 Dec"); tap("Clear"); until("never frozen") { !lib.bag(1)!!.wasFrozen }; see("14 days old"); button("Freeze").assertIsEnabled()
+        // a frozen one can be empty too
+        nav.go(Page.Bag(3)); tap("Empty"); see("Is this bag empty?"); tap("It's empty"); until("empty") { lib.bag(3)!!.emptied != null }; assertEquals(Page.Bag(1), nav.page)
+    }
+    @Test fun `the grams in a bag are typed over, and it asks first`() { open(Page.Edit(1), Page.Bag(1)); val sure = "Change the weight?"
+        fun field() = c.onNodeWithContentDescription("Grams left")
+        fun shut() = c.onNode(hasSetTextAction()).assertDoesNotExist()
+        press("148 grams left"); field().assertIsFocused(); c.picture("app/55-grams"); field().performTextInput("120"); c.picture("app/55b-typed"); field().performImeAction(); see(sure); see("From 148 g to 120 g"); c.picture("app/55c-sure"); tap("Cancel"); shut(); assertEquals(1480, lib.bag(1)!!.leftTenths); press("148 grams left")
+        // a tap beside it is the end of typing, and nothing else
+        field().performTextInput("120"); c.onNode(hasText("Empty") and hasClickAction()).performClick(); see(sure); c.onNodeWithText("Is this bag empty?").assertDoesNotExist(); tap("Change"); until("120 g") { lib.bag(1)!!.leftTenths == 1200 }; press("120 grams left")
+        // the same, nothing, or back: nothing to ask
+        field().performImeAction(); shut(); press("120 grams left"); field().performTextClearance(); field().performImeAction(); shut(); press("120 grams left"); field().performTextInput("90"); backKey(); shut(); c.onNodeWithText(sure).assertDoesNotExist(); assertEquals(Page.Bag(1), nav.page); assertEquals(1200, lib.bag(1)!!.leftTenths)
+        press("120 grams left"); field().performTextInput("1000"); field().performImeAction(); tap("Change"); until("1000 g") { lib.bag(1)!!.leftTenths == 10000 }; assertEquals("only this one", 190, lib.bag(2)!!.leftTenths); c.picture("app/55d-more")
+    }
+    @Test @Config(qualifiers = "w360dp-h616dp-xhdpi", fontScale = 1.3f) fun `a bag on a small phone with large text`() { open(Page.Edit(1), Page.Bag(2)); runBlocking { repo.left(2, 10000) }; until("1000 g") { lib.bag(2)!!.leftTenths == 10000 }; see("27 days in the freezer"); press("1000 grams left"); c.picture("small/30-bag"); backKey(); nav.go(Page.Bag(3)); see("Take it out"); c.picture("small/30b-bag-frozen") }
     @Test fun `a bag that's gone has no page any more`() { open(Page.Edit(1), Page.Bag(2)); see("13 days old"); touch("Purchase"); see("Delete purchase"); tap("Delete purchase"); see("Delete this purchase?"); val n = lib.coffee(1)!!.purchases.size; c.onAllNodes(hasText("Delete", substring = true) and hasClickAction()).onLast().performClick(); until("gone") { lib.coffee(1)!!.purchases.size == n - 1 }; until("back in Edit") { nav.page == Page.Edit(1) }; see("Bags")
         // one bag less on the purchase can be this one
         runBlocking { repo.purchase(3) { it.copy(bags = 2) }; repo.count(3, 1); repo.count(3, -1) }; until("one more, one less") { lib.coffee(2)!!.bags.size == 1 }; runBlocking { repo.count(3, 1) }; until("two") { lib.coffee(2)!!.bags.size == 2 }; val b = lib.coffee(2)!!.bags.maxOf { it.id }; nav.go(Page.Bag(b)); see("Purchase"); runBlocking { repo.count(3, -1) }; until("back") { nav.page == Page.Edit(1) }
@@ -322,6 +344,13 @@ class ShellTest {
         until("its page") { nav.page is Page.One }; val it = (nav.page as Page.One).id; assertEquals("18.50 EUR", lib.coffee(it)!!.purchase!!.price!!.text); tap("Details"); see("74 €/kg"); val id = lib.coffee(it)!!.purchase!!.id
         nav.go(Page.Bought(it, id)); press("Currency, Euro"); tap("British pound"); until("pounds") { lib.coffee(it)!!.purchase!!.price!!.text == "18.50 GBP" }; see("£"); c.picture("app/42c-purchase"); price().performTextClearance(); until("no price") { lib.coffee(it)!!.purchase!!.price == null }; price().performTextInput("20"); until("still pounds") { lib.coffee(it)!!.purchase!!.price?.text == "20 GBP" }
         assertEquals("the one in the settings stays", "PLN", lib.settings.currency)
+    }
+    @Test fun `a roaster is picked like a shop`() { open()
+        runBlocking { listOf(1L to "HAYB", 2L to "HAYB", 3L to "HAYB Coffee Warsaw").forEach { (id, r) -> repo.edit(lib.coffee(id)!!.coffee.copy(roaster = r)) } }; until("three") { lib.roasters.size >= 2 && lib.roasters.first() == "HAYB" }
+        nav.go(Page.Edit(3)); see("Name"); c.onNodeWithText("Roaster").performScrollTo(); tap("Roaster"); see("Your roasters"); c.picture("app/70b-roasters"); tap("HAYB"); until("one name") { lib.coffee(3)!!.coffee.roaster == "HAYB" }; assertFalse("HAYB Coffee Warsaw" in lib.roasters)
+        // written a little differently it's still the same one
+        c.onNodeWithText("Roaster").performScrollTo(); tap("Roaster"); c.onNodeWithContentDescription("New roaster").performTextInput("hayb "); press("Add"); see("Name"); c.waitForIdle(); assertEquals("HAYB", lib.coffee(3)!!.coffee.roaster)
+        c.onNodeWithText("Roaster").performScrollTo(); tap("Roaster"); tap("Clear"); until("none") { lib.coffee(3)!!.coffee.roaster.isEmpty() }
     }
     @Test fun `three bags at once, a tag for each`() {
         open(Page.New()); name().performTextInput("Peru Cajamarca"); tap("No date on the bag"); tap("Bag weight"); tap("250 g"); repeat(2) { press("Bags up") }; c.onNodeWithContentDescription("Bags 3").assertExists(); c.onNodeWithContentDescription("Price per bag").performScrollTo().performTextInput("72"); tap("Shop"); see("Kofio"); c.picture("app/70-shops")
@@ -357,8 +386,8 @@ class ShellTest {
         open(); tap("Brew"); tap("Weigh beans"); until("the beans") { holder.brew.value!!.step == Step.Beans }; dot.load = 482.0; until("a cup") { holder.brew.value!!.hold.shown > 1000 }; holder.tare(); until("tared") { holder.brew.value!!.tared }; dot.load = 497.0; until("runs") { holder.brew.value!!.live }
         nav.go(Page.Edit(1)); see("Name"); c.onNodeWithText("Delete coffee").assertDoesNotExist(); c.onNodeWithText("Merge").assertDoesNotExist(); nav.go(Page.Bought(1, 1)); see("Purchase date"); c.onNodeWithText("Delete purchase").assertDoesNotExist()
         // the bag it's made with can't be marked as empty, another one can
-        nav.go(Page.Bag(1)); see("14 days old"); c.onNodeWithText("Empty").assertDoesNotExist(); nav.go(Page.Bag(2)); see("13 days old"); see("Empty"); c.runOnUiThread { nav.back(); nav.back() }; see("Purchase date")
-        holder.stop(false); until("no brew") { holder.brew.value == null }; see("Delete purchase"); nav.go(Page.Bag(1)); see("Empty")
+        nav.go(Page.Bag(1)); see("14 days old"); button("Empty").assertIsNotEnabled(); button("Freeze").assertIsNotEnabled(); c.onNodeWithContentDescription("148 grams left", substring = true).assertHasNoClickAction(); nav.go(Page.Bag(2)); see("13 days old"); button("Empty").assertIsEnabled(); c.runOnUiThread { nav.back(); nav.back() }; see("Purchase date")
+        holder.stop(false); until("no brew") { holder.brew.value == null }; see("Delete purchase"); nav.go(Page.Bag(1)); see("14 days old"); button("Empty").assertIsEnabled()
     }
     @Test fun `one bag more or less`() {
         open(Page.One(1)); tap("Details"); touch("14 Dec"); fun p() = lib.coffee(1)!!.purchases.first { it.id == 1L }

@@ -15,6 +15,10 @@ class ModelTest {
         // the server takes 400000 bytes
         val long = Model.question(Ask.of(LocalDate.of(2026, 12, 26), Site("https://a.example", "a.example", "x".repeat(900), "ż".repeat(9000), List(9000) { "żółć 咖啡" }), List(500) { "ż".repeat(900) })); val size = Json.encodeToString(Question.serializer(), long).toByteArray().size; assertTrue("$size", size < 300_000)
     }
+    @Test fun `a roaster from before keeps its name`() { val q = ask.copy(roasters = listOf("HAYB", "North Pier")); assertTrue("<known-roasters>\nHAYB\nNorth Pier\n</known-roasters>" in Model.question(q).input); assertFalse("known-roasters" in Model.question(ask).input)
+        assertEquals(mapOf(Info.Roaster to "HAYB"), Model.understood("""{"Roaster":{"quote":"HAYB Coffee","value":"HAYB"}}""", q))
+        assertEquals("one it only knows isn't on this bag", emptyMap<Info, String>(), Model.understood("""{"Roaster":{"quote":"North Pier","value":"North Pier"}}""", q))
+    }
     @Test fun `keeps what's in the text`() {
         fun told(vararg t: Pair<String, String>) = JsonObject(mapOf(*t).mapValues { JsonObject(mapOf("quote" to JsonPrimitive(it.value), "value" to JsonPrimitive(it.value))) }).toString()
         assertEquals(mapOf(Info.Name to "Kenya Kaguyu", Info.Region to "Kirinyaga", Info.Variety to "SL28"), Model.understood(told("Name" to "Kenya Kaguyu", "Region" to "Kirinyaga", "Farm" to "Somewhere else", "Taste" to "", "Variety" to "SL28, Kaguyu Dwarf", "Extra" to "x"), ask))

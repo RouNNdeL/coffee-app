@@ -1,2 +1,4 @@
-The pour page shows the profile before the first water, and all the others to pick from
-Tap it while pouring to switch: the grams and the time stay
+A bag can be frozen on its page, and its freezer dates corrected
+The grams left in a bag can be typed over
+Roasters are picked from a list, like shops
+Scanning a new tag opens Android's own page less often

@@ -80,13 +80,14 @@ data class Library(val coffees: List<CoffeeView> = emptyList(), /** Made by [who
     /** Where coffee was bought, the usual shops first. */
     val shops get() = purchases.map { it.shop }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
     /** The roaster as it's written on the coffees from before. */
-    fun roaster(name: String) = coffees.map { it.coffee.roaster }.filter { plain(it) == plain(name.trim()) }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: name
+    fun roaster(name: String) = roasters.find { plain(it) == plain(name.trim()) } ?: name
     /** Whose page it is, called the way it was the last time. Only to suggest it: the coffee can be from somewhere else. */
     fun shop(url: String, roaster: String) = if (url.isEmpty()) "" else shopOf(url, roaster, purchases.sortedBy { it.id }.filter { it.shop.isNotEmpty() && it.website.isNotEmpty() }.associate { host(it.website) to it.shop })
     fun named(name: String) = coffees.find { it.coffee.name.equals(name.trim(), true) }
     private fun used(c: CoffeeView) = maxOf(c.brews.firstOrNull()?.at ?: 0, c.bags.maxOfOrNull { it.lastUsed } ?: 0)
-    /** What the coffees have there, the most used first. */
-    fun had(i: Info, country: String): List<String> = coffees.filter { i != Info.Region || country.isEmpty() || it.coffee.country == country }.flatMap { v -> if (i == Info.Variety) v.coffee.variety else listOf(v.coffee.fact(i)) }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }.take(8)
+    val roasters get() = had(Info.Roaster, "")
+    /** What the coffees have there, the most used first. Every roaster, of the rest a few. */
+    fun had(i: Info, country: String): List<String> = coffees.filter { i != Info.Region || country.isEmpty() || it.coffee.country == country }.flatMap { v -> if (i == Info.Variety) v.coffee.variety else listOf(v.coffee.fact(i)) }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }.let { if (i == Info.Roaster) it else it.take(8) }
     val open get() = coffees.filter { it.open.isNotEmpty() }.sortedByDescending(::used)
     val frozenOnly get() = coffees.filter { it.open.isEmpty() && it.frozen.isNotEmpty() }.sortedByDescending(::used)
     /** The coffee brewed last, large on the first page. Without any brews it's the one used last. */

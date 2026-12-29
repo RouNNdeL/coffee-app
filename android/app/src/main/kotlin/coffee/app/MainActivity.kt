@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.*
 import coffee.app.brew.*
 import coffee.app.ble.BleWire
@@ -22,7 +23,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    private val tags = TagDesk(); private var nav: Nav? = null; private val waiting = mutableListOf<Page>()
+    internal val tags = TagDesk(); private var nav: Nav? = null; private val waiting = mutableListOf<Page>()
     private val adapter by lazy { NfcAdapter.getDefaultAdapter(this) }
     private val bluetooth = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { turnOnBluetooth() }
@@ -34,6 +35,7 @@ class MainActivity : ComponentActivity() {
         if (saved == null) read(intent)
         // tea that doesn't need them any more, while the app wasn't on the screen
         lifecycleScope.launch { app.tea.tea.map { it?.busy == true }.distinctUntilChanged().drop(1).collect { if (!it && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) rest() } }
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { tags.waits.collect { if (it) readTags() } } }
         setContent { val n = rememberSaveable(saver = Nav.Saver) { Nav() }; nav = n; androidx.compose.runtime.LaunchedEffect(n) { waiting.forEach(n::go); waiting.clear() }; Shell(k, n) }
     }
     /** What's around the pages: the signs in the phone's bars, and what's seen before the first page is there. */
@@ -61,11 +63,20 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onResume() {
-        super.onResume(); app.keepAlive(); app.keepTea()
-        // while the app is open it reads tags itself, so Android doesn't open it once more
+        super.onResume(); app.keepAlive(); app.keepTea(); readTags()
+        ContextCompat.registerReceiver(this, nfcOn, IntentFilter(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED)
+    }
+    /**
+     * While the app is open it reads tags itself, so Android doesn't open it once more, or its own page for a blank one.
+     * Android drops this without a word while NFC is starting, or as long as it doesn't count the app as being in front (setReaderMode in its NfcService).
+     * That can be the case right after opening it, so it's asked again whenever that has changed, and when a tag is needed.
+     */
+    private fun readTags() {
         adapter?.enableReaderMode(this, { t -> val mine = tags.wanted; tags.send(Scan(if (mine) TagIo.claim(t) else TagIo.read(t), mine)) }, NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or NfcAdapter.FLAG_READER_NFC_F or NfcAdapter.FLAG_READER_NFC_V, null)
     }
-    override fun onPause() { super.onPause(); adapter?.disableReaderMode(this) }
+    private val nfcOn = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { if (i.getIntExtra(NfcAdapter.EXTRA_ADAPTER_STATE, 0) == NfcAdapter.STATE_ON) readTags() } }
+    override fun onWindowFocusChanged(has: Boolean) { super.onWindowFocusChanged(has); if (has && lifecycle.currentState == Lifecycle.State.RESUMED) readTags() }
+    override fun onPause() { super.onPause(); unregisterReceiver(nfcOn); adapter?.disableReaderMode(this) }
     /** Nothing keeps the scale awake when the app isn't in use. */
     override fun onStop() { super.onStop(); app.server.shown.value = false; if (!isChangingConfigurations) rest() }
     private fun rest() { if (app.holder.brew.value?.busy != true && app.tea.tea.value?.busy != true) { app.scale.disconnect(); app.thermometer.disconnect() } }

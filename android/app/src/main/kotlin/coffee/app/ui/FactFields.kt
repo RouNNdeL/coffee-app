@@ -28,7 +28,7 @@ import kotlinx.coroutines.launch
     Picked(Info.Process.title, get(Info.Process), Modifier.fillMaxWidth()) { pick(Info.Process) }; Field(Info.ProcessDetails.title, get(Info.ProcessDetails)) { set(Info.ProcessDetails, it) }
     Pairs(Info.BEANS - Info.Process - Info.ProcessDetails + Info.Decaf) { i, m -> when (i) {
         Info.Decaf -> Check("Decaf", decaf, m, isDecaf)
-        Info.Country, Info.Region, Info.Variety, Info.RoastedFor -> Picked(i.title, get(i), m) { pick(i) }
+        Info.Country, Info.Region, Info.Variety, Info.Roaster, Info.RoastedFor -> Picked(i.title, get(i), m) { pick(i) }
         Info.Altitude -> Metres(get(i), m) { set(i, it) }
         Info.Score -> Field(i.title, get(i), m, keep = { x -> x.replace(',', '.').filter { it.isDigit() || it == '.' }.take(5) }) { set(i, it) }
         else -> Field(i.title, get(i), m) { set(i, it) }
@@ -44,8 +44,10 @@ import kotlinx.coroutines.launch
     Rule()
 }
 
+/** Picks one fact on a page of its own. A roaster is one of those from before, or a new one. */
+@Composable fun PickFact(i: Info, value: String, country: String, had: List<String>, set: (String) -> Unit, /** Not if nobody picked it. */ clear: Boolean = true, back: () -> Unit) = if (i == Info.Roaster) PickName("roaster", value, had, set, back = back) else PickListed(i, value, country, had, set, clear, back)
 /** The whole list on one page, what the library already has comes first. Regions go from A to Z, everything else is in boxes. */
-@Composable fun PickFact(i: Info, value: String, country: String, had: List<String>, set: (String) -> Unit, /** Not if nobody picked it. */ clear: Boolean = true, back: () -> Unit) = Column(Modifier.fillMaxSize().imePadding()) {
+@Composable private fun PickListed(i: Info, value: String, country: String, had: List<String>, set: (String) -> Unit, clear: Boolean, back: () -> Unit) = Column(Modifier.fillMaxSize().imePadding()) {
     BackHandler(onBack = back); val many = i == Info.Variety; val chosen = if (many) value.split(", ").filter { it.isNotEmpty() } else listOf(value).filter { it.isNotEmpty() }
     val all = remember(i, country) { Facts.options(i, country).orEmpty() }; val first = remember(i) { (chosen + had.filter { i == Info.Region || it in all }).distinct() }; var find by remember { mutableStateOf("") }; val p = plain(find.trim())
     fun tap(x: String) { if (many) set((if (x in chosen) chosen - x else chosen + x).joinToString()).also { find = "" } else { set(x); back() } }
@@ -82,14 +84,14 @@ import kotlinx.coroutines.launch
 /** Above a long list: only what fits is left of it while something is typed. */
 @Composable fun Search(typed: String, set: (String) -> Unit) = BasicTextField(typed, { set(it.take(40)) }, Modifier.fillMaxWidth().padding(bottom = 14.dp).semantics { contentDescription = "Search" }, textStyle = TextStyle(C.ink, 18.sp, W5, fontFamily = Letters), cursorBrush = SolidColor(C.ink), singleLine = true, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Done)) { inner ->
     Box(Modifier.fillMaxWidth().height(52.dp).background(C.tile, corner(14)).padding(horizontal = 16.dp), Alignment.CenterStart) { if (typed.isEmpty()) T("Search", 18, C.off, W5); inner() } }
-/** Where it was bought. [had]: every shop that's on a purchase. [page]: whose website was read, that needn't be where it's from. */
-@Composable fun PickShop(value: String, had: List<String>, page: String, set: (String) -> Unit, back: () -> Unit) = Column(Modifier.fillMaxSize().imePadding()) {
+/** A shop or a roaster, [what] says which: one of those there [had] been, or a new one. [page]: whose website was read, a shop needn't be that one. */
+@Composable fun PickName(what: String, value: String, had: List<String>, set: (String) -> Unit, page: String = "", back: () -> Unit) = Column(Modifier.fillMaxSize().imePadding()) {
     BackHandler(onBack = back); val all = (listOf(value).filter { it.isNotEmpty() } + had).distinct() - page; fun pick(x: String) { set(x); back() }
     BackBar(back, if (value.isEmpty()) null else "Clear") { set(""); back() }
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) { Title("Shop", below = 4.dp)
-        WordInput("New shop", 60) { x -> pick((all + page).firstOrNull { plain(it) == plain(x) } ?: x) }; Spacer(Modifier.height(22.dp))
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) { Title(what.replaceFirstChar(Char::uppercase), below = 4.dp)
+        WordInput("New $what", 60) { x -> pick((all + page).firstOrNull { plain(it) == plain(x) } ?: x) }; Spacer(Modifier.height(22.dp))
         @Composable fun part(name: String, l: List<String>) { if (l.isNotEmpty()) { T(name, 21, weight = W6, modifier = Modifier.padding(bottom = 10.dp).asTitle()); Rows(l, listOf(value), ::pick) } }
-        part("From the website", listOf(page).filter { it.isNotEmpty() }); part("Your shops", all)
+        part("From the website", listOf(page).filter { it.isNotEmpty() }); part("Your ${what}s", all)
     }
 }
 /** Fewer than this are seen without jumping. */

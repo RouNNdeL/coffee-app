@@ -152,6 +152,26 @@ class RepoTest {
         repo.correct(old.id) { it.copy(mixed = 50) }; assertEquals(80, lib { l -> l.brews.any { it.mixed == 50 } }.settings.lastMix); repo.correct(99) { it.copy(mixed = 1) }
     }
 
+    @Test fun `a whole bag goes into the freezer, on another day too`() = run {
+        val c = kenya(); val a = bagOf(c); repo.takeOut(a.id); assertNull("it was never in", repo.bag(a.id)!!.thawed)
+        repo.freeze(a.id); assertEquals(day, repo.bag(a.id)!!.frozen); lib { it.coffee(c)!!.run { large == null && frozen.size == 1 } }
+        val x = LocalDate.of(2026, 12, 20); repo.frozen(a.id, x); assertEquals(6, repo.bag(a.id)!!.ageDays(day)); assertEquals(6, repo.bag(a.id)!!.coldDays(day))
+        // it's still what was bought
+        repo.weigh(a.purchase, 2400); assertEquals(2400, repo.bag(a.id)!!.startTenths)
+        repo.takeOut(a.id); assertEquals(day, repo.bag(a.id)!!.thawed); repo.thawed(a.id, x.plusDays(2)); assertEquals(10, repo.bag(a.id)!!.ageDays(day))
+        repo.freeze(a.id); assertEquals("never frozen again", x, repo.bag(a.id)!!.frozen); assertFalse(repo.bag(a.id)!!.isFrozen)
+        repo.thawed(a.id, null); assertTrue("back in", repo.bag(a.id)!!.isFrozen); repo.thawed(a.id, day)
+        repo.frozen(a.id, null); repo.bag(a.id)!!.run { assertFalse(wasFrozen); assertNull(thawed); assertTrue(canSplit) }; repo.thawed(a.id, day); assertNull(repo.bag(a.id)!!.thawed)
+        repo.freeze(a.id); repo.empty(a.id); lib { it.coffee(c)!!.archived }; repo.undoEmpty(a.id); lib { it.coffee(c)!!.frozen.size == 1 }
+    }
+    @Test fun `the grams in a bag were wrong`() = run {
+        val c = kenya(); val a = bagOf(c).id; val b = repo.save(brew(c, a))
+        suspend fun left() = repo.bag(a)!!.leftTenths
+        assertEquals(2345, left())
+        repo.left(a, 2000); assertEquals(2000, left()); assertEquals(2500, repo.bag(a)!!.startTenths); repo.delete(b.id, true); assertEquals("its beans are back on top", 2155, left())
+        // more than there was at first. The brews are still counted
+        val d = repo.save(brew(c, a)); repo.left(a, 3000); assertEquals(3000, left()); repo.delete(d.id, true); assertEquals(3155, left()); repo.left(a, 0); assertEquals(0, left()); assertNull(repo.bag(a)!!.emptied)
+    }
     @Test fun `splitting keeps the roast date, and age stands still in the freezer`() = run {
         val c = kenya(); val a = bagOf(c).id; val s = repo.split(a, 503, "T1")!!
         assertEquals(1997, lib { it.bag(s) != null && it.bag(a)!!.usedTenths > 0 }.bag(a)!!.leftTenths)

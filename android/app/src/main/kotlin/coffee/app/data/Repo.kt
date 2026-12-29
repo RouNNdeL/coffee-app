@@ -79,7 +79,7 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     /** What the currency it was paid in was worth in [to]. Not if the price has changed since. */
     suspend fun rate(id: Long, p: Price, to: String, rate: Double) = purchase(id) { x -> val now = x.price; if (now?.currency == p.currency && now.day == p.day) x.copy(price = now.copy(to = to, rate = rate)) else x }
     /** The weight of its bags was wrong. The small ones were split off by the scale, theirs is right. */
-    suspend fun weigh(id: Long, tenths: Int) = db.withTransaction { rows.purchase(id)?.let { p -> rows.set(p.copy(tenths = tenths)); rows.bags().first().filter { it.purchaseId == id && it.frozen == null && it.startTenths == p.tenths }.forEach { rows.set(it.copy(startTenths = tenths)) } }; Unit }
+    suspend fun weigh(id: Long, tenths: Int) = db.withTransaction { rows.purchase(id)?.let { p -> rows.set(p.copy(tenths = tenths)); rows.bags().first().filter { it.purchaseId == id && it.startTenths == p.tenths }.forEach { rows.set(it.copy(startTenths = tenths)) } }; Unit }
     /** It was one bag more, or one less: a closed one goes then, better one without a tag. Not [inUse]. */
     suspend fun count(id: Long, by: Int, inUse: Long? = null) = db.withTransaction { rows.purchase(id)?.let { p ->
         if (by > 0) { rows.set(p.copy(bags = p.bags + 1)); rows.add(BagRow(id(), id, p.tenths)) }
@@ -102,6 +102,14 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     }
     suspend fun pick(bagId: Long) = bag(bagId) { it.copy(lastUsed = now()) }
     suspend fun takeOut(bagId: Long) = bag(bagId) { if (it.frozen != null && it.thawed == null) it.copy(thawed = today(), lastUsed = now()) else it }
+    /** Today, and only once: what was taken out isn't frozen again. */
+    suspend fun freeze(bagId: Long) = bag(bagId) { if (it.frozen == null && it.emptied == null) it.copy(frozen = today()) else it }
+    /** It went into the freezer on another day, or never did. */
+    suspend fun frozen(bagId: Long, day: LocalDate?) = bag(bagId) { it.copy(frozen = day, thawed = if (day == null) null else it.thawed) }
+    /** It was taken out on another day, or it's still in there. */
+    suspend fun thawed(bagId: Long, day: LocalDate?) = bag(bagId) { if (it.frozen != null) it.copy(thawed = day) else it }
+    /** There's this much in it, whatever was counted. More than it ever had: then it had more at first. */
+    suspend fun left(bagId: Long, tenths: Int) = bag(bagId) { if (tenths <= it.startTenths) it.copy(usedTenths = it.startTenths - tenths) else it.copy(startTenths = tenths + it.usedTenths.coerceAtLeast(0)) }
     suspend fun empty(bagId: Long) = bag(bagId) { it.copy(emptied = today(), lastUsed = now()) }
     suspend fun undoEmpty(bagId: Long) = bag(bagId) { it.copy(emptied = null, lastUsed = now()) }
     suspend fun tag(tag: String) = rows.tagged(tag)?.whole()
