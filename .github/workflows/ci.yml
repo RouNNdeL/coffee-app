@@ -27,8 +27,8 @@ jobs:
         run: |
           nix develop -c go -C server vet ./...
           nix develop -c go -C server test ./...
-      - name: Test, check and build the app
-        run: nix develop -c gradle -p android check assembleDebug --console=plain
+      - name: Test and check the app
+        run: nix develop -c gradle -p android check --console=plain --stacktrace
       # what a tag saves, no other tag can read
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: github.ref == 'refs/heads/master'
@@ -37,11 +37,6 @@ jobs:
             ~/.gradle/caches/modules-2
             ~/.gradle/caches/build-cache-1
           key: gradle-${{ github.sha }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coffee-debug-apk
-          path: android/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
@@ -77,7 +72,7 @@ jobs:
         run: |
           version=$(sed -nE 's/.*versionName = "([0-9.]+)".*/\1/p' android/app/build.gradle.kts)
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then echo "::error::the tag is $GITHUB_REF_NAME, the app is $version"; exit 1; fi
-          nix develop -c gradle -p android :app:assembleRelease --console=plain
+          nix develop -c gradle -p android :app:assembleRelease --console=plain --stacktrace
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app
