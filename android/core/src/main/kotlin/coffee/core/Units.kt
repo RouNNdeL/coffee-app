@@ -34,3 +34,5 @@ enum class Brewer(val title: String, val pourOver: Boolean) {
 }
 
 enum class Rating { Bad, OK, Great }
+/** Would I buy this coffee again? */
+enum class Again { Yes, Maybe, No }

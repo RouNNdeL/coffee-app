@@ -84,6 +84,10 @@ data class BrewRow(
 @Serializable @Entity(primaryKeys = ["brewId", "person"], foreignKeys = [ForeignKey(BrewRow::class, ["id"], ["brewId"], onDelete = ForeignKey.CASCADE)])
 data class Review(val brewId: Long, val person: Long, val rating: Rating, val words: List<Long> = emptyList(), val note: String = "")
 
+/** Whether [person] would buy this coffee again. It's about the coffee, a brew's rating is about the brew. */
+@Serializable @Entity(primaryKeys = ["coffeeId", "person"], foreignKeys = [ForeignKey(Coffee::class, ["id"], ["coffeeId"], onDelete = ForeignKey.CASCADE)])
+data class Opinion(val coffeeId: Long, val person: Long, val again: Again)
+
 /** Someone in the household, with what's set for them on whichever phone they use. The first one is there from the start and has no [name] until there's a server. */
 @Serializable @Entity data class Person(@PrimaryKey val id: Long, val name: String = "", val motion: Boolean = true, val reminderMin: Int? = 10, val everyone: Boolean = true) { companion object { const val FIRST = 1L } }
 
@@ -182,11 +186,16 @@ class Converters {
     @Upsert suspend fun set(s: SettingRow)
     @Upsert suspend fun set(p: Person)
     @Upsert suspend fun set(r: Review)
+    @Upsert suspend fun set(o: Opinion)
+    @Query("select * from Opinion order by coffeeId, person") fun opinions(): Flow<List<Opinion>>
+    @Query("delete from Opinion where coffeeId = :coffee and person = :person") suspend fun dropOpinion(coffee: Long, person: Long)
+    /** How many bags of it aren't empty. */
+    @Query("select count(*) from BagRow join Purchase on Purchase.id = purchaseId where coffeeId = :coffee and emptied is null") suspend fun full(coffee: Long): Int
     @Upsert suspend fun set(w: List<TasteWord>)
     @Query("delete from ProfileRow where id = :id") suspend fun dropProfile(id: Long)
 }
 
 /** Until 1.0 another version starts empty, nothing is converted. */
-@Database(entities = [Coffee::class, Purchase::class, BagRow::class, BrewRow::class, DrawRow::class, RecordRow::class, ProfileRow::class, SettingRow::class, TasteWord::class, Person::class, Review::class], version = 13, exportSchema = false)
+@Database(entities = [Coffee::class, Purchase::class, BagRow::class, BrewRow::class, DrawRow::class, RecordRow::class, ProfileRow::class, SettingRow::class, TasteWord::class, Person::class, Review::class, Opinion::class], version = 14, exportSchema = false)
 @TypeConverters(Converters::class)
 abstract class Db : RoomDatabase() { abstract fun rows(): Rows }

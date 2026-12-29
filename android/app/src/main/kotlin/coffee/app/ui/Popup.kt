@@ -22,8 +22,7 @@ import coffee.app.data.NewApp
     }
 }
 /** Asks before something that takes away more than a tap should. The answers are [Answer]s. */
-@Composable fun Sure(title: String, about: String, close: () -> Unit, answers: @Composable () -> Unit) = Asks(title, about, close, 10.dp) { answers(); No(close)
-}
+@Composable fun Sure(title: String, about: String, close: () -> Unit, answers: @Composable () -> Unit) = Asks(title, about, close, 10.dp) { answers(); No(close) }
 /** With only one [answer] it's next to Cancel. */
 @Composable fun Sure(title: String, about: String, close: () -> Unit, answer: String, no: String = "Cancel", tap: () -> Unit) = Asks(title, about, close, 14.dp) { Row(Modifier.padding(top = 8.dp).fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
     listOf(Triple(no, C.key, close), Triple(answer, C.chosen, tap)).forEach { (t, c, go) -> Box(Modifier.weight(1f).heightIn(60.dp).background(c, corner(15)).tap(onClick = go).padding(8.dp), Alignment.Center) { T(t, 17, weight = W6, align = TextAlign.Center) } }
@@ -36,8 +35,8 @@ import coffee.app.data.NewApp
         if (u.loading) No(later)
     }
 }
-@Composable private fun No(close: () -> Unit) = Box(Modifier.padding(top = 4.dp).fillMaxWidth().heightIn(52.dp).tap(onClick = close), Alignment.Center) { T("Cancel", 17, weight = W5) }
-@Composable private fun Asks(title: String, about: String, close: () -> Unit, below: Dp, answers: @Composable ColumnScope.() -> Unit) = Popup(close, wide = true) { Column(Modifier.padding(14.dp, 20.dp, 14.dp, below)) {
-    T(title, 22, weight = W6, modifier = Modifier.padding(horizontal = 6.dp)); T(about, 16, C.mut, modifier = Modifier.padding(6.dp, 3.dp, 6.dp, 10.dp)); answers()
+@Composable fun No(close: () -> Unit, text: String = "Cancel") = Box(Modifier.padding(top = 4.dp).fillMaxWidth().heightIn(52.dp).tap(onClick = close), Alignment.Center) { T(text, 17, weight = W5) }
+@Composable fun Asks(title: String, about: String?, close: () -> Unit, below: Dp, answers: @Composable ColumnScope.() -> Unit) = Popup(close, wide = true) { Column(Modifier.padding(14.dp, 20.dp, 14.dp, below)) {
+    T(title, 22, weight = W6, modifier = Modifier.padding(horizontal = 6.dp)); if (about != null) T(about, 16, C.mut, modifier = Modifier.padding(6.dp, 3.dp, 6.dp, 10.dp)); answers()
 } }
 @Composable fun Answer(text: String, right: String? = null, tap: () -> Unit) = Row(Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(60.dp).background(C.chosen, corner(15)).tap(onClick = tap).padding(16.dp, 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { T(text, 17, weight = W6); if (right != null) T(right, 20, weight = W5, font = Digits, lines = 1) }

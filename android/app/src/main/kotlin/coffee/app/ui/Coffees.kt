@@ -148,17 +148,18 @@ private fun fits(bags: List<Bag>, large: Boolean) = bags.sumOf { "${it.shownLeft
                         T(if (v.coffee.processed.isBlank()) d.replaceFirstChar(Char::uppercase) else "${v.coffee.processed}, $d", 14, C.mut, modifier = Modifier.padding(top = 2.dp))
                         Row(Modifier.padding(top = 5.dp), Arrangement.spacedBy(6.dp)) { v.brews.mapNotNull { it.rating }.take(5).forEach { Circle(it, 17) } }
                     }
+                    v.again?.let { a -> Heart(a, 25.dp, Modifier.align(Alignment.CenterVertically).semantics { contentDescription = "Buy it again: ${a.name.lowercase()}" }, if (a == Again.Yes) C.ink else C.mut) }
                 } }
             }
         }
     }
 }
 
-interface CoffeeActions { fun back(); fun edit(); fun details(); fun brew(); /** False: not now, a brew is running. */ fun split(b: Bag): Boolean; fun takeOut(b: Bag); fun pick(b: Bag); fun openBrew(id: Long) }
+interface CoffeeActions { fun back(); fun edit(); fun details(); fun brew(); /** False: not now, a brew is running. */ fun split(b: Bag): Boolean; fun takeOut(b: Bag); fun pick(b: Bag); fun openBrew(id: Long); fun again(a: Again?) }
 
 /** One coffee: its bags, what can be done with them, and all its brews. [look0]: a frozen bag that's only looked at. [latest]: it's the large card on the first page. */
 @Composable fun CoffeePage(v: CoffeeView, latest: Boolean, look0: Long?, today: LocalDate, room: Dp, on: CoffeeActions) {
-    var look by remember(look0) { mutableStateOf(look0) }; var ratings by remember { mutableStateOf(setOf<Rating>()) }; var ask by remember { mutableStateOf(false) }
+    var look by remember(look0) { mutableStateOf(look0) }; var ratings by remember { mutableStateOf(setOf<Rating>()) }; var ask by remember { mutableStateOf(false) }; var again by remember { mutableStateOf(false) }
     // a coffee that's only in the freezer shows one of its frozen bags large
     val frozen = v.frozen.find { it.id == look } ?: v.main.takeIf { v.large == null }
     val brews = remember(v.brews, ratings) { lines(v.brews.filter { ratings.isEmpty() || it.rating in ratings }, emptyMap(), today, true) }
@@ -169,7 +170,7 @@ interface CoffeeActions { fun back(); fun edit(); fun details(); fun brew(); /**
                 item { Column { pictures.Above(v, null); TasteCard(v, round(20), latest, Modifier.fillMaxWidth(), if (v.archived) C.archived else v.color) {
                     val b = frozen ?: v.large; val end = v.finished
                     val about = if (b == null && end != null) listOfNotNull(v.coffee.processed.ifBlank { null }, "finished ${end.short(today)}").joinToString().replaceFirstChar(Char::uppercase) else v.about(today, b)
-                    CardText(v, about, today, b?.shownLeft, frozen != null, if (frozen != null) "Take it out" else if (b != null) "Brew" else null, { if (frozen != null) { on.takeOut(frozen); look = null } else on.brew() }, if (latest) Goes.Same else Goes.Wide, on::openBrew)
+                    Box { CardText(v, about, today, b?.shownLeft, frozen != null, if (frozen != null) "Take it out" else if (b != null) "Brew" else null, { if (frozen != null) { on.takeOut(frozen); look = null } else on.brew() }, if (latest) Goes.Same else Goes.Wide, on::openBrew); HeartButton(v.again, Modifier.align(Alignment.TopEnd)) { again = true } }
                     val outside = if (frozen != null) v.open else v.others; val cold = v.frozen.filter { it.id != frozen?.id }.sortedBy { it.id }
                     if (outside.isNotEmpty()) BagTaps(v, outside.inOrder(), false, latest) { look = null; on.pick(it) }; if (cold.isNotEmpty()) BagTaps(v, cold, true, latest) { look = it.id }
                 } } }
@@ -186,6 +187,7 @@ interface CoffeeActions { fun back(); fun edit(); fun details(); fun brew(); /**
             }
         }
         if (ask) WhichBag(v.filled.inOrder(), today, { ask = false }) { if (!on.split(it)) ask = false }
+        if (again) AgainPopup(v, false, { again = false }) { again = false; on.again(it) }
     }
 }
 /** With several open bags: which one to split. Bags that were frozen before can't be frozen again. */

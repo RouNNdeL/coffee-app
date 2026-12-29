@@ -27,7 +27,7 @@ interface Pictures {
 
     /** Above a coffee's large card. [today]: on the first page. */
     @Composable fun Above(v: CoffeeView, today: LocalDate?) {}
-    /** Room it needs beside the name. */ val besideName: Dp get() = 0.dp
+    /** Room beside the name, for the heart and what else is there. */ val besideName: Dp get() = 40.dp
     /** What a coffee tastes of. [line]: the words. */
     @Composable fun Tastes(words: List<String>, large: Boolean, line: @Composable () -> Unit) = line()
     /** At the bottom of a small tile. [grams]: null if there's no open bag. */

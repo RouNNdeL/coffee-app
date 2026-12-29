@@ -250,8 +250,14 @@ class ShellTest {
     }
     @Test fun `the coffees end with what is left and what was finished last`() {
         open(); fun down() { c.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Finished")); c.waitForIdle() }; down(); see("Coffee left"); see("1.6 kg"); see("Finished"); c.onNodeWithText("All", substring = true).assertDoesNotExist()
-        runBlocking { listOf(2L, 3L).forEach { id -> lib.coffee(id)!!.open.forEach { repo.empty(it.id) } } }; until("three") { lib.archive.size == 3 }; down(); see("All 3"); see("629 g"); c.picture("app/97-finished")
+        runBlocking { listOf(2L, 3L).forEach { id -> lib.coffee(id)!!.open.forEach { repo.empty(it.id) } } }; until("three") { lib.archive.size == 3 }; tap("Not now"); until("asked once") { lib.asks == null }; down(); see("All 3"); see("629 g"); c.picture("app/97-finished")
         val (a, b, old) = lib.archive.map { it.coffee.name }; see(a); see(b); c.onNodeWithText(old).assertDoesNotExist(); press("All 3 finished"); assertEquals(Page.Archive, nav.page); see(old); backKey(); down(); touch(a); assertEquals(Page.One(lib.archive[0].coffee.id), nav.page)
+    }
+    @Test fun `a coffee says whether it would be bought again`() {
+        open(Page.One(1)); see("Split"); c.picture("app/99-heart"); press("Buy it again: not said"); see("Buy it again?"); c.picture("app/99b-again"); tap("Cancel"); press("Buy it again"); tap("Maybe"); until("said") { lib.coffee(1)!!.again == Again.Maybe }; c.picture("app/99c-maybe"); press("Buy it again: maybe"); tap("Maybe"); until("taken back") { lib.coffee(1)!!.again == null }
+        // it runs out: asked once, in the middle of whatever page this is
+        runBlocking { repo.again(5, Again.Yes); repo.again(2, Again.No); lib.coffee(2)!!.open.forEach { repo.empty(it.id) }; lib.coffee(3)!!.open.forEach { repo.empty(it.id) } }; see("Would you buy it again?"); see("Colombia Huila is finished"); c.picture("app/99d-finished"); tap("Yes"); until("said") { lib.coffee(3)!!.again == Again.Yes && lib.asks == null }; c.onNodeWithText("Would you buy it again?").assertDoesNotExist()
+        nav.go(Page.Archive); see("Archive"); assertEquals(2, c.onAllNodesWithContentDescription("Buy it again: yes").fetchSemanticsNodes().size); c.onNodeWithContentDescription("Buy it again: no").assertExists(); c.picture("app/99e-archive")
     }
     /** Picks [f] where Android asks for a file. */
     private fun pick(f: File, action: String) { val s = org.robolectric.Shadows.shadowOf(c.activity); val asked = s.nextStartedActivityForResult.intent; assertEquals(action, asked.action); c.runOnUiThread { s.receiveResult(asked, android.app.Activity.RESULT_OK, android.content.Intent().setData(android.net.Uri.fromFile(f))) }; c.waitForIdle() }
@@ -294,7 +300,7 @@ class ShellTest {
         open(Page.One(3)); tap("Edit"); c.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Kenya Kiambu Gititu Peaberry"); see("Another coffee has this name"); c.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Colombia Huila Decaf"); until("renamed") { lib.coffee(3)!!.coffee.name == "Colombia Huila Decaf" }
         // there's a lot in it, so it asks. It has no roast date, so there's nothing about its age
         press("Bag with 11 g"); see("Purchase"); c.onNodeWithText("days old", substring = true).assertDoesNotExist(); c.picture("app/50e-bag-no-date"); tap("Empty"); see("Is this bag empty?"); c.picture("app/51-sure-empty"); tap("Cancel"); c.onNodeWithText("Is this bag empty?").assertDoesNotExist(); assertFalse(lib.coffee(3)!!.archived)
-        tap("Empty"); tap("It's empty"); until("archived") { lib.coffee(3)!!.archived }; assertEquals(Page.Edit(3), nav.page); c.onNodeWithText("Bags").assertDoesNotExist(); see("Not empty"); c.picture("app/50d-edit-end"); tap("Not empty"); until("back") { !lib.coffee(3)!!.archived }; see("Bags"); c.onNodeWithText("Not empty").assertDoesNotExist(); assertEquals(Page.Edit(3), nav.page)
+        tap("Empty"); tap("It's empty"); until("archived") { lib.coffee(3)!!.archived }; tap("Not now"); until("asked once") { lib.asks == null }; assertEquals(Page.Edit(3), nav.page); c.onNodeWithText("Bags").assertDoesNotExist(); see("Not empty"); c.picture("app/50d-edit-end"); tap("Not empty"); until("back") { !lib.coffee(3)!!.archived }; see("Bags"); c.onNodeWithText("Not empty").assertDoesNotExist(); assertEquals(Page.Edit(3), nav.page)
     }
     @Test fun `with little left in a bag, empty doesn't ask`() { open(); val l = lib.coffee(3)!!.large!!; runBlocking { repo.split(l.id, l.leftTenths - 100, null) }; until("10 g") { lib.bag(l.id)!!.leftTenths == 100 }
         nav.go(Page.Edit(3)); press("Bag with 10 g"); tap("Empty"); until("empty") { lib.coffee(3)!!.bags.first { it.id == l.id }.emptied != null }
@@ -307,7 +313,7 @@ class ShellTest {
         press("New tag"); until("wanted") { k.tags.wanted }; scan("NEWNEWAA"); see("Has a tag"); assertEquals("NEWNEWAA", lib.bag(1)!!.tag)
         // one that's still on another bag with coffee in it
         press("New tag"); until("wanted") { k.tags.wanted }; scan("GUJIAAAA"); see("This bag isn't empty yet"); see("Ethiopia Guji"); backKey(); until("wanted again") { k.tags.wanted }; assertEquals("GUJIAAAA", lib.bag(6)!!.tag); backKey(); see("Has a tag"); assertFalse(k.tags.wanted); assertEquals(Page.Bag(1), nav.page)
-        press("New tag"); until("wanted") { k.tags.wanted }; scan("GUJIAAAA"); tap("It's empty, use it again"); until("moved") { lib.bag(1)!!.tag == "GUJIAAAA" && lib.bag(6)!!.run { tag == null && emptied != null } }
+        press("New tag"); until("wanted") { k.tags.wanted }; scan("GUJIAAAA"); tap("It's empty, use it again"); until("moved") { lib.bag(1)!!.tag == "GUJIAAAA" && lib.bag(6)!!.run { tag == null && emptied != null } }; see("Ethiopia Guji Shakiso Natural Anaerobic is finished"); tap("Not now"); until("asked once") { lib.asks == null }
         tap("Purchase"); assertEquals(Page.Bought(1, 1), nav.page); backKey(); backKey(); assertEquals(Page.Edit(1), nav.page); see("Bags")
         // without NFC there's nothing to scan
         nfc = null; press("Bag with 19 g"); see("27 days in the freezer"); see("13 days old"); see("26 Nov"); see("Taken out"); see("23 Dec"); button("Freeze").assertIsNotEnabled(); c.picture("app/52c-bag-was-frozen"); c.onNodeWithText("No tag").assertDoesNotExist(); c.onNodeWithText("Add").assertDoesNotExist()

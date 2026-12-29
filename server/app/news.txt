@@ -1,5 +1,3 @@
-Settings can save everything to a file, and bring it back
-The coffees end with how much you have left, and what you finished last
-A frozen bag can be split and stays frozen
-A coffee's details open its website
-Farms and varieties have a row of their own
+A coffee has its own rating: would you buy it again? Tap the heart on its card
+The app asks for it once when a coffee runs out
+After this update the app gets everything back from the server and asks whose phone it is

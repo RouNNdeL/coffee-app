@@ -85,6 +85,7 @@ private fun place(depth: Int, p: Page) = "$depth $p"
     fun delete(brews: List<BrewRow>, leave: () -> Unit, gone: suspend () -> Unit) { val moves = lib.settings.motion; k.holder.forget(brews); leave()
         launch { if (moves) delay(TIME + 20L); gone() } }
     fun deleteCoffee(v: CoffeeView, leave: () -> Unit = { nav.tab(Page.Coffees) }) = delete(v.all, leave) { k.repo.deleteCoffee(v.coffee.id) }
+    val ranOut = lib.ranOut(last)
     /** A backup that was picked, before it replaces everything. */
     var picked by remember { mutableStateOf<Copy?>(null) }; val backup = rememberBackup(k.repo)
     val files = backupLine(backup, day, running, ::launch, { notice = Notice(it, "OK") { } }) { picked = it }
@@ -126,7 +127,7 @@ private fun place(depth: Int, p: Page) = "$depth $p"
                 is Page.One -> lib.coffee(page.id)?.let { v -> CoffeePage(v, lib.latest?.coffee?.id == v.coffee.id, page.look, day, room, object : CoffeeActions {
                     override fun back() = nav.back(); override fun edit() = nav.go(Page.Edit(page.id)); override fun details() = nav.go(Page.Details(page.id)); override fun brew() = brewNow(page.id)
                     override fun split(b: Bag): Boolean { val ok = k.bench.split(b); if (ok) { k.ready(); nav.go(Page.Split) } else stop = true; return ok }
-                    override fun takeOut(b: Bag) = launch { k.repo.takeOut(b.id) }; override fun pick(b: Bag) = launch { k.repo.pick(b.id) }; override fun openBrew(id: Long) = nav.go(Page.Brew(id))
+                    override fun takeOut(b: Bag) = launch { k.repo.takeOut(b.id) }; override fun pick(b: Bag) = launch { k.repo.pick(b.id) }; override fun openBrew(id: Long) = nav.go(Page.Brew(id)); override fun again(a: Again?) = launch { k.repo.again(page.id, a) }
                 }) }
                 is Page.Details -> lib.coffee(page.id)?.let { v -> DetailsPage(v, day, lib.settings.currency, room, nav::back, { nav.go(Page.Edit(page.id)) }, { nav.go(Page.Wheel(page.id)) }) { nav.go(Page.Bought(page.id, it)) } }
                 is Page.Wheel -> lib.coffee(page.id)?.let { WheelPage(it.coffee, room, nav::back) }
@@ -165,6 +166,8 @@ private fun place(depth: Int, p: Page) = "$depth $p"
             val sync by k.server.state.collectAsState()
             if (lib.loaded && lib.nobody && tabs && !running && sync is Sync.Done) Box(Modifier.fillMaxSize().background(C.black).pointerInput(Unit) {}) { WhosePage(lib, null, { launch { k.repo.belongsTo(it) } }, { launch { k.repo.belongsTo(it) } }) {} }
             else if (picked != null && !running) picked?.let { c -> val at by k.server.address.collectAsState(); ReplacePopup(c, lib, day, at.isNotEmpty(), { picked = null }) { picked = null; launch { notice = Notice(backup.bring(c), "OK") { } } } }
+            // not while something else goes on
+            else if (ranOut != null && !running && !teaRuns && page !is Page.Flow && page !is Page.New && page !is Page.Split) AgainPopup(ranOut, true, { launch { k.repo.asked() } }) { launch { k.repo.again(ranOut.coffee.id, it) } }
             // it closes the app, so not while something runs
             else if (k.updates != null) { val new by k.updates.state.collectAsState(); val asks by k.updates.asks.collectAsState(); new?.takeIf { asks && tabs && !running && !teaRuns }?.let { UpdatePopup(it, k.updates::later, k.updates::install) } }
     } } }

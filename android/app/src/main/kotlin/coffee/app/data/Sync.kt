@@ -26,20 +26,20 @@ object DaySerializer : KSerializer<LocalDate> {
 /** Everything the app keeps, as one text. The same data always gives the same text. */
 @Serializable data class Copy(
     val format: Int = FORMAT, val coffees: List<Coffee>, val purchases: List<Purchase>, val bags: List<BagRow>, val brews: List<BrewRow>, val draws: List<DrawRow>, val profiles: List<ProfileRow>, val words: List<TasteWord>, val settings: List<SettingRow>, val records: List<RecordRow> = emptyList(),
-    val people: List<Person> = listOf(Person(Person.FIRST)), val reviews: List<Review> = emptyList(), /** The copies this one was made from, the newest last. */ val past: List<String> = emptyList(),
+    val people: List<Person> = listOf(Person(Person.FIRST)), val reviews: List<Review> = emptyList(), val opinions: List<Opinion> = emptyList(), /** The copies this one was made from, the newest last. */ val past: List<String> = emptyList(),
 ) {
     val blank get() = coffees.isEmpty() && brews.isEmpty()
     companion object {
-    const val FORMAT = 10
+    const val FORMAT = 11
     /** What this version of the app can use. */
     fun read(text: String): Copy = json.decodeFromString(serializer(), text).also { require(it.format in 5..FORMAT) { "another version" } }
 } }
 
-suspend fun Db.copy(): Copy = withTransaction { val r = rows(); Copy(coffees = r.coffees().first().sortedBy { it.id }, purchases = r.purchases().first().sortedBy { it.id }, bags = r.bags().first().sortedBy { it.id }, brews = r.brews().first().sortedBy { it.id }, draws = r.draws().sortedWith(compareBy({ it.brewId }, { it.bagId })), profiles = r.profiles().first().sortedBy { it.id }, words = r.words().first().sortedBy { it.id }, settings = r.settings().first().filter { it.name == Repo.SETTINGS }, records = r.records(), people = r.people().first().sortedBy { it.id }, reviews = r.reviews().first()) }
+suspend fun Db.copy(): Copy = withTransaction { val r = rows(); Copy(coffees = r.coffees().first().sortedBy { it.id }, purchases = r.purchases().first().sortedBy { it.id }, bags = r.bags().first().sortedBy { it.id }, brews = r.brews().first().sortedBy { it.id }, draws = r.draws().sortedWith(compareBy({ it.brewId }, { it.bagId })), profiles = r.profiles().first().sortedBy { it.id }, words = r.words().first().sortedBy { it.id }, settings = r.settings().first().filter { it.name == Repo.SETTINGS }, records = r.records(), people = r.people().first().sortedBy { it.id }, reviews = r.reviews().first(), opinions = r.opinions().first()) }
 /** Replaces everything, or nothing if something's wrong with [c]. */
 suspend fun Db.restore(c: Copy) = withTransaction { val r = rows()
     r.dropDraws(); r.dropBrews(); r.dropBags(); r.dropPurchases(); r.dropCoffees(); r.dropProfiles(); r.dropWords(); r.dropSetting(Repo.SETTINGS); r.dropPeople()
-    c.coffees.forEach { r.add(it) }; c.purchases.forEach { r.add(it) }; c.bags.forEach { r.add(it) }; c.brews.forEach { r.add(it) }; r.add(c.draws); c.records.forEach { r.add(it) }; c.profiles.forEach { r.add(it) }; r.set(c.words); c.settings.forEach { r.set(it) }; c.people.forEach { r.set(it) }; c.reviews.forEach { r.set(it) }
+    c.coffees.forEach { r.add(it) }; c.purchases.forEach { r.add(it) }; c.bags.forEach { r.add(it) }; c.brews.forEach { r.add(it) }; r.add(c.draws); c.records.forEach { r.add(it) }; c.profiles.forEach { r.add(it) }; r.set(c.words); c.settings.forEach { r.set(it) }; c.people.forEach { r.set(it) }; c.reviews.forEach { r.set(it) }; c.opinions.forEach { r.set(it) }
 }
 
 sealed interface Sync {

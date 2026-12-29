@@ -29,8 +29,8 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
         val phone = s.phone(); val who = phone.who; val b = all.mapNotNull { it.seenBy(who, reviews[it.id].orEmpty()) }; val everyone = all.groupBy { it.coffeeId }
         val bought = g.groupBy { it.purchase.coffeeId }; val brews = b.groupBy { it.coffeeId }
         Library(c.map { x -> val l = bought[x.id].orEmpty(); CoffeeView(x, l.flatMap { p -> p.bags.map { it.bag(p.purchase) } }.sortedBy { it.id }, brews[x.id].orEmpty(), l.map { it.purchase }.sortedWith(NEWEST), everyone[x.id].orEmpty()) }, b,
-            p.map { Profile(it.id, it.pours) }, Settings(s.shared(), people.find { it.id == who } ?: Person(who), phone), loaded = true, all = all, reviews = reviews, people = people, who = who, nobody = people.none { it.id == phone.me && it.name.isNotEmpty() })
-    }.combine(rows.words()) { l, w -> l.copy(words = w) }.combine(rows.drawn()) { l, d -> l.copy(draws = d.groupBy { it.brewId }) }.stateIn(scope, SharingStarted.Eagerly, Library())
+            p.map { Profile(it.id, it.pours) }, Settings(s.shared(), people.find { it.id == who } ?: Person(who), phone), loaded = true, all = all, reviews = reviews, people = people, who = who, asks = phone.asks, nobody = people.none { it.id == phone.me && it.name.isNotEmpty() })
+    }.combine(rows.opinions()) { l, o -> val by = o.groupBy { it.coffeeId }; l.copy(coffees = l.coffees.map { it.copy(again = by[it.coffee.id].by(l.who)) }, opinions = by) }.combine(rows.words()) { l, w -> l.copy(words = w) }.combine(rows.drawn()) { l, d -> l.copy(draws = d.groupBy { it.brewId }) }.stateIn(scope, SharingStarted.Eagerly, Library())
 
     /** Everything, and everything replaced. */
     suspend fun copy() = db.copy()
@@ -96,7 +96,8 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     /** Two that are the same: all purchases, bags and brews of [other] belong to [id] now, and what was only known there is kept. */
     suspend fun merge(id: Long, other: Long) = db.withTransaction {
         val a = rows.coffee(id); val b = rows.coffee(other); if (a == null || b == null || id == other) return@withTransaction
-        rows.movePurchases(other, id); rows.moveBrews(other, id); rows.dropCoffee(other)
+        rows.movePurchases(other, id); rows.moveBrews(other, id)
+        val said = rows.opinions().first(); said.filter { o -> o.coffeeId == other && said.none { it.coffeeId == id && it.person == o.person } }.forEach { rows.set(it.copy(coffeeId = id)) }; rows.dropCoffee(other)
         rows.set(a.copy(placed = b.placed + a.placed).filled(Info.COFFEE.associateWith(b::fact).filterValues { it.isNotEmpty() }).copy(note = listOf(a.note, b.note).filter { it.isNotEmpty() }.distinct().joinToString("\n")))
     }
     /** False if another coffee has that name. */
@@ -114,7 +115,12 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     suspend fun thawed(bagId: Long, day: LocalDate?) = bag(bagId) { if (it.frozen != null) it.copy(thawed = day) else it }
     /** There's this much in it, whatever was counted. More than it ever had: then it had more at first. */
     suspend fun left(bagId: Long, tenths: Int) = bag(bagId) { if (tenths <= it.startTenths) it.copy(usedTenths = it.startTenths - tenths) else it.copy(startTenths = tenths + it.usedTenths.coerceAtLeast(0)) }
-    suspend fun empty(bagId: Long) = bag(bagId) { it.copy(emptied = today(), lastUsed = now()) }
+    suspend fun empty(bagId: Long) = db.withTransaction { bag(bagId) { it.copy(emptied = today(), lastUsed = now()) }; bag(bagId)?.let { ranOut(it.coffeeId) }; Unit }
+    /** If that was the last of it, it's asked about once. */
+    private suspend fun ranOut(coffee: Long) { val p = phone(); if (rows.full(coffee) == 0 && rows.opinions().first().none { it.coffeeId == coffee && it.person == p.who }) set(p.copy(asks = coffee)) }
+    suspend fun asked() = db.withTransaction { set(phone().copy(asks = null)) }
+    /** Whether whoever has this phone would buy it again. Null: they don't say. */
+    suspend fun again(coffee: Long, a: Again?) = db.withTransaction { val me = phone().who; if (a == null) rows.dropOpinion(coffee, me) else if (rows.coffee(coffee) != null) rows.set(Opinion(coffee, me, a)); if (phone().asks == coffee) asked() }
     suspend fun undoEmpty(bagId: Long) = bag(bagId) { it.copy(emptied = null, lastUsed = now()) }
     suspend fun tag(tag: String) = rows.tagged(tag)?.whole()
     /** The bag this tag is still on, with coffee in it. Not [own], which may have it. */
@@ -175,7 +181,7 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
         return draws(parts, left).filter { rows.bag(it.bagId) != null }.onEachIndexed { i, d ->
             val r = rows.bag(d.bagId)!!
             rows.set(r.copy(usedTenths = r.usedTenths + d.tenths, lastUsed = at + i, emptied = if (d.finished) today(at) else r.emptied))
-        }
+        }.also { l -> if (l.any { it.finished }) ranOut(b.coffeeId) }
     }
     suspend fun rate(brewId: Long, r: Rating?) = brew(brewId) { it.copy(rating = r) }
     suspend fun taste(brewId: Long, words: List<Long>, note: String) = brew(brewId) { it.copy(words = words, note = note) }

@@ -28,13 +28,15 @@ fun merge(was: Copy, my: Copy, there: Copy): Copy {
     val purchases = all(Copy::purchases, { it.id }) { x, y, z -> fields(Purchase.serializer())(x, y, z).copy(bags = sum(x?.bags, y.bags, z.bags).coerceAtLeast(1)) }.with(bags.map { it.purchaseId }, Copy::purchases) { it.id }
     // a tag is on one bag only: the one it was given to last
     val tags = bags.filter { it.tag != null }.groupBy { it.tag }.values.filter { it.size > 1 }.flatMap { l -> l.sortedByDescending { it.lastUsed }.drop(1) }.map { it.id }.toSet()
+    val coffees = all(Copy::coffees, { it.id }, fields(Coffee.serializer())).with(brews.map { it.coffeeId } + purchases.map { it.coffeeId }, Copy::coffees) { it.id }; val here = coffees.map { it.id }.toSet()
     return Copy(
-        coffees = all(Copy::coffees, { it.id }, fields(Coffee.serializer())).with(brews.map { it.coffeeId } + purchases.map { it.coffeeId }, Copy::coffees) { it.id },
+        coffees = coffees,
         purchases = purchases, bags = bags.map { if (it.id in tags) it.copy(tag = null) else it }, brews = brews, draws = draws,
         profiles = all(Copy::profiles, { it.id }, fields(ProfileRow.serializer())).ifEmpty { there.profiles }, words = every.filter { it.id !in twins },
         settings = all(Copy::settings, { it.name }) { x, y, z -> val o = { r: SettingRow -> json.parseToJsonElement(r.value) }; y.copy(value = one(x?.let(o), o(y), o(z)).toString()) },
         records = all(Copy::records, { it.brewId }) { _, y, _ -> y }.filter { it.brewId in kept },
-        people = all(Copy::people, { it.id }, fields(Person.serializer())), reviews = all(Copy::reviews, { it.brewId to it.person }, fields(Review.serializer())).filter { it.brewId in kept }.map { it.copy(words = it.words.known()) }, past = there.past,
+        people = all(Copy::people, { it.id }, fields(Person.serializer())), reviews = all(Copy::reviews, { it.brewId to it.person }, fields(Review.serializer())).filter { it.brewId in kept }.map { it.copy(words = it.words.known()) },
+        opinions = all(Copy::opinions, { it.coffeeId to it.person }, fields(Opinion.serializer())).filter { it.coffeeId in here }, past = there.past,
     )
 }
 /** Field by field: [y] where it differs from [x], everything else from [z]. A field that's missing counts as a change too. */

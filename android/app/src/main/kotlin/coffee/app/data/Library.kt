@@ -23,7 +23,7 @@ data class Settings(
 }
 @Serializable data class Shared(val brewers: List<Brewer> = listOf(Brewer.V60, Brewer.Deep27), val grinders: List<Grinder> = listOf(Grinder.Ode2, Grinder.C3Esp), val extraG: Int = 10, val lastMix: Int? = null, val currency: String = "PLN")
 /** Never leaves the phone: whose it is, once that was asked, and where it found the scale and the thermometer. */
-@Serializable data class Phone(val me: Long? = null, val scale: String? = null, val thermometer: String? = null)
+@Serializable data class Phone(val me: Long? = null, /** A coffee that ran out here, to ask about. */ val asks: Long? = null, val scale: String? = null, val thermometer: String? = null)
 
 /** This brew the way [who] knows it, with their own rating. Null if they had nothing to do with it. */
 fun BrewRow.seenBy(who: Long, reviews: List<Review>): BrewRow? = if (by == who) this else reviews.find { it.person == who }?.let { copy(rating = it.rating, words = it.words, note = it.note) }
@@ -31,7 +31,7 @@ fun BrewRow.seenBy(who: Long, reviews: List<Review>): BrewRow? = if (by == who) 
 /** Grams. */
 private const val LOW = 20
 /** One coffee with everything that belongs to it. [large]: the open bag used or tapped last. */
-data class CoffeeView(val coffee: Coffee, val bags: List<Bag>, /** The ones of whoever looks at it. */ val brews: List<BrewRow>, /** The newest first. */ val purchases: List<Purchase> = emptyList(), /** Everyone's. */ val all: List<BrewRow> = brews) {
+data class CoffeeView(val coffee: Coffee, val bags: List<Bag>, /** The ones of whoever looks at it. */ val brews: List<BrewRow>, /** The newest first. */ val purchases: List<Purchase> = emptyList(), /** Everyone's. */ val all: List<BrewRow> = brews, /** Would [Library.who] buy it again? */ val again: Again? = null) {
     val open = bags.filter { it.emptied == null && !it.isFrozen }.sortedByDescending { it.lastUsed }
     val frozen = bags.filter { it.emptied == null && it.isFrozen }
     val large get() = open.firstOrNull()
@@ -61,16 +61,18 @@ data class CoffeeView(val coffee: Coffee, val bags: List<Bag>, /** The ones of w
     val look get() = coffee.look(purchases.map { it.website }.filter { it.isNotEmpty() }.toSet())
 }
 
+fun List<Opinion>?.by(who: Long) = this?.find { it.person == who }?.again
+
 /** Everything in the app at one moment, as [who] sees it. It's one household's coffee, so it all fits in memory. */
 data class Library(val coffees: List<CoffeeView> = emptyList(), /** Made by [who], or joined. */ val brews: List<BrewRow> = emptyList(), val profiles: List<Profile> = emptyList(), val settings: Settings = Settings(), /** In their order, the archived ones too. */ val words: List<TasteWord> = emptyList(), private val draws: Map<Long, List<DrawRow>> = emptyMap(), val loaded: Boolean = false,
-    /** Everyone's brews, rated by who made them. */ val all: List<BrewRow> = brews, private val reviews: Map<Long, List<Review>> = emptyMap(), val people: List<Person> = emptyList(), val who: Long = Person.FIRST, /** Nobody said yet whose phone this is. */ val nobody: Boolean = true) {
+    /** Everyone's brews, rated by who made them. */ val all: List<BrewRow> = brews, private val reviews: Map<Long, List<Review>> = emptyMap(), private val opinions: Map<Long, List<Opinion>> = emptyMap(), /** The coffee that ran out on this phone, until it was asked about. */ val asks: Long? = null, val people: List<Person> = emptyList(), val who: Long = Person.FIRST, /** Nobody said yet whose phone this is. */ val nobody: Boolean = true) {
     private val byId = coffees.associateBy { it.coffee.id }
     fun coffee(id: Long) = byId[id]
     fun person(id: Long) = people.find { it.id == id }
     fun name(id: Long) = person(id)?.name.orEmpty()
     /** The others in the household, whoever brewed last first. */
     val others get() = people.filter { it.id != who && it.name.isNotEmpty() }.let { l -> val last = all.groupBy { it.by }.mapValues { (_, b) -> b.maxOf { it.at } }; l.sortedWith(compareByDescending<Person> { last[it.id] ?: 0 }.thenBy { it.name }) }
-    fun seenBy(p: Long): Library { val b = brewsOf(p); val by = b.groupBy { it.coffeeId }; return copy(coffees = coffees.map { it.copy(brews = by[it.coffee.id].orEmpty()) }, brews = b, who = p) }
+    fun seenBy(p: Long): Library { val b = brewsOf(p); val by = b.groupBy { it.coffeeId }; return copy(coffees = coffees.map { it.copy(brews = by[it.coffee.id].orEmpty(), again = opinions[it.coffee.id].by(p)) }, brews = b, who = p) }
     private fun brewsOf(p: Long) = all.mapNotNull { it.seenBy(p, reviews[it.id].orEmpty()) }
     /** What everyone but [but] thinks of this brew, who made it first. */
     fun opinions(brew: Long, but: Long): List<Review> { val b = all.find { it.id == brew } ?: return emptyList(); return (listOfNotNull(b.rating?.let { Review(b.id, b.by, it, b.words, b.note) }) + reviews[brew].orEmpty()).filter { it.person != but } }
@@ -93,6 +95,8 @@ data class Library(val coffees: List<CoffeeView> = emptyList(), /** Made by [who
     val frozenOnly get() = coffees.filter { it.open.isEmpty() && it.frozen.isNotEmpty() }.sortedByDescending(::used)
     /** The coffee brewed last, large on the first page. Without any brews it's the one used last. */
     val latest get() = (open + frozenOnly).let { l -> l.filter { it.brews.isNotEmpty() }.maxByOrNull { it.brews.first().at } ?: l.firstOrNull() }
+    /** The coffee to ask about now: it ran out, and the [last] brew was drunk, so that one has its rating or was put away. */
+    fun ranOut(last: BrewRow?) = asks?.let(::coffee)?.takeIf { it.archived && it.again == null && (last == null || last.rating != null) }
     /** All the coffee there is. */
     val leftTenths get() = coffees.sumOf { it.leftTenths }
     val archive get() = coffees.filter { it.archived && it.bags.isNotEmpty() }.sortedByDescending { c -> c.bags.maxOf { it.emptied ?: LocalDate.MIN } }

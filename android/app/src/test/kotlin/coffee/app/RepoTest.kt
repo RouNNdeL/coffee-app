@@ -41,7 +41,7 @@ class RepoTest {
         c.deleteDatabase("old.db"); Unit
     }
     @Test fun `only a copy from this version is read`() { val c = Copy(coffees = listOf(Coffee(4, "Kenya")), purchases = listOf(Purchase(2, 4, 2500, 3, day, shop = "Kofio")), bags = emptyList(), brews = emptyList(), draws = emptyList(), profiles = emptyList(), words = TasteWord.PRESETS, settings = emptyList()); val s = json.encodeToString(Copy.serializer(), c); assertEquals(c, Copy.read(s))
-        listOf("[]", "{}", "{\"format\":1}", "x", s.replace("\"format\":10", "\"format\":4"), s.replace("\"format\":10", "\"format\":11")).forEach { try { Copy.read(it); fail(it) } catch (_: IllegalArgumentException) { } }
+        listOf("[]", "{}", "{\"format\":1}", "x", s.replace("\"format\":${Copy.FORMAT}", "\"format\":4"), s.replace("\"format\":${Copy.FORMAT}", "\"format\":${Copy.FORMAT + 1}")).forEach { try { Copy.read(it); fail(it) } catch (_: IllegalArgumentException) { } }
     }
     @Test fun `someone else's brews, and joining one`() = run { repo.prepare(); val c = kenya(); val b = bagOf(c).id; val own = repo.save(brew(c, b)); repo.rate(own.id, Rating.OK); repo.belongsTo("Ola"); repo.belongsTo("Maja")
         val m = lib { it.name(it.who) == "Maja" }; assertEquals("what was there is the first one's", 0, m.brews.size); assertEquals(1, m.others.size); assertEquals(1, m.all.size)
@@ -186,6 +186,11 @@ class RepoTest {
         assertEquals(14, v.large!!.ageDays(day)); assertEquals(s, v.large!!.id); assertTrue(repo.save(brew(c, s)).wasFrozen)
     }
 
+    @Test fun `whether a coffee would be bought again is asked once, when it runs out`() = run {
+        val c = kenya(); val a = bagOf(c).id; val b = repo.addBag(c, 2500, day, null); val two = lib { it.coffee(c)!!.bags.size == 2 }.coffee(c)!!.bags.map { it.id }
+        repo.empty(two[0]); assertNull("there's more", lib { it.coffee(c)!!.open.size == 1 }.asks); repo.empty(two[1]); val l = lib { it.asks == c && it.coffee(c)!!.archived }; val drunk = brew(c, a).let { repo.save(it) }; assertNull("first how the last brew was", l.ranOut(drunk)); assertEquals(c, l.ranOut(drunk.copy(rating = Rating.Bad))!!.coffee.id); assertEquals(c, l.ranOut(null)!!.coffee.id); repo.asked(); assertNull(lib { it.asks == null }.coffee(c)!!.again)
+        repo.again(c, Again.Maybe); lib { it.coffee(c)!!.again == Again.Maybe }; repo.undoEmpty(two[1]); repo.empty(two[1]); assertNull("it has an answer", lib { it.coffee(c)!!.archived }.asks); repo.again(c, null); lib { it.coffee(c)!!.again == null }
+    }
     @Test fun `without bags a coffee is in the archive, a new bag brings it back with its brews`() = run {
         val c = kenya(tag = "T1"); val a = bagOf(c).id; repo.rate(repo.save(brew(c, a)).id, Rating.Great); repo.empty(a)
         lib { it.archive.size == 1 && it.open.isEmpty() }

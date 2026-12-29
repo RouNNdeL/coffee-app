@@ -36,6 +36,13 @@ class SyncTest {
         b.repo.addCoffee(Coffee(name = "New"), 2500, null, null); b.coffees(6); b.server.sync(); assertEquals(6, nas.about().coffees); assertEquals(1, nas.older().size)
         a.server.sync(); assertTrue(a.server.state.value is Sync.Done); assertEquals(b.db.copy(), a.db.copy()); assertEquals("nothing new to save", 1, nas.older().size)
     }
+    @Test fun `both say for themselves whether they'd buy it again`() = runBlocking {
+        val a = Phone("a"); a.repo.prepare(); Sample.fill(a.db); a.coffees(5); a.repo.belongsTo("Kris"); a.connect(); a.wait(Sync.Done::class.java); val b = Phone("b"); b.connect(); b.wait(Sync.Done::class.java); b.repo.belongsTo("Ola")
+        a.repo.again(1, Again.Yes); b.repo.again(1, Again.No); b.repo.again(2, Again.Maybe); a.server.sync(); b.server.sync(); a.server.sync(); assertEquals(a.db.copy(), b.db.copy()); assertEquals(3, a.db.copy().opinions.size)
+        withTimeout(5000) { a.repo.library.first { it.coffee(1)!!.again == Again.Yes && it.coffee(2)!!.again == null }; b.repo.library.first { it.coffee(1)!!.again == Again.No && it.coffee(2)!!.again == Again.Maybe } }
+        // gone with its coffee, even if the other one just said something about it
+        a.repo.deleteCoffee(2); b.repo.again(2, Again.Yes); a.server.sync(); b.server.sync(); assertEquals(b.db.copy().coffees.map { it.id }.toSet(), b.db.copy().run { (coffees.map { it.id } + opinions.map { it.coffeeId }).toSet() })
+    }
     @Test fun `an imported backup goes to the server and the other phones`() = runBlocking {
         val a = Phone("a"); a.repo.prepare(); Sample.fill(a.db); a.coffees(5); a.connect(); a.wait(Sync.Done::class.java); val b = Phone("b"); b.connect(); b.wait(Sync.Done::class.java); val was = a.repo.copy()
         b.repo.deleteCoffee(1); b.repo.addCoffee(Coffee(name = "Later"), 2500, null, null); b.server.sync(); a.server.sync(); assertEquals(b.db.copy(), a.db.copy()); assertNotEquals(was, a.db.copy())

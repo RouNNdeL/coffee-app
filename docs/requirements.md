@@ -310,6 +310,10 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
   - Each purchase: the coffee, the bags, what was paid for all of them, and that per kilogram. Nothing about what's left (the user).
   - A tap opens the purchase, with its coffee's name at the top. The name leads to the coffee.
   - A coffee added from here leads back here, one added from the coffees to the coffee's page.
+- **Would I buy it again** (29 Dec, the user: "a rating system for the coffees themselves"; "B4", on one line): Yes, Maybe or No for a coffee, apart from the ratings of its brews, which say how well it was brewed. Nothing is worked out from the brews. Everyone in the household has their own.
+  - A heart in the corner of the coffee's card: full, half, empty, or dashed while nobody said. A tap opens a popup with the three answers and, in one line, the latest rated brews that fit, so it can be seen whether the coffee had a fair chance. Tapping the answer it has takes it back.
+  - When the last bag runs out on this phone, the app asks once, after the last brew was rated or put away. "Not now" leaves it open.
+  - In the archive the heart is at the right of each coffee that has an answer.
 - **Archive:** coffees that have run out, reached from the end of the coffees screen. There (29 Dec, the user, "4f"): one line with how much coffee is left in all, open and frozen, then "Finished" with the two finished last as quieter cards, and "All 12" to the archive if there are more. In the archive: name, process, when it was finished, and its latest ratings, by year, newest first. 
   - When a brew leaves less than about 5 g in a bag, the summary asks "Is this bag empty?". A bag can also be marked empty at any time, at the end of the coffee's edit page.
   - A coffee with no open or frozen bags left moves to the archive by itself. Buying it again brings it back with its brews and ratings.
