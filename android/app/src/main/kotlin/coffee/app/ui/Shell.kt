@@ -85,6 +85,9 @@ private fun place(depth: Int, p: Page) = "$depth $p"
     fun delete(brews: List<BrewRow>, leave: () -> Unit, gone: suspend () -> Unit) { val moves = lib.settings.motion; k.holder.forget(brews); leave()
         launch { if (moves) delay(TIME + 20L); gone() } }
     fun deleteCoffee(v: CoffeeView, leave: () -> Unit = { nav.tab(Page.Coffees) }) = delete(v.all, leave) { k.repo.deleteCoffee(v.coffee.id) }
+    /** A backup that was picked, before it replaces everything. */
+    var picked by remember { mutableStateOf<Copy?>(null) }; val backup = rememberBackup(k.repo)
+    val files = backupLine(backup, day, running, ::launch, { notice = Notice(it, "OK") { } }) { picked = it }
     /** The purchase that was just added from their page. */
     var added by remember { mutableStateOf<Long?>(null) }
     /** On to a brew of this coffee: a new one, or back to the one that runs. */
@@ -115,7 +118,7 @@ private fun place(depth: Int, p: Page) = "$depth $p"
                 Page.Whose -> WhosePage(lib, nav::back, { launch { k.repo.belongsTo(it) } }, { launch { k.repo.belongsTo(it) } }) { launch { k.repo.rename(it) } }
                 is Page.Join -> lib.all.find { it.id == page.id }?.let { b -> JoinPage(b, lib, day, nav::back, { w, got -> launch { got(k.repo.word(w)) } }) { r, words, note -> launch { k.repo.join(b.id, r, words, note) }; nav.tab(Page.Brews) } }
                 Page.Settings -> { val sb by k.scale.battery.collectAsState(); val tb by k.thermometer.battery.collectAsState(); val tl by k.thermometer.link.collectAsState(); val sync by k.server.state.collectAsState(); val at by k.server.address.collectAsState()
-                    SettingsPage(lib, Device("Timemore Dot", link, sb) { if (it) { k.ready(); k.scale.connect() } else k.scale.disconnect() }, Device("Deiss TMWR1516U", tl, tb) { if (it) { k.ready(); k.thermometer.connect() } else k.thermometer.disconnect() }, ServerLine(at, sync, day, running, k.server::connect, k.server::unlock, k.server::disconnect, { k.server.keepPhone() }, { k.server.takeServer() }, { k.server.retry() }, k.updates?.state?.collectAsState()?.value?.let { it.release.name to k.updates::ask }), room, { f -> launch { k.repo.settings(f) } }, { nav.go(Page.Pours(it)) }, { launch { nav.go(Page.Pours(k.repo.saveProfile(Profile.new))) } }, { nav.go(Page.Words) }, { nav.go(Page.Currency) }, { nav.go(Page.Whose) }, { k.looks.set(it.name) }) }
+                    SettingsPage(lib, Device("Timemore Dot", link, sb) { if (it) { k.ready(); k.scale.connect() } else k.scale.disconnect() }, Device("Deiss TMWR1516U", tl, tb) { if (it) { k.ready(); k.thermometer.connect() } else k.thermometer.disconnect() }, ServerLine(at, sync, day, running, k.server::connect, k.server::unlock, k.server::disconnect, { k.server.keepPhone() }, { k.server.takeServer() }, { k.server.retry() }, k.updates?.state?.collectAsState()?.value?.let { it.release.name to k.updates::ask }), files, room, { f -> launch { k.repo.settings(f) } }, { nav.go(Page.Pours(it)) }, { launch { nav.go(Page.Pours(k.repo.saveProfile(Profile.new))) } }, { nav.go(Page.Words) }, { nav.go(Page.Currency) }, { nav.go(Page.Whose) }, { k.looks.set(it.name) }) }
                 Page.Scale -> ScaleTab(k, link, room, running) { stop = true }
                 Page.Currency -> CurrencyPage(lib.settings.currency, nav::back) { c -> launch { k.repo.settings { it.copy(currency = c) } }; nav.back() }
                 Page.Words -> if (lib.loaded) WordsPage(lib.words, k.repo::newId, nav::back) { launch { k.repo.words(it) } }
@@ -161,6 +164,7 @@ private fun place(depth: Int, p: Page) = "$depth $p"
             Rising(tabs, Modifier.align(Alignment.BottomCenter)) { Row(Modifier.fillMaxWidth().height(TAB_BAR).background(C.black)) { listOf(Triple(Page.Coffees, "Coffees", R.drawable.ic_step_bean), Triple(Page.Brews, "Brews", R.drawable.ic_nav_brews), Triple(Page.Scale, "Scale", R.drawable.ic_nav_scale), Triple(Page.Settings, "Settings", R.drawable.ic_nav_settings)).forEach { (p, t, i) -> val on = p == if (tab == Page.Purchases) Page.Coffees else tab; val c = if (on) C.ink else C.tabOff; Column(Modifier.weight(1f).fillMaxHeight().tap(selected = on) { nav.tab(p) }, Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { Ic(i, 24, c); T(t, 14, c, W5) } } } }
             val sync by k.server.state.collectAsState()
             if (lib.loaded && lib.nobody && tabs && !running && sync is Sync.Done) Box(Modifier.fillMaxSize().background(C.black).pointerInput(Unit) {}) { WhosePage(lib, null, { launch { k.repo.belongsTo(it) } }, { launch { k.repo.belongsTo(it) } }) {} }
+            else if (picked != null && !running) picked?.let { c -> val at by k.server.address.collectAsState(); ReplacePopup(c, lib, day, at.isNotEmpty(), { picked = null }) { picked = null; launch { notice = Notice(backup.bring(c), "OK") { } } } }
             // it closes the app, so not while something runs
             else if (k.updates != null) { val new by k.updates.state.collectAsState(); val asks by k.updates.asks.collectAsState(); new?.takeIf { asks && tabs && !running && !teaRuns }?.let { UpdatePopup(it, k.updates::later, k.updates::install) } }
     } } }

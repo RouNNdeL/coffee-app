@@ -253,6 +253,15 @@ class ShellTest {
         runBlocking { listOf(2L, 3L).forEach { id -> lib.coffee(id)!!.open.forEach { repo.empty(it.id) } } }; until("three") { lib.archive.size == 3 }; down(); see("All 3"); see("629 g"); c.picture("app/97-finished")
         val (a, b, old) = lib.archive.map { it.coffee.name }; see(a); see(b); c.onNodeWithText(old).assertDoesNotExist(); press("All 3 finished"); assertEquals(Page.Archive, nav.page); see(old); backKey(); down(); touch(a); assertEquals(Page.One(lib.archive[0].coffee.id), nav.page)
     }
+    /** Picks [f] where Android asks for a file. */
+    private fun pick(f: File, action: String) { val s = org.robolectric.Shadows.shadowOf(c.activity); val asked = s.nextStartedActivityForResult.intent; assertEquals(action, asked.action); c.runOnUiThread { s.receiveResult(asked, android.app.Activity.RESULT_OK, android.content.Intent().setData(android.net.Uri.fromFile(f))) }; c.waitForIdle() }
+    @Test fun `everything goes into a file and comes back`() {
+        open(); val f = File(dir.root, "backup.json"); val was = runBlocking { repo.copy() }; nav.tab(Page.Settings); tap("Backup"); c.picture("app/98-backup"); tap("Export"); pick(f, android.content.Intent.ACTION_CREATE_DOCUMENT); see("Backup saved"); tap("OK"); assertEquals(was, Copy.read(f.readText()))
+        runBlocking { repo.deleteCoffee(1); repo.addCoffee(Coffee(name = "After the backup"), 2500, null, null) }; until("changed") { lib.coffee(1) == null && lib.named("After the backup") != null }; fun import(x: File) { tap("Import"); pick(x, android.content.Intent.ACTION_OPEN_DOCUMENT) }
+        import(f); see("Replace everything?"); see("5 coffees"); c.picture("app/98b-replace"); tap("Cancel"); assertNull(lib.coffee(1)); import(f); see("Replace everything?"); tap("Replace"); see("Backup imported"); until("back") { lib.coffee(1) != null && lib.named("After the backup") == null }; assertEquals(was, runBlocking { repo.copy() }); tap("OK")
+        // nothing changes with a file that can't be used
+        val bad = File(dir.root, "bad"); bad.writeText("hello"); import(bad); see("This isn't a coffee backup"); tap("OK"); bad.writeText(f.readText().replaceFirst("\"format\":${Copy.FORMAT}", "\"format\":99")); import(bad); see("from another version"); tap("OK"); import(File(dir.root, "gone")); see("Can't read this file"); assertEquals(was, runBlocking { repo.copy() })
+    }
     @Test fun `a brew started while splitting has the scale for itself`() {
         open(Page.One(2)); tap("Split"); until("the scale") { scale.link.value == Link.On }; c.runOnUiThread { nav.go(Page.One(1)) }; tap("Brew"); tap("Weigh beans"); assertEquals(Step.Beans, holder.brew.value!!.step)
         dot.load = 180.0; until("the cup") { holder.brew.value!!.hold.shown == 1800 }; Thread.sleep(1500); assertEquals(0, dot.written.count { it.cmd == Dot.TARE }); assertEquals(1800, holder.brew.value!!.hold.shown)

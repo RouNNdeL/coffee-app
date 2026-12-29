@@ -32,6 +32,10 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
             p.map { Profile(it.id, it.pours) }, Settings(s.shared(), people.find { it.id == who } ?: Person(who), phone), loaded = true, all = all, reviews = reviews, people = people, who = who, nobody = people.none { it.id == phone.me && it.name.isNotEmpty() })
     }.combine(rows.words()) { l, w -> l.copy(words = w) }.combine(rows.drawn()) { l, d -> l.copy(draws = d.groupBy { it.brewId }) }.stateIn(scope, SharingStarted.Eagerly, Library())
 
+    /** Everything, and everything replaced. */
+    suspend fun copy() = db.copy()
+    suspend fun replace(c: Copy) = db.restore(c)
+
     /** The profiles and taste words the app starts with. Only on the very first start: deleted ones stay deleted. */
     suspend fun prepare() = db.withTransaction {
         if (rows.people().first().isEmpty()) rows.set(Person(Person.FIRST))

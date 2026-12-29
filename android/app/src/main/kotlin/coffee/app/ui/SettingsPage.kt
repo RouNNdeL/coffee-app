@@ -27,7 +27,7 @@ class ServerLine(val address: String, val state: Sync, val today: LocalDate, val
 private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp to "1.3.0, 1.3.1, 1.3.2, 1.4.0", Grinder.C40 to "23, 24, 25", Grinder.KUltra to "7.4, 7.5, 7.6", Grinder.Encore to "21, 22, 23", Grinder.K6 to "89, 90, 91")
 
 /** One box per group, a line per setting. A tap folds the setting out in place, one at a time. */
-@Composable fun SettingsPage(lib: Library, scale: Device, thermometer: Device, server: ServerLine, room: Dp, set: ((Settings) -> Settings) -> Unit, profile: (Long) -> Unit, newProfile: () -> Unit, words: () -> Unit, currency: () -> Unit, person: () -> Unit, /** Of this phone only. */ look: (Look) -> Unit) = Column(Modifier.fillMaxSize()) {
+@Composable fun SettingsPage(lib: Library, scale: Device, thermometer: Device, server: ServerLine, backup: BackupLine, room: Dp, set: ((Settings) -> Settings) -> Unit, profile: (Long) -> Unit, newProfile: () -> Unit, words: () -> Unit, currency: () -> Unit, person: () -> Unit, /** Of this phone only. */ look: (Look) -> Unit) = Column(Modifier.fillMaxSize()) {
     var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }; val s = lib.settings
     TopBar("Settings")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 0.dp, 18.dp, 18.dp + room).imePadding()) {
@@ -59,6 +59,7 @@ private val COUNTS = mapOf(Grinder.Ode2 to "5.0, 5.1, 5.2, 6.0", Grinder.C3Esp t
             if (lib.others.isNotEmpty()) { Rule(C.seam); Switch("Month’s cost for everyone", R.drawable.ic_people, s.everyone) { set { it.copy(everyone = !it.everyone) } } }
             if (!lib.nobody) { Rule(C.seam); SetRow("This phone", { icon(R.drawable.ic_set_phone) }, Modifier.tap(onClick = person)) { text(lib.name(lib.who)); Ic(R.drawable.ic_right, 20, C.mut) } }
             line("Server", { icon(R.drawable.ic_set_server) }, { ServerState(server) }) { ServerBody(server) }
+            line("Backup", { icon(R.drawable.ic_set_backup) }, { }) { BackupBody(backup) }
             server.update?.let { (name, get) -> Rule(C.seam); SetRow("Update", { icon(R.drawable.ic_set_update) }, Modifier.tap(onClick = get)) { text(name); Ic(R.drawable.ic_right, 20, C.mut) } }
         }
     }
@@ -124,7 +125,7 @@ private fun time(at: Long, today: LocalDate) = Instant.ofEpochMilli(at).atZone(Z
     if (x is Sync.Ask) { val into = remember { BringIntoViewRequester() }; LaunchedEffect(x) { into.bringIntoView() }
         Column(Modifier.bringIntoViewRequester(into).padding(top = 12.dp, bottom = 14.dp), Arrangement.spacedBy(8.dp)) {
         @Composable fun one(title: String, coffees: Int, brews: Int, note: String?, on: () -> Unit) = Row(Modifier.fillMaxWidth().background(C.inner, corner(15)).padding(14.dp, 11.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { T(title, 17, weight = W5); T("$coffees ${if (coffees == 1) "coffee" else "coffees"}, $brews ${if (brews == 1) "brew" else "brews"}" + note?.let { "\n$it" }.orEmpty(), 15, C.label, height = 1.3, modifier = Modifier.padding(top = 3.dp)) }
+            Column(Modifier.weight(1f)) { T(title, 17, weight = W5); T(counted(coffees, brews) + note?.let { "\n$it" }.orEmpty(), 15, C.label, height = 1.3, modifier = Modifier.padding(top = 3.dp)) }
             Small("Keep", color = C.key, enabled = !s.busy, label = "Keep $title", onClick = on) }
         one("The server's data", x.there.coffees, x.there.brews, "Saved ${time(x.there.at, s.today)}", s.takeServer)
         // an empty phone has nothing worth keeping

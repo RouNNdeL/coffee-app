@@ -36,6 +36,11 @@ class SyncTest {
         b.repo.addCoffee(Coffee(name = "New"), 2500, null, null); b.coffees(6); b.server.sync(); assertEquals(6, nas.about().coffees); assertEquals(1, nas.older().size)
         a.server.sync(); assertTrue(a.server.state.value is Sync.Done); assertEquals(b.db.copy(), a.db.copy()); assertEquals("nothing new to save", 1, nas.older().size)
     }
+    @Test fun `an imported backup goes to the server and the other phones`() = runBlocking {
+        val a = Phone("a"); a.repo.prepare(); Sample.fill(a.db); a.coffees(5); a.connect(); a.wait(Sync.Done::class.java); val b = Phone("b"); b.connect(); b.wait(Sync.Done::class.java); val was = a.repo.copy()
+        b.repo.deleteCoffee(1); b.repo.addCoffee(Coffee(name = "Later"), 2500, null, null); b.server.sync(); a.server.sync(); assertEquals(b.db.copy(), a.db.copy()); assertNotEquals(was, a.db.copy())
+        a.repo.replace(was); a.server.sync(); b.server.sync(); assertTrue(b.server.state.value is Sync.Done); assertEquals(was, a.db.copy()); assertEquals(was, b.db.copy())
+    }
     @Test fun `the phone's data can win, and the server keeps the other`() = runBlocking {
         val a = Phone("a"); a.repo.prepare(); Sample.fill(a.db); a.coffees(5); a.connect(); a.wait(Sync.Done::class.java)
         val b = Phone("b"); b.repo.addCoffee(Coffee(name = "Mine"), 2500, null, null); b.coffees(1); b.connect(); b.wait(Sync.Ask::class.java); b.server.keepPhone().join(); assertTrue(b.server.state.value is Sync.Done); assertEquals(1, nas.about().coffees); assertEquals(5, json.decodeFromString<Copy>(nas.older().single().readText()).coffees.size)
