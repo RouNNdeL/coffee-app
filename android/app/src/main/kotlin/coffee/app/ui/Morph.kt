@@ -49,7 +49,7 @@ private fun change(moves: Boolean, from: Pair<Int, Page>, to: Pair<Int, Page>): 
     AnimatedContent(depth to page, Modifier.fillMaxSize(), { change(moves, initialState, targetState) }, contentKey = { it.toString() }) { (d, p) -> CompositionLocalProvider(LocalMorph provides if (moves) Morph(this@SharedTransitionLayout, this) else null) {
         // without animations the page before is still there for a single frame, but never seen
         val seen = moves || d == depth && p == page; Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (seen) 1f else 0f }.background(C.black)) {
-            when (p) { is Page.Brew -> Opened("brew ${p.id}", C.black) { content(d, p) }; is Page.Archive -> Opened("archive", C.tile, round(18)) { content(d, p) }; is Page.Pours -> Opened("profile ${p.id}", C.inner) { content(d, p) }; is Page.Words -> Opened("words", C.tile) { content(d, p) }; is Page.Currency -> Opened("currency", C.tile) { content(d, p) }; else -> content(d, p) }
+            when (p) { is Page.Brew -> Opened("brew ${p.id}", C.black) { content(d, p) }; is Page.Archive -> Opened("archive", C.black) { content(d, p) }; is Page.Pours -> Opened("profile ${p.id}", C.inner) { content(d, p) }; is Page.Words -> Opened("words", C.tile) { content(d, p) }; is Page.Currency -> Opened("currency", C.tile) { content(d, p) }; else -> content(d, p) }
         }
     } }
 }

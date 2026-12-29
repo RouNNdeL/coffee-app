@@ -45,11 +45,24 @@ private val CoffeeView.quiet @Composable @ReadOnlyComposable get() = QUIET.compo
             item { Row(Modifier.padding(top = 17.dp, bottom = 5.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Ic(R.drawable.ic_flake, 22, C.ice); T("Only in the freezer", 17, C.ice, W6, Modifier.asTitle()) } }
             tiles(cold, today, open)
         }
-        if (lib.archive.isNotEmpty()) item {
-            Sheet("archive", C.tile, round(18), Modifier.fillMaxWidth().padding(top = 13.dp).height(56.dp).tap(onClick = archive), C.black, 0.dp, wait = 150) { Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                Ic(R.drawable.ic_archive, 23, C.mut); T("Archive", 17, weight = W5, modifier = Modifier.weight(1f)); T("${lib.archive.size}", 19, C.mut, W5, font = Digits)
-            } }
-        }
+        if (lib.coffees.isNotEmpty()) item { Column { if (lib.leftTenths > 0) Left(lib.leftTenths); if (lib.archive.isNotEmpty()) Finished(lib.archive, today, archive, open) } }
+    }
+}
+/** How much coffee there is, open and frozen. */
+@Composable private fun Left(tenths: Int) = Row(Modifier.fillMaxWidth().padding(top = 13.dp).heightIn(40.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+    T("Coffee left", 17, weight = W6); val (n, u) = weight(tenths).split(' '); T(unit(n, u, .7.em), 20, weight = W5, font = Digits, spacing = -.04)
+}
+/** The two finished last, in quieter colours. The page with all of them grows out of the line above, if there are more. */
+@Composable private fun Finished(l: List<CoffeeView>, today: LocalDate, all: () -> Unit, open: (Long) -> Unit) {
+    val more = l.size > 2
+    OpensOut("archive", C.black, Modifier.fillMaxWidth().padding(top = 6.dp).then(if (more) Modifier.tap("All ${l.size} finished", onClick = all) else Modifier)) { Row(Modifier.fillMaxWidth().heightIn(48.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        T("Finished", 17, weight = W6, modifier = Modifier.weight(1f).asTitle()); if (more) { T("All ${l.size}", 15, C.mut); Ic(R.drawable.ic_right, 18, C.mut) }
+    } }
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(5.dp)) {
+        l.take(2).forEach { v -> CoffeeCard(v.coffee.id, v.color.copy(alpha = .42f).compositeOver(C.black), round(16), false, Modifier.weight(1f).fillMaxHeight().heightIn(92.dp).tap(onClick = { open(v.coffee.id) }), v.color) { Column(Modifier.fillMaxWidth().weight(1f).padding(12.dp, 11.dp, 12.dp, 12.dp), Arrangement.SpaceBetween) {
+            Name(v, 16, 1.15, Goes.Narrow); T(v.finished!!.short(today), 14, C.mut, modifier = Modifier.padding(top = 6.dp))
+        } } }
+        if (l.size == 1) Spacer(Modifier.weight(1f))
     }
 }
 /** Two in a row, equally tall. A last single one keeps its width. */

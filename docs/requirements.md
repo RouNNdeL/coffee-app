@@ -310,7 +310,7 @@ One page per coffee: the one in section 6, also after a scan, with the scanned b
   - Each purchase: the coffee, the bags, what was paid for all of them, and that per kilogram. Nothing about what's left (the user).
   - A tap opens the purchase, with its coffee's name at the top. The name leads to the coffee.
   - A coffee added from here leads back here, one added from the coffees to the coffee's page.
-- **Archive:** coffees that have run out, reached from the end of the coffees screen. Name, process, when it was finished, and its latest ratings, by year, newest first. 
+- **Archive:** coffees that have run out, reached from the end of the coffees screen. There (29 Dec, the user, "4f"): one line with how much coffee is left in all, open and frozen, then "Finished" with the two finished last as quieter cards, and "All 12" to the archive if there are more. In the archive: name, process, when it was finished, and its latest ratings, by year, newest first. 
   - When a brew leaves less than about 5 g in a bag, the summary asks "Is this bag empty?". A bag can also be marked empty at any time, at the end of the coffee's edit page.
   - A coffee with no open or frozen bags left moves to the archive by itself. Buying it again brings it back with its brews and ratings.
 - **Scale** (a tab of its own between Brews and Settings, 27 Dec; mockup: `mockups/scale/`, "C1"): plain weighing, and tea on the same page. Nothing of it is kept.

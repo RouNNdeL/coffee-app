@@ -36,7 +36,8 @@ import kotlin.math.roundToInt
     Box(Modifier.origin(C.tile)) { Chip(null, R.drawable.ic_plus, "New", onClick = new) }
 }
 
-private fun weight(tenths: Int) = if (tenths >= 10_000) "%.1f kg".format(java.util.Locale.US, tenths / 10_000.0) else "${wholeGrams(tenths)} g"
+/** "820 g", "1.6 kg" */
+fun weight(tenths: Int) = if (tenths >= 10_000) "%.1f kg".format(java.util.Locale.US, tenths / 10_000.0) else "${wholeGrams(tenths)} g"
 
 private sealed interface Bill { val key: String
     data class Month(val title: String, val cost: String) : Bill { override val key get() = "m$title" }

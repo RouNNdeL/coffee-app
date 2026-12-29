@@ -248,6 +248,11 @@ class ShellTest {
     @Test fun `long farms, several varieties and the website`() { open(); val v = lib.coffee(1)!!.coffee; runBlocking { repo.edit(v.copy(farm = "Gititu Farmers Cooperative Society washing station", variety = listOf("SL28", "SL34", "Ruiru 11", "Batian"))); repo.purchase(2) { it.copy(website = "https://northpier.example/an-older-one") } }; nav.go(Page.One(1)); tap("Details"); see("washing station"); see("northpier.example"); c.onNodeWithContentDescription("Open northpier.example").assertHasClickAction()
         runBlocking { repo.purchase(1) { it.copy(website = "https://kofio.example/kenya") } }; see("kofio.example"); c.onNodeWithText("northpier.example").assertDoesNotExist(); press("Open kofio.example"); assertEquals("https://kofio.example/kenya", org.robolectric.Shadows.shadowOf(c.activity).nextStartedActivity.dataString); c.picture("app/96-details"); nav.go(Page.Edit(1)); see("Batian"); c.onNodeWithText("Variety").performScrollTo(); c.picture("app/96b-edit")
     }
+    @Test fun `the coffees end with what is left and what was finished last`() {
+        open(); fun down() { c.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Finished")); c.waitForIdle() }; down(); see("Coffee left"); see("1.6 kg"); see("Finished"); c.onNodeWithText("All", substring = true).assertDoesNotExist()
+        runBlocking { listOf(2L, 3L).forEach { id -> lib.coffee(id)!!.open.forEach { repo.empty(it.id) } } }; until("three") { lib.archive.size == 3 }; down(); see("All 3"); see("629 g"); c.picture("app/97-finished")
+        val (a, b, old) = lib.archive.map { it.coffee.name }; see(a); see(b); c.onNodeWithText(old).assertDoesNotExist(); press("All 3 finished"); assertEquals(Page.Archive, nav.page); see(old); backKey(); down(); touch(a); assertEquals(Page.One(lib.archive[0].coffee.id), nav.page)
+    }
     @Test fun `a brew started while splitting has the scale for itself`() {
         open(Page.One(2)); tap("Split"); until("the scale") { scale.link.value == Link.On }; c.runOnUiThread { nav.go(Page.One(1)) }; tap("Brew"); tap("Weigh beans"); assertEquals(Step.Beans, holder.brew.value!!.step)
         dot.load = 180.0; until("the cup") { holder.brew.value!!.hold.shown == 1800 }; Thread.sleep(1500); assertEquals(0, dot.written.count { it.cmd == Dot.TARE }); assertEquals(1800, holder.brew.value!!.hold.shown)
@@ -615,13 +620,13 @@ class ShellTest {
         way("open") { nav.go(Page.One(1)) }; way("back") { nav.back() }
     }
     @Longer @Test fun `other pages move too, and back is the same spot`() {
-        open(); see("Coffees"); c.onNode(hasScrollToIndexAction()).performScrollToIndex(4); c.waitForIdle(); val y = { c.onNodeWithText("Archive").fetchSemanticsNode().boundsInRoot.top }; val was = y()
-        c.runOnUiThread { nav.go(Page.One(4)) }; see("Take it out"); backKey(); see("Archive"); assertEquals(was, y())
+        open(); see("Coffees"); c.onNode(hasScrollToIndexAction()).performScrollToIndex(4); c.waitForIdle(); val y = { c.onNodeWithText("Finished").fetchSemanticsNode().boundsInRoot.top }; val was = y()
+        c.runOnUiThread { nav.go(Page.One(4)) }; see("Take it out"); backKey(); see("Finished"); assertEquals(was, y())
         c.runOnUiThread { nav.go(Page.One(1)) }; see("Split"); tap("Split"); c.picture("app/06b-popup"); way("popup") { c.onNodeWithContentDescription("Split the bag with 148 g").performClick() }; backKey(); see("Split"); way("edit-open") { c.runOnUiThread { nav.go(Page.Edit(1)) } }; way("edit-back") { c.runOnUiThread { nav.back() } }; way("details") { c.onNodeWithText("Details").performClick() }; see("Gititu factory"); way("details-back") { c.runOnUiThread { nav.back() } }; see("Split")
         way("brew") { c.onNodeWithText("Brew").performClick() }; see("Weigh beans"); way("brew-back") { holder.leave(); c.runOnUiThread { nav.back() } }; see("Split"); c.onAllNodesWithText("Weigh beans").assertCountEquals(0)
         way("row-open") { c.onAllNodesWithText("Great", substring = true).onFirst().performScrollTo().performClick() }; assertTrue(nav.page is Page.Brew); way("row-back") { c.runOnUiThread { nav.back() } }; see("Split")
         c.runOnUiThread { nav.tab(Page.Settings) }; tap("Pour profiles"); way("profile") { c.onNodeWithText("3x 6x 15x").performClick() }; see("Pour 1"); way("profile-back") { c.runOnUiThread { nav.back() } }; c.onNodeWithText("New profile").assertExists()
-        c.runOnUiThread { nav.tab(Page.Coffees) }; c.waitForIdle(); way("new") { c.onNodeWithContentDescription("New").performClick() }; see("Roast date"); backKey(); c.onNode(hasScrollToIndexAction()).performScrollToIndex(4); way("archive") { c.onNodeWithText("Archive").performClick() }; way("archive-back") { c.runOnUiThread { nav.back() } }
+        c.runOnUiThread { nav.tab(Page.Coffees) }; c.waitForIdle(); way("new") { c.onNodeWithContentDescription("New").performClick() }; see("Roast date"); backKey(); c.onNode(hasScrollToIndexAction()).performScrollToIndex(4); way("archive") { c.runOnUiThread { nav.go(Page.Archive) } }; way("archive-back") { c.runOnUiThread { nav.back() } }
         way("tab") { c.runOnUiThread { nav.tab(Page.Brews) } }; see("December")
     }
     @Longer @Test fun `without animations everything is there at once`() {

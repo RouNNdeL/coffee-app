@@ -47,7 +47,8 @@ data class CoffeeView(val coffee: Coffee, val bags: List<Bag>, /** The ones of w
     /** The day the last bag was emptied. Null: there's still some, or never was. */
     val finished get() = if (archived) bags.mapNotNull { it.emptied }.maxOrNull() else null
     val last get() = brews.firstOrNull()
-    val totalG get() = wholeGrams((open + frozen).sumOf { it.leftTenths.coerceAtLeast(0) })
+    val leftTenths get() = (open + frozen).sumOf { it.leftTenths.coerceAtLeast(0) }
+    val totalG get() = wholeGrams(leftTenths)
     val count get() = open.size + frozen.size
     /** The bag emptied last, for undoing it. */
     val lastEmptied get() = bags.filter { it.emptied != null }.maxByOrNull { it.lastUsed }
@@ -92,6 +93,8 @@ data class Library(val coffees: List<CoffeeView> = emptyList(), /** Made by [who
     val frozenOnly get() = coffees.filter { it.open.isEmpty() && it.frozen.isNotEmpty() }.sortedByDescending(::used)
     /** The coffee brewed last, large on the first page. Without any brews it's the one used last. */
     val latest get() = (open + frozenOnly).let { l -> l.filter { it.brews.isNotEmpty() }.maxByOrNull { it.brews.first().at } ?: l.firstOrNull() }
+    /** All the coffee there is. */
+    val leftTenths get() = coffees.sumOf { it.leftTenths }
     val archive get() = coffees.filter { it.archived && it.bags.isNotEmpty() }.sortedByDescending { c -> c.bags.maxOf { it.emptied ?: LocalDate.MIN } }
 
     private val bought by lazy { coffees.flatMap { v -> val p = v.purchases.associateBy { it.id }; v.bags.mapNotNull { b -> p[b.purchase]?.let { b.id to it } } }.toMap() }
