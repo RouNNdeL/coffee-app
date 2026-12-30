@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.pager.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
@@ -20,7 +21,7 @@ import java.time.*
 
 @OptIn(ExperimentalLayoutApi::class)
 /** The own brews. With [back] it's someone else's page, without what they cost. */
-@Composable fun BrewsPage(lib: Library, f: Filters, today: LocalDate, room: Dp, set: (Filters) -> Unit, filter: () -> Unit, coffee: (Long) -> Unit, back: (() -> Unit)? = null, brew: (Long) -> Unit) = Column(Modifier.fillMaxSize()) {
+@Composable fun BrewsPage(lib: Library, f: Filters, today: LocalDate, room: Dp, set: (Filters) -> Unit, filter: () -> Unit, coffee: (Long) -> Unit, back: (() -> Unit)? = null, /** With the list it's in. */ brew: (Long, List<Long>) -> Unit) = Column(Modifier.fillMaxSize()) {
     val tools: @Composable RowScope.() -> Unit = { Ratings(f.ratings) { set(f.copy(ratings = f.ratings.flip(it))) }; Chip(null, R.drawable.ic_filter, "Filter", onClick = filter) }
     if (back == null) TopBar("Brews", tools) else { Row(Modifier.fillMaxWidth().height(70.dp).padding(horizontal = 18.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { GoBack(back); Spacer(Modifier.weight(1f)); tools() }; Title(lib.name(lib.who), Modifier.padding(horizontal = 18.dp), 4.dp) }
     if (f.any) FlowRow(Modifier.fillMaxWidth().padding(18.dp, 0.dp, 18.dp, 6.dp), Arrangement.spacedBy(7.dp), Arrangement.spacedBy(7.dp)) {
@@ -30,7 +31,7 @@ import java.time.*
     val l = remember(lib, f, today) { lines(lib.hits(f), lib.coffees.associate { it.coffee.id to it.coffee.name }, today, false, Money.sign(lib.settings.currency), if (back != null) ({ null }) else lib.monthCost(f)) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp, 0.dp, 18.dp, 18.dp + room)) {
         if (l.isEmpty() && lib.loaded) item { pictures.Nothing("No brews", 90.dp) }
-        items(l, { it.key }, { it::class }) { LineView(it, today, coffee, brew) }
+        items(l, { it.key }, { it::class }) { LineView(it, today, coffee) { id -> brew(id, l.brews()) } }
     }
 }
 
@@ -51,9 +52,15 @@ import java.time.*
 
 interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun taste(words: List<Long>, note: String); /** One that was typed. */ fun word(w: String); fun correct(change: (BrewRow) -> BrewRow); fun delete(beansBack: Boolean); /** Someone else's becomes one of the own ones. */ fun join(); /** And isn't any more. */ fun leave() }
 
+/** The [brews] of a list side by side, from [first] on. [still]: it stays on this one. [at]: it's another one now. */
+@Composable fun Brews(brews: List<Long>, first: Long, still: Boolean, at: (Long) -> Unit, brew: @Composable (Long) -> Unit) {
+    val s = remember { PagerState(brews.indexOf(first)) { brews.size } }; val now by rememberUpdatedState(at)
+    LaunchedEffect(s) { snapshotFlow { s.settledPage }.collect { now(brews[it]) } }
+    HorizontalPager(s, Modifier.fillMaxSize(), userScrollEnabled = !still, key = { brews[it] }) { Box(Modifier.fillMaxSize()) { brew(brews[it]) } }
+}
 /** One brew. Edit changes how it was and what it was made with. What the scale measured stays. An unrated one opens ready to be rated. [beans]: what it took off the bags.
  * [lib]: the way whoever's list it's on sees it. It's only to look at on someone else's, [me] can join it there. A joined one has the own rating, the rest is up to who made it. */
-@Composable fun BrewPage(b: BrewRow, lib: Library, today: LocalDate, edit0: Boolean, linked0: Boolean, beans: Int, me: Long, on: BrewPageActions) {
+@Composable fun BrewPage(b: BrewRow, lib: Library, today: LocalDate, edit0: Boolean, linked0: Boolean, beans: Int, me: Long, on: BrewPageActions, /** Whether something is being changed or asked. */ busy: (Boolean) -> Unit = {}) {
     // not another one while the page goes away, or everything jumps
     val theirs = lib.who != me; val joined = b.by != lib.who; val by = if (!joined) "" else ", by " + if (b.by == me) "you" else lib.name(b.by)
     val linked = remember { linked0 }; val name = lib.coffee(b.coffeeId)?.coffee?.name.orEmpty()
@@ -63,6 +70,7 @@ interface BrewPageActions { fun back(); fun coffee(); fun rate(r: Rating); fun t
     val grinds = remember { mutableMapOf<Grinder, Int>() }; val pours = remember { arrayOf<Profile?>(null) }
     // came to rate it: Back leaves the page, not only the editing
     var rating by remember { mutableStateOf(edit0) }; BackHandler(edit && !rating) { edit = false }
+    (edit || pick >= 0 || ask).let { LaunchedEffect(it) { busy(it) } }
     if (pick >= 0) { BackHandler { pick = -1 }
         PickPage(pick, b.brewer, b.grinder, b.profile, lib, Picks({ x -> if (b.brewer.pourOver && !b.profile.free) pours[0] = b.profile; val was = pours[0]
             on.correct { it.madeIn(x, lib.profiles, was) }

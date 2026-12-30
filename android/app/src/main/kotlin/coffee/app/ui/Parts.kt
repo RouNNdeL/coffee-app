@@ -187,6 +187,8 @@ fun lines(brews: List<BrewRow>, names: Map<Long, String>, today: LocalDate, own:
         r.brews.forEachIndexed { i, b -> if (b.brewer != gear) { gear = b.brewer; add(Line.Gear(gear, b.id, false)) }; add(Line.One(b, i == r.brews.lastIndex)) }
     }
 }
+/** The brews in the order they're shown in. */
+fun List<Line>.brews() = filterIsInstance<Line.One>().map { it.b.id }
 @Composable private fun Modifier.thread(up: Boolean, down: Boolean): Modifier { val line = C.edge; return drawBehind { val x = 13.5.dp.toPx(); drawLine(line, Offset(x, if (up) 0f else size.height / 2), Offset(x, if (down) size.height else size.height / 2), 2.dp.toPx()) } }
 /** [what]: what [cost] is, for who has it read out. */
 @Composable fun MonthLine(title: String, cost: String, sign: String, what: String) = Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 4.dp), Arrangement.SpaceBetween) { T(title, 17, C.mut, W5, Modifier.alignByBaseline(), Digits)
@@ -207,7 +209,7 @@ fun lines(brews: List<BrewRow>, names: Map<Long, String>, today: LocalDate, own:
                 T(b.date.near(today), 14, C.faint)
             }
             Ic(b.grinder.icon, 38, C.soft)
-            Column(Modifier.widthIn(58.dp).semantics(true) { contentDescription = "${b.grinder.title}, grind ${b.grindText}, ${grams(b.dose)} g" }, horizontalAlignment = Alignment.End) { T(b.grindText, 19, weight = W5, font = Digits, lines = 1); T("${grams(b.dose)} g", 14, C.faint, lines = 1) }
+            Column(Modifier.widthIn(58.dp).semantics(true) { contentDescription = "${b.grinder.title}, grind ${b.grindText}" + b.kettle?.let { ", water $it °C" }.orEmpty() }, horizontalAlignment = Alignment.End) { T(b.grindText, 19, weight = W5, font = Digits, lines = 1); b.kettle?.let { T("$it °C", 14, C.faint, lines = 1) } }
         } } }
     }
 }

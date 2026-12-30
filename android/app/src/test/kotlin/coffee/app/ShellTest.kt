@@ -95,7 +95,7 @@ class ShellTest {
 
     @Test fun `the bar shows the kettle while it heats`() {
         val heat = Brew(1, "Kenya", 1, Brewer.V60, Grinder.Ode2, Profile.defaults[0], 16, 60, 93, step = Step.Heat, dose = 150)
-        File(dir.root, "b.json").writeText(coffee.app.data.json.encodeToString(Brew.serializer(), heat)); open(Page.One(1)); see("Heat and grind"); c.onAllNodesWithText("°C", substring = true).assertCountEquals(0)
+        File(dir.root, "b.json").writeText(coffee.app.data.json.encodeToString(Brew.serializer(), heat)); open(); see("Heat and grind"); c.onAllNodesWithText("°C", substring = true).assertCountEquals(0)
         probe.there = true; probe.start(); until("connected") { thermo.link.value == Link.On }; probe.temp(71); see("71 °C"); c.onAllNodesWithText("grind, 71", substring = true).assertCountEquals(0); c.picture("app/25c-strip-kettle"); probe.temp(72); see("72 °C")
         probe.stop(); until("gone") { c.onAllNodesWithText("°C", substring = true).fetchSemanticsNodes().isEmpty() }
     }
@@ -258,6 +258,34 @@ class ShellTest {
         // it runs out: asked once, in the middle of whatever page this is
         runBlocking { repo.again(5, Again.Yes); repo.again(2, Again.No); lib.coffee(2)!!.open.forEach { repo.empty(it.id) }; lib.coffee(3)!!.open.forEach { repo.empty(it.id) } }; see("Would you buy it again?"); see("Colombia Huila is finished"); c.picture("app/99d-finished"); tap("Yes"); until("said") { lib.coffee(3)!!.again == Again.Yes && lib.asks == null }; c.onNodeWithText("Would you buy it again?").assertDoesNotExist()
         nav.go(Page.Archive); see("Archive"); assertEquals(2, c.onAllNodesWithContentDescription("Buy it again: yes").fetchSemanticsNodes().size); c.onNodeWithContentDescription("Buy it again: no").assertExists(); c.picture("app/99e-archive")
+    }
+    private fun swipe(left: Boolean) { c.onRoot().performTouchInput { if (left) swipeLeft() else swipeRight() }; c.waitForIdle() }
+    @Test fun `swiping goes through the brews of the list`() {
+        open(Page.One(1)); val l = lib.coffee(1)!!.brews.map { it.id }; fun at() = (nav.page as Page.Brew).id
+        c.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("December")); c.onAllNodesWithContentDescription("water", substring = true).onFirst().performClick(); c.waitForIdle(); assertEquals(l[0], at())
+        swipe(false); assertEquals("nothing before the newest", l[0], at()); swipe(true); until("the next") { at() == l[1] }; swipe(true); until("one more") { at() == l[2] }; c.picture("app/98-swiped"); swipe(false); until("back one") { at() == l[1] }
+        tap("Edit"); swipe(true); assertEquals("not while it's changed", l[1], at()); val was = lib.brews.associate { it.id to it.grind }; press("Grind up"); until("the one that's seen") { lib.brews.first { it.id == l[1] }.grind > was[l[1]]!! }; assertTrue(lib.brews.all { it.id == l[1] || it.grind == was[it.id] }); tap("Done"); swipe(true); until("again") { at() == l[2] }
+        backKey(); assertEquals("one step back", Page.One(1), nav.page)
+        // only what the filter shows, also when rating one takes it out of there
+        nav.tab(Page.Brews); see("December"); press("Only Great"); val great = lib.brews.filter { it.rating == Rating.Great }; c.onAllNodes(hasText("Great", substring = true) and hasClickAction()).onFirst().performClick(); c.waitForIdle(); val first = at(); assertTrue(great.any { it.id == first })
+        tap("Edit"); tap("Bad"); until("rated") { lib.brews.first { it.id == first }.rating == Rating.Bad }; assertEquals(first, at()); tap("Done"); swipe(true); until("another great one") { at() != first && great.any { it.id == at() } }
+        // another one is opened from outside
+        c.runOnUiThread { nav.back(); nav.go(Page.Brew(5, true)) }; see("like lemon"); assertEquals(5L, at())
+    }
+    /** Opens the app in the middle of a pour, and finishes that. */
+    private fun brewed(): Long { File(dir.root, "b.json").writeText(json.encodeToString(Brew.serializer(), Brew(1, "x", 1, Brewer.V60, Grinder.Ode2, Profile.defaults[0], 16, 60, 93, step = Step.Pour, parts = listOf(Part(1, 155)), weighed = 155, dose = 150, mixed = Mixed(2350, 62), track = Track(Phase.Running, now() - 60_000, 90.0, 40.0))))
+        open(); c.runOnUiThread { holder.next() }; until("saved") { holder.last.value != null }; c.runOnUiThread { holder.leave(); nav.tab(Page.Brews) }; see("How was it?"); return holder.last.value!!.id }
+    @Test fun `a brew rated on its page isn't asked about any more`() {
+        val id = brewed(); c.runOnUiThread { nav.go(Page.Brew(id)) }; see("Edit"); tap("Great"); until("rated") { lib.brews.first { it.id == id }.rating == Rating.Great }; until("not asked") { holder.last.value == null }; c.runOnUiThread { nav.tab(Page.Brews) }; c.waitForIdle(); c.onAllNodesWithText("Taste").assertCountEquals(0)
+    }
+    @Test fun `the strip offers the taste for a moment`() {
+        val id = brewed(); c.onAllNodes(hasContentDescription("OK") and hasClickAction()).onLast().performClick(); until("rated") { lib.brews.first { it.id == id }.rating == Rating.OK }; see("Taste"); c.mainClock.advanceTimeBy(8000); until("gone") { holder.last.value == null }; c.mainClock.advanceTimeBy(500); c.onAllNodesWithText("Taste").assertCountEquals(0)
+    }
+    @Test fun `what's finished doesn't fly`() {
+        open(); runBlocking { repo.again(3, Again.No); lib.coffee(3)!!.open.forEach { repo.empty(it.id) } }; until("two") { lib.archive.size == 2 }; c.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Finished")); c.waitForIdle()
+        val name = lib.archive[0].coffee.name; val was = c.onNodeWithText(name).fetchSemanticsNode().boundsInRoot; c.mainClock.autoAdvance = false; c.runOnUiThread { nav.go(Page.One(3)) }
+        repeat(8) { c.mainClock.advanceTimeByFrame(); c.waitForIdle(); val now = c.onAllNodesWithText(name).fetchSemanticsNodes().map { it.boundsInRoot }; assertTrue("$was $now", now.all { it == was || it.top < 400f }) }
+        c.mainClock.autoAdvance = true; c.waitForIdle(); see("Details")
     }
     /** Picks [f] where Android asks for a file. */
     private fun pick(f: File, action: String) { val s = org.robolectric.Shadows.shadowOf(c.activity); val asked = s.nextStartedActivityForResult.intent; assertEquals(action, asked.action); c.runOnUiThread { s.receiveResult(asked, android.app.Activity.RESULT_OK, android.content.Intent().setData(android.net.Uri.fromFile(f))) }; c.waitForIdle() }

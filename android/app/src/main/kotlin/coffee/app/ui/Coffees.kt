@@ -58,12 +58,12 @@ private val CoffeeView.quiet @Composable @ReadOnlyComposable get() = QUIET.compo
     OpensOut("archive", C.black, Modifier.fillMaxWidth().padding(top = 6.dp).then(if (more) Modifier.tap("All ${l.size} finished", onClick = all) else Modifier)) { Row(Modifier.fillMaxWidth().heightIn(48.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         T("Finished", 17, weight = W6, modifier = Modifier.weight(1f).asTitle()); if (more) { T("All ${l.size}", 15, C.mut); Ic(R.drawable.ic_right, 18, C.mut) }
     } }
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(5.dp)) {
+    Still { Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(5.dp)) {
         l.take(2).forEach { v -> CoffeeCard(v.coffee.id, v.color.copy(alpha = .42f).compositeOver(C.black), round(16), false, Modifier.weight(1f).fillMaxHeight().heightIn(92.dp).tap(onClick = { open(v.coffee.id) }), v.color) { Column(Modifier.fillMaxWidth().weight(1f).padding(12.dp, 11.dp, 12.dp, 12.dp), Arrangement.SpaceBetween) {
             Name(v, 16, 1.15, Goes.Narrow); T(v.finished!!.short(today), 14, C.mut, modifier = Modifier.padding(top = 6.dp))
         } } }
         if (l.size == 1) Spacer(Modifier.weight(1f))
-    }
+    } }
 }
 /** Two in a row, equally tall. A last single one keeps its width. */
 private fun LazyListScope.tiles(l: List<CoffeeView>, today: LocalDate, open: (Long) -> Unit) = items(l.chunked(2), { it[0].coffee.id }) { two ->
@@ -155,7 +155,7 @@ private fun fits(bags: List<Bag>, large: Boolean) = bags.sumOf { "${it.shownLeft
     }
 }
 
-interface CoffeeActions { fun back(); fun edit(); fun details(); fun brew(); /** False: not now, a brew is running. */ fun split(b: Bag): Boolean; fun takeOut(b: Bag); fun pick(b: Bag); fun openBrew(id: Long); fun again(a: Again?) }
+interface CoffeeActions { fun back(); fun edit(); fun details(); fun brew(); /** False: not now, a brew is running. */ fun split(b: Bag): Boolean; fun takeOut(b: Bag); fun pick(b: Bag); /** [among]: the list it's in. */ fun openBrew(id: Long, among: List<Long>); fun again(a: Again?) }
 
 /** One coffee: its bags, what can be done with them, and all its brews. [look0]: a frozen bag that's only looked at. [latest]: it's the large card on the first page. */
 @Composable fun CoffeePage(v: CoffeeView, latest: Boolean, look0: Long?, today: LocalDate, room: Dp, on: CoffeeActions) {
@@ -170,7 +170,7 @@ interface CoffeeActions { fun back(); fun edit(); fun details(); fun brew(); /**
                 item { Column { pictures.Above(v, null); TasteCard(v, round(20), latest, Modifier.fillMaxWidth(), if (v.archived) C.archived else v.color) {
                     val b = frozen ?: v.large; val end = v.finished
                     val about = if (b == null && end != null) listOfNotNull(v.coffee.processed.ifBlank { null }, "finished ${end.short(today)}").joinToString().replaceFirstChar(Char::uppercase) else v.about(today, b)
-                    Box { CardText(v, about, today, b?.shownLeft, frozen != null, if (frozen != null) "Take it out" else if (b != null) "Brew" else null, { if (frozen != null) { on.takeOut(frozen); look = null } else on.brew() }, if (latest) Goes.Same else Goes.Wide, on::openBrew); HeartButton(v.again, Modifier.align(Alignment.TopEnd)) { again = true } }
+                    Box { CardText(v, about, today, b?.shownLeft, frozen != null, if (frozen != null) "Take it out" else if (b != null) "Brew" else null, { if (frozen != null) { on.takeOut(frozen); look = null } else on.brew() }, if (latest) Goes.Same else Goes.Wide, { on.openBrew(it, v.brews.map { b -> b.id }) }); HeartButton(v.again, Modifier.align(Alignment.TopEnd)) { again = true } }
                     val outside = if (frozen != null) v.open else v.others; val cold = v.frozen.filter { it.id != frozen?.id }.sortedBy { it.id }
                     if (outside.isNotEmpty()) BagTaps(v, outside.inOrder(), false, latest) { look = null; on.pick(it) }; if (cold.isNotEmpty()) BagTaps(v, cold, true, latest) { look = it.id }
                 } } }
@@ -183,7 +183,7 @@ interface CoffeeActions { fun back(); fun edit(); fun details(); fun brew(); /**
                 }
                 item { Row(Modifier.fillMaxWidth().padding(top = 20.dp).heightIn(48.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { T("Brews", 22, weight = W6, modifier = Modifier.asTitle()); if (v.brews.map { it.rating }.distinct().size > 1) Ratings(ratings) { ratings = if (it in ratings) ratings - it else ratings + it } } }
                 if (brews.isEmpty()) item { pictures.Nothing("No brews", 60.dp) }
-                items(brews, { it.key }, { it::class }) { LineView(it, today, {}, on::openBrew) }
+                items(brews, { it.key }, { it::class }) { LineView(it, today, {}) { id -> on.openBrew(id, brews.brews()) } }
             }
         }
         if (ask) WhichBag(v.filled.inOrder(), today, { ask = false }) { if (!on.split(it)) ask = false }

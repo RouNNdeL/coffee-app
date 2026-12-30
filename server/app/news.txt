@@ -1,3 +1,3 @@
-A coffee has its own rating: would you buy it again? Tap the heart on its card
-The app asks for it once when a coffee runs out
-After this update the app gets everything back from the server and asks whose phone it is
+Swipe left and right to go from brew to brew
+The lists of brews show how hot the water was
+A brew that's rated isn't asked about at the bottom any more
