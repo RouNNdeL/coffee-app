@@ -23,7 +23,8 @@ import kotlin.math.*
 fun liveNote(c: Context, channel: String, icon: Int, n: Notice, open: PendingIntent, category: String, loud: Boolean = false, taps: List<Pair<String, String>> = emptyList()): Notification =
     NotificationCompat.Builder(c, channel).setSmallIcon(icon).setOngoing(true).setOnlyAlertOnce(!loud).setRequestPromotedOngoing(true).setShowWhen(false).setCategory(category).setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         .setContentTitle(n.title).setContentText(n.text.ifEmpty { null }).setShortCriticalText(n.short).setContentIntent(open)
-        .apply { taps.forEach { (name, what) -> addAction(0, name, PendingIntent.getBroadcast(c, 0, Intent(c, TeaReceiver::class.java).setAction(what), PendingIntent.FLAG_IMMUTABLE)) } }.build()
+        .apply { taps.forEach { addAction(tapped(c, it)) } }.build()
+fun tapped(c: Context, tap: Pair<String, String>) = NotificationCompat.Action(0, tap.first, PendingIntent.getBroadcast(c, 0, Intent(c, TeaReceiver::class.java).setAction(tap.second), PendingIntent.FLAG_IMMUTABLE))
 /** While the water boils. */
 val DISMISS = "Dismiss" to TeaReceiver.DISMISS
 
@@ -58,9 +59,9 @@ class TeaService : Service() {
 }
 
 class TeaReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) { when (i.action) { UP -> { c.app.tea.up(); c.app.keepTea() }; FINISH -> c.app.tea.finish(); DISMISS -> { c.app.tea.dismiss(); c.app.holder.dismiss() } } }
+    override fun onReceive(c: Context, i: Intent) { when (i.action) { UP -> { c.app.tea.up(); c.app.keepTea() }; FINISH -> c.app.tea.finish(); DISMISS -> { c.app.tea.dismiss(); c.app.holder.dismiss() }; COOLED -> c.app.cooling.finish() } }
     companion object {
-        const val UP = "coffee.TEA_UP"; const val FINISH = "coffee.TEA_FINISH"; /** Of tea or of a brew. */ const val DISMISS = "coffee.DISMISS"
+        const val UP = "coffee.TEA_UP"; const val FINISH = "coffee.TEA_FINISH"; /** Of tea or of a brew. */ const val DISMISS = "coffee.DISMISS"; /** The coffee needn't be watched. */ const val COOLED = "coffee.COOLED"
         /** Wakes the phone at [at], or doesn't any more. */
         fun plan(c: Context, at: Long?) {
             val go = PendingIntent.getBroadcast(c, 0, Intent(c, TeaReceiver::class.java).setAction(UP), PendingIntent.FLAG_IMMUTABLE); val alarms = c.getSystemService(AlarmManager::class.java)

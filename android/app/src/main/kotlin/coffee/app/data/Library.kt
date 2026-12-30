@@ -17,13 +17,15 @@ data class Settings(
     val currency: String = "PLN",
     /** A month costs what everyone drank, or only the own brews. */
     val everyone: Boolean = true,
+    /** How warm coffee is when it's ready to drink. */
+    val drink: Int = 60,
 ) {
-    constructor(s: Shared, p: Person, f: Phone) : this(s.brewers, s.grinders, s.extraG, p.reminderMin, f.scale, f.thermometer, s.lastMix, p.motion, s.currency, p.everyone)
+    constructor(s: Shared, p: Person, f: Phone) : this(s.brewers, s.grinders, s.extraG, p.reminderMin, f.scale, f.thermometer, s.lastMix, p.motion, s.currency, p.everyone, f.drink)
     val shared get() = Shared(brewers, grinders, extraG, lastMix, currency)
 }
 @Serializable data class Shared(val brewers: List<Brewer> = listOf(Brewer.V60, Brewer.Deep27), val grinders: List<Grinder> = listOf(Grinder.Ode2, Grinder.C3Esp), val extraG: Int = 10, val lastMix: Int? = null, val currency: String = "PLN")
-/** Never leaves the phone: whose it is, once that was asked, and where it found the scale and the thermometer. */
-@Serializable data class Phone(val me: Long? = null, /** A coffee that ran out here, to ask about. */ val asks: Long? = null, val scale: String? = null, val thermometer: String? = null)
+/** Never leaves the phone: whose it is, once that was asked, when it says that coffee has cooled down, and where it found the scale and the thermometer. */
+@Serializable data class Phone(val me: Long? = null, /** A coffee that ran out here, to ask about. */ val asks: Long? = null, val scale: String? = null, val thermometer: String? = null, val drink: Int = 60)
 
 /** This brew the way [who] knows it, with their own rating. Null if they had nothing to do with it. */
 fun BrewRow.seenBy(who: Long, reviews: List<Review>): BrewRow? = if (by == who) this else reviews.find { it.person == who }?.let { copy(rating = it.rating, words = it.words, note = it.note) }

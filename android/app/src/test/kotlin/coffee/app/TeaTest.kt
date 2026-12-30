@@ -92,6 +92,10 @@ class TeaTest {
         brewNote(c, heat, false).says("95 °C", "Water, target 93 °C", "95 °C"); brewNote(c, heat.copy(step = Step.Ground), true).says("95 °C", "Water is boiling", "95 °C", "Dismiss")
         listOf(heat.copy(step = Step.Distilled), heat.copy(probe = false)).forEach { x -> val n = brewNote(c, x, false); assertEquals(x.step.title, n.extras.getCharSequence(Notification.EXTRA_TITLE).toString()); assertEquals("Kenya", n.extras.getCharSequence(Notification.EXTRA_TEXT).toString()); assertFalse(NotificationCompat.isRequestPromotedOngoing(n)) }
     }
+    @Test @Config(sdk = [36]) fun `coffee that cools down says the same`() {
+        val x = Cooling(0, low = 30).read(72, 1000); coolingNote(c, x, 60).says("72 °C", "Coffee, target 60 °C", "72 °C", "Finish"); coolingNote(c, x.read(null, 2000), 60).says("Coffee", "Thermometer not connected", null, "Finish")
+        val n = coolingNote(c, Cooling(0).read(24, 1000), 60); assertEquals("24 °C", n.extras.getCharSequence(Notification.EXTRA_TEXT).toString()); assertFalse("it's only waiting", NotificationCompat.isRequestPromotedOngoing(n)); assertEquals("Finish", n.actions.single().title); assertEquals(0, cooledNote(c, 60).flags and Notification.FLAG_ONGOING_EVENT)
+    }
     /** Google's conditions of today. The first Android 16, which the tests run on, asked for a coloured one instead. */
     private fun allowed(n: Notification) { assertTrue(n.flags and Notification.FLAG_ONGOING_EVENT != 0); assertFalse(n.extras.getCharSequence(Notification.EXTRA_TITLE).isNullOrEmpty()); assertFalse(n.extras.getBoolean(Notification.EXTRA_COLORIZED)); assertNull(n.contentView); assertNull(n.bigContentView); assertEquals(0, n.flags and Notification.FLAG_GROUP_SUMMARY)
         Channels.create(c); assertTrue(c.getSystemService(NotificationManager::class.java).getNotificationChannel(n.channelId).importance > NotificationManager.IMPORTANCE_MIN) }

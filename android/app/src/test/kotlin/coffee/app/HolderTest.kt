@@ -6,7 +6,7 @@ import coffee.app.brew.*
 import coffee.app.data.*
 import coffee.core.*
 import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.test.*
 import org.junit.*
 import org.junit.Assert.*
@@ -30,8 +30,8 @@ class HolderTest {
         val repo = Repo(db, bg, now); val dot = FakeDot(bg, now); val bbq = FakeThermo()
         val file = File(dir.root, "brew.json"); val alerts = mutableListOf<Alert>(); var quiet = 0; var undone = 0; val saved = mutableListOf<BrewRow>()
         var life = CoroutineScope(bg.coroutineContext + SupervisorJob(bg.coroutineContext[Job]))
-        lateinit var scale: Scale; lateinit var splitter: Splitter
-        fun make(): BrewHolder { scale = Scale(dot, life, now); splitter = Splitter(repo, scale, life); return BrewHolder(repo, scale, Thermometer(bbq, life), file, life, now, { saved += it }, { alerts += it }, { quiet++ }, { undone++ }) }
+        lateinit var scale: Scale; lateinit var splitter: Splitter; lateinit var thermo: Thermometer; lateinit var cooling: CoolingHolder; val cooled = mutableListOf<Int>(); val tea = MutableStateFlow(false)
+        fun make(): BrewHolder { scale = Scale(dot, life, now); splitter = Splitter(repo, scale, life); thermo = Thermometer(bbq, life); return BrewHolder(repo, scale, thermo, file, life, now, { saved += it }, { alerts += it }, { quiet++ }, { undone++ }).also { cooling = CoolingHolder(thermo, it.brew, tea, { repo.library.value.settings.drink }, life, now) { t -> cooled += t } } }
         var h = make(); var coffee = 0L; var bag = 0L
         val b get() = h.brew.value!!
 
@@ -57,6 +57,22 @@ class HolderTest {
         fun restart() { life.cancel(); dot.stop(); life = CoroutineScope(bg.coroutineContext + SupervisorJob(bg.coroutineContext[Job])); h = make(); h.resume(); wait(1.0) }
     }
     private fun kitchen(f: suspend Kitchen.() -> Unit) = runTest { Kitchen(this).run { try { f() } finally { db.close() } } }
+
+    /** A whole brew. The probe lies beside the kettle at its end. */
+    private suspend fun Kitchen.finished() { bbq.there = true; open(); toPour(); probe(40, 28, 12); pour(45.0); until(33.0); next(1.0); assertEquals(Step.Done, b.step); assertFalse(cooling.cooling.value!!.hot) }
+    private fun Kitchen.probe(from: Int, to: Int, s: Int) { for (i in 1..s) { bbq.temp(from + (to - from) * i / s); wait(1.0) } }
+    @Test fun `the thermometer goes into the coffee`() = kitchen {
+        finished(); h.leave(); probe(28, 26, 90); assertEquals("longer than otherwise", Link.On, thermo.link.value); probe(26, 72, 8); assertTrue(cooling.cooling.value!!.hot); probe(72, 61, 900); assertTrue(cooled.isEmpty()); assertEquals(Link.On, thermo.link.value)
+        repo.settings { it.copy(drink = 55) }; repo.library.first { it.settings.drink == 55 }; probe(61, 56, 400); assertTrue(cooled.isEmpty()); probe(56, 54, 100); assertEquals("once", listOf(55), cooled); assertNull(cooling.cooling.value); wait(61.0); assertEquals(Link.Off, thermo.link.value); assertEquals("nothing is saved", 1, repo.library.value.brews.size)
+    }
+    @Test fun `it isn't put into the coffee`() = kitchen { finished(); h.leave(); probe(28, 24, 122); assertNull(cooling.cooling.value); wait(61.0); assertEquals(Link.Off, thermo.link.value); assertTrue(cooled.isEmpty()) }
+    @Test fun `going back to the pour`() = kitchen {
+        finished(); h.back(); wait(1.0); assertNull(cooling.cooling.value); h.next(); wait(1.0)
+        h.stop(false); wait(1.0); assertNull(cooling.cooling.value)
+    }
+    @Test fun `the next brew's kettle isn't coffee`() = kitchen { finished(); h.leave(); wait(5.0); assertNotNull(cooling.cooling.value); assertTrue(h.open(coffee)); wait(1.0); assertNull(cooling.cooling.value); probe(28, 95, 10); assertNull(cooling.cooling.value); assertTrue(cooled.isEmpty()) }
+    @Test fun `tea water needs it more`() = kitchen { finished(); tea.value = true; wait(1.0); assertNull(cooling.cooling.value) }
+    @Test fun `without a thermometer nothing waits for coffee to cool`() = kitchen { open(); toPour(); pour(45.0); until(33.0); next(1.0); assertEquals(Step.Done, b.step); assertNull(cooling.cooling.value) }
 
     private suspend fun Kitchen.boil() { bbq.there = true; open(); toHeat(); listOf(98, 99).forEach { bbq.temp(it); wait(1.0) }; assertFalse(h.ringing.value); reads(100); assertTrue(h.ringing.value); assertEquals(listOf(Alert.Boil), alerts) }
     private fun Kitchen.reads(vararg t: Int) = t.forEach { bbq.temp(it); wait(1.0) }

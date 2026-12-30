@@ -49,7 +49,7 @@ class Repo(private val db: Db, scope: CoroutineScope, private val now: () -> Lon
     suspend fun settings(change: (Settings) -> Settings) = db.withTransaction {
         val s = rows.settings().first(); val f = s.phone(); val p = rows.people().first().find { it.id == f.who } ?: Person(f.who); val old = Settings(s.shared(), p, f); val n = change(old)
         if (n.shared != old.shared) rows.set(SettingRow(SETTINGS, json.encodeToString(Shared.serializer(), n.shared)))
-        rows.set(p.copy(motion = n.motion, reminderMin = n.reminderMin, everyone = n.everyone)); set(f.copy(scale = n.scale, thermometer = n.thermometer))
+        rows.set(p.copy(motion = n.motion, reminderMin = n.reminderMin, everyone = n.everyone)); set(f.copy(scale = n.scale, thermometer = n.thermometer, drink = n.drink))
     }
 
     // people

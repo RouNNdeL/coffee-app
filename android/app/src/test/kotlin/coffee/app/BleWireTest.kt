@@ -14,6 +14,8 @@ import java.util.UUID
 
 /** The real Bluetooth code against a pretend scale. Android 12 has other calls for it than later ones. */
 @RunWith(RobolectricTestRunner::class)
+// not CoffeeApp: it opens its database in the background, and before Android 15 Robolectric unpacks its files only then, maybe while the next test does the same
+@Config(application = android.app.Application::class)
 class BleWireTest {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob()); @After fun close() { scope.cancel() }
 

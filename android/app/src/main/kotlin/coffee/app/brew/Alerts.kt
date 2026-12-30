@@ -14,24 +14,27 @@ import coffee.core.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 
-/** Keeps the app alive while a brew runs, with one quiet line in the notifications: the water's temperature while that's what it waits for. */
+/** Keeps the app alive while a brew runs, and after it while the thermometer may be in the coffee, with one quiet line in the notifications: the water's temperature while that's what it waits for. */
 @OptIn(FlowPreview::class)
 class BrewService : Service() {
     private val scope = MainScope()
     override fun onBind(i: Intent?) = null
     override fun onCreate() {
         super.onCreate()
-        val holder = app.holder
-        ServiceCompat.startForeground(this, ID, line(holder.brew.value, holder.ringing.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        val holder = app.holder; val cools = app.cooling.cooling
+        fun line() = cools.value?.takeIf { holder.brew.value?.busy != true }?.let { coolingNote(this, it, app.drinkAt) } ?: brewNote(this, holder.brew.value, holder.ringing.value)
+        fun needed() = holder.brew.value?.busy == true || cools.value != null
+        ServiceCompat.startForeground(this, ID, line(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         scope.launch {
-            combine(holder.brew, holder.ringing) { b, boils -> b?.takeIf { it.busy }?.let { listOf(it.coffee, it.label(System.currentTimeMillis()), it.notice(boils), boils) } }.distinctUntilChanged().sample(1000).collect {
-                if (holder.brew.value?.busy != true) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } else getSystemService(NotificationManager::class.java).notify(ID, line(holder.brew.value, holder.ringing.value))
+            combine(holder.brew, holder.ringing, cools) { b, boils, c -> b?.takeIf { it.busy }?.let { listOf(it.coffee, it.label(System.currentTimeMillis()), it.notice(boils), boils) } ?: c?.let { listOf(it.hot, it.now) } }.distinctUntilChanged().sample(1000).collect {
+                // the brew is over a moment before the thermometer is waited for
+                if (!needed()) delay(1000)
+                if (!needed()) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } else getSystemService(NotificationManager::class.java).notify(ID, line())
             }
         }
     }
     override fun onStartCommand(i: Intent?, flags: Int, id: Int) = START_STICKY
     override fun onDestroy() { scope.cancel(); super.onDestroy() }
-    private fun line(b: Brew?, boils: Boolean) = brewNote(this, b, boils)
     companion object { const val ID = 1 }
 }
 
@@ -42,6 +45,17 @@ fun brewNote(c: Context, b: Brew?, boils: Boolean): Notification {
     return NotificationCompat.Builder(c, Channels.BREW).setSmallIcon(R.drawable.ic_bean).setOngoing(true).setOnlyAlertOnce(true).setContentTitle(b?.label(System.currentTimeMillis()) ?: c.getString(R.string.app_name)).setContentText(b?.coffee).setContentIntent(open).build()
 }
 
+/** In the coffee it's the temperature. Before that only that the thermometer is still on, and that doesn't go to the top of the screen. */
+fun coolingNote(c: Context, x: Cooling, target: Int): Notification {
+    val open = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java).setAction(MainActivity.BREW), PendingIntent.FLAG_IMMUTABLE); val end = "Finish" to TeaReceiver.COOLED
+    x.notice(target)?.let { return liveNote(c, Channels.BREW, R.drawable.ic_bean, it, open, NotificationCompat.CATEGORY_PROGRESS, taps = listOf(end)) }
+    return NotificationCompat.Builder(c, Channels.BREW).setSmallIcon(R.drawable.ic_bean).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).setContentTitle("Thermometer").setContentText(x.now?.let { "$it °C" } ?: "Not connected").setContentIntent(open).addAction(tapped(c, end)).build()
+}
+/** Stays for a while after the beeps, in case nobody heard them. */
+fun cooledNote(c: Context, target: Int): Notification = NotificationCompat.Builder(c, Channels.COOLED).setSmallIcon(R.drawable.ic_bean).setAutoCancel(true).setTimeoutAfter(10 * 60_000L).setCategory(NotificationCompat.CATEGORY_ALARM)
+    .setContentTitle("Coffee is ready").setContentText("$target °C").setContentIntent(PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java).setAction(MainActivity.BREW), PendingIntent.FLAG_IMMUTABLE)).build()
+const val COOLED_NOTE = 5
+
 /** "Pour, 1:12", "Heat and grind, 96 °C": for the strip and the notification. */
 fun Brew.label(at: Long): String = step.title + when (step) {
     Step.Heat -> kettle.now?.takeIf { probe }?.let { ", $it °C" }
@@ -50,11 +64,11 @@ fun Brew.label(at: Long): String = step.title + when (step) {
 }.orEmpty()
 
 object Channels {
-    const val BREW = "brew"; const val RATE = "rate"; const val TEA = "tea"; const val TEA_UP = "tea up"; const val UPDATE = "update"
+    const val BREW = "brew"; const val RATE = "rate"; const val TEA = "tea"; const val TEA_UP = "tea up"; const val UPDATE = "update"; const val COOLED = "cooled"
     fun create(c: Context) = c.getSystemService(NotificationManager::class.java).run { deleteNotificationChannel("ready"); createNotificationChannels(listOf(
         NotificationChannel(BREW, "Running brew", NotificationManager.IMPORTANCE_LOW), NotificationChannel(RATE, "How was it?", NotificationManager.IMPORTANCE_DEFAULT), NotificationChannel(UPDATE, "Updates", NotificationManager.IMPORTANCE_DEFAULT),
         // the bell beeps by itself
-        NotificationChannel(TEA, "Tea", NotificationManager.IMPORTANCE_LOW), NotificationChannel(TEA_UP, "Tea is ready", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) })) }
+        NotificationChannel(TEA, "Tea", NotificationManager.IMPORTANCE_LOW), NotificationChannel(TEA_UP, "Tea is ready", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) }, NotificationChannel(COOLED, "Coffee has cooled down", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) })) }
 }
 
 /** "How was it?" some minutes after a brew, with the three ratings as buttons. Only the newest brew has one coming. */

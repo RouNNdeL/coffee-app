@@ -23,6 +23,8 @@ class CoffeeApp : Application() {
     lateinit var tea: TeaHolder; private set
     lateinit var looks: Looks; private set
     lateinit var updates: Updates; private set
+    lateinit var cooling: CoolingHolder; private set
+    val drinkAt get() = repo.library.value.settings.drink
     val updating by lazy { getSharedPreferences("update", MODE_PRIVATE) }
 
     override fun onCreate() {
@@ -43,15 +45,17 @@ class CoffeeApp : Application() {
             onSaved = { row -> reminder.plan(row, repo.library.value.coffee(row.coffeeId)?.coffee?.name.orEmpty(), repo.library.value.settings.reminderMin) },
             onWater = bell::water, onQuiet = bell::stop, onSettled = { reminder.cancel(it) })
         tea = TeaHolder(scale, thermometer, getSharedPreferences("tea", MODE_PRIVATE), File(filesDir, "tea.json"), scope, alarm = { TeaReceiver.plan(this, it) }, bell = bell::ring, onWater = bell::water, onQuiet = bell::stop)
+        val notes = getSystemService(android.app.NotificationManager::class.java)
+        cooling = CoolingHolder(thermometer, holder.brew, tea.tea.map { it?.waiting == true }, { drinkAt }, scope) { bell.water(coffee.core.Alert.Ready); runCatching { notes.notify(COOLED_NOTE, cooledNote(this, it)) } }
         server = Server(db, repo, kept, scope, filesDir, { holder.brew.value != null || splitter.state.value != null })
         updates = Updates(server, BuildConfig.VERSION_CODE, updating, scope, PhoneInstaller(this), luggage::pack) { java.time.LocalDate.now().toEpochDay() }
         scope.launch { repo.prepare(); repo.library.first { it.loaded }; holder.resume() }
-        scope.launch { holder.brew.map { it?.busy == true }.distinctUntilChanged().filter { it }.collect { keepAlive() } }
+        scope.launch { combine(holder.brew, cooling.cooling) { b, c -> b?.busy == true || c != null }.distinctUntilChanged().filter { it }.collect { keepAlive() } }
         scope.launch { tea.tea.map { it?.live == true }.distinctUntilChanged().filter { it }.collect { keepTea() } }
     }
     /** Android only allows this from an open screen and with the Bluetooth permission, so the activity asks again when it opens. */
     fun keepAlive() {
-        if (holder.brew.value?.busy == true) serve(BrewService::class.java)
+        if (holder.brew.value?.busy == true || cooling.cooling.value != null) serve(BrewService::class.java)
     }
     fun keepTea() { if (tea.tea.value?.live == true) serve(TeaService::class.java) }
     private fun serve(s: Class<*>) { if (BleWire.allowed(this)) try { startForegroundService(Intent(this, s)) } catch (_: IllegalStateException) { } }

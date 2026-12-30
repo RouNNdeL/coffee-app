@@ -1,3 +1,2 @@
-Swipe left and right to go from brew to brew
-The lists of brews show how hot the water was
-A brew that's rated isn't asked about at the bottom any more
+Put the thermometer into the coffee after a brew, and the app says when it has cooled down
+How warm that is can be set under Drinking temperature, it starts at 60 °C
